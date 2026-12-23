@@ -90,6 +90,14 @@ export interface State {
 }
 export type Report = { tick: number; text: string; color?: string }
 export interface World {
+  // 无头联赛按事件采样，回调只在订阅时触发。
+  observer?: {
+    report(event: Report): void
+    shot(tank: Tank, bullet: Bullet): void
+    hit(tank: Tank, damage: number, bullet?: Bullet): void
+    brick(bullet: Bullet, c: number, r: number, hp: number): void
+    pickup(tank: Tank, item: Item): void
+  }
   tick: number
   grid: Grid
   durability: number[][]

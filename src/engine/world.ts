@@ -12,6 +12,7 @@ export const itemNames = { heal: '维修包', rapid: '极速', shield: '护盾' 
 
 export function report(w: World, text: string, color?: string) {
   w.reports.unshift({ tick: w.tick, text, color })
+  w.observer?.report(w.reports[0])
   w.reports.length = Math.min(w.reports.length, 40)
 }
 
@@ -29,7 +30,7 @@ export function addStartingItems(w: World) {
   }
 }
 
-function walls(grid: Grid, p: Point, radius: number, resolve: boolean) {
+export function walls(grid: Grid, p: Point, radius: number, resolve: boolean) {
   let collided = false
   const left = Math.max(0, Math.floor((p.x - radius) / TILE))
   const top = Math.max(0, Math.floor((p.y - radius) / TILE))
@@ -128,11 +129,14 @@ function burst(w: World, p: Point, count: number, color: string, size: number) {
 function hurt(w: World, t: Tank, damage: number, bullet?: Bullet) {
   if (bullet && t.shield) {
     t.shield = false
+    w.observer?.hit(t, 0, bullet)
     burst(w, t, 16, '#3ca5e2', 3)
     report(w, t.name + ' 的护盾吸收了一发炮弹', t.color)
     return
   }
+  const before = t.hp
   t.hp = Math.max(0, t.hp - damage)
+  w.observer?.hit(t, before - t.hp, bullet)
   if (bullet) {
     t.hit = .12
     burst(w, bullet, 12, '#ed6c21', 4)
@@ -180,6 +184,7 @@ function drive(w: World, t: Tank, cmd: Command, rules: SandboxRules) {
       x: t.x + dx * (RADIUS - 1), y: t.y + dy * (RADIUS - 1), owner: t.id, botId: t.botId,
       vx: dx * rules.bulletSpeed, vy: dy * rules.bulletSpeed, bounces: 0, life: 5,
     })
+    w.observer?.shot(t, w.bullets[w.bullets.length - 1])
   }
 }
 
@@ -196,6 +201,7 @@ function advanceBullet(w: World, b: Bullet, rules: SandboxRules) {
         const hp = --w.durability[r][c]
         w.revision++
         if (!hp) w.grid[r][c] = 0
+        w.observer?.brick(b, c, r, hp)
         burst(w, b, hp ? 7 : 24, '#ae4a32', hp ? 4 : 7)
         return false
       }
@@ -252,6 +258,7 @@ export function step(w: World, rules: SandboxRules, commands: Map<number, Comman
       if (p.type === 'heal') t.hp = Math.min(t.maxHp, t.hp + t.maxHp * .4)
       if (p.type === 'rapid') t.rapid = 8
       if (p.type === 'shield') t.shield = true
+      w.observer?.pickup(t, p.type)
       report(w, t.name + ' 拾取了' + itemNames[p.type], t.color)
       burst(w, t, 9, t.color, 3)
       return false
