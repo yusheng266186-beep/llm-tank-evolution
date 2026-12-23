@@ -25,6 +25,10 @@ type Plan = { lead: number; probe: number; dodge: number; heal: number; checkSte
 
 export async function mock({ competitor, prompt, onStream, fastMock, signal }: AdapterInput): Promise<AdapterResult> {
   const start = performance.now()
+  if (prompt === '只回十字确认连接正常') return {
+    responseText: '战车通信链路连接正常', thinkingText: '', thinkingSource: 'none', commandLine: 'mock ' + competitor.id,
+    rawStream: '', exitCode: 0, durationMs: roundTo(performance.now() - start, 3),
+  }
   const style = styles[competitor.id] ?? styles.codex
   const round = Number(prompt.match(/^# 第 (\d+) 轮/)?.[1] ?? 0)
   const mode = (prompt.match(/^当前模式 (\w+)/m)?.[1] ?? 'ffa') as GameMode
@@ -162,7 +166,7 @@ ${round ? `  const wall = a => [1,2].includes(tile(a, plan.probe))
     }
     for (const text of split(thinkingText, 4)) {
       await delay(fastMock ? 1 : 115, undefined, { signal })
-      onStream({ kind: 'thinking', text })
+      onStream({ kind: 'thinking', text, thinkingSource: 'explicit_reflection' })
     }
     for (const text of split(responseText, 16)) {
       await delay(fastMock ? 1 : 65, undefined, { signal })
@@ -170,6 +174,6 @@ ${round ? `  const wall = a => [1,2].includes(tile(a, plan.probe))
     }
     onStream({ kind: 'speech', text: speech })
   }
-  return { responseText, rawStream, thinkingText, exitCode: 0, commandLine: 'mock ' + competitor.id,
+  return { responseText, rawStream, thinkingText, thinkingSource: 'explicit_reflection', exitCode: 0, commandLine: 'mock ' + competitor.id,
     durationMs: roundTo(performance.now() - start, 3) }
 }

@@ -1,17 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Activity, Crosshair, Grid2X2, MessageCircle, Pause, Play, StepBack, StepForward, Trophy, Vibrate } from 'lucide-react'
+import { Activity, Crosshair, Grid2X2, MessageCircle, Pause, Play, StepBack, StepForward, Tv, Trophy, Vibrate } from 'lucide-react'
 import type { ReplayData, RoundSummary, Season } from '../../server/types'
 import { DT, type Layers } from '../engine/types'
 import { clock } from '../game'
 import { archivePath, useArchive } from '../league'
 import { createBattleRenderer, viewHeight, viewWidth } from '../renderer/canvas'
+import { BroadcastView } from './BroadcastView'
 import { Led } from './Signal'
 import { frameAt, replayWorld } from '../renderer/replay'
 
 const overlays = [['speech', '喊话', MessageCircle], ['grid', '网格', Grid2X2], ['aim', '瞄准线', Crosshair], ['shake', '震屏', Vibrate]] as const
 const time = (tick: number) => clock(tick) + '.' + String(Math.floor(tick % 60 * 100 / 60)).padStart(2, '0')
 
-export function Playback({ data }: { data: ReplayData }) {
+export function Playback({ data, round = 1 }: { data: ReplayData; round?: number }) {
+  const [broadcasting, setBroadcasting] = useState(false)
   const { frames, durationTicks, reports } = data
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -82,6 +84,10 @@ export function Playback({ data }: { data: ReplayData }) {
             onChange={e => seek(+e.target.value)}/>
           <time>{time(durationTicks)}</time>
         </div>
+        {broadcasting && <BroadcastView data={data} round={round} start={position.current} close={tick => {
+          seek(frameAt(frames, tick))
+          setBroadcasting(false)
+        }}/>}
         <div className="transport-row replay-tools">
           <button className="icon" title="上一帧" disabled={!index} onClick={() => seek(index - 1)}><StepBack/></button>
           <button className="primary icon" title={playing ? '暂停录像' : '播放录像'} onClick={toggle}>
@@ -92,6 +98,7 @@ export function Playback({ data }: { data: ReplayData }) {
           <div className="obs-options">
             {[.5, 1, 2, 4, 8].map(n => <button key={n} aria-pressed={n === speed} onClick={() => setSpeed(n)}>{n}×</button>)}
           </div>
+          <button className="outline" onClick={() => { setPlaying(false); setBroadcasting(true) }}><Tv/>16:9 广播模式</button>
           <div className="overlay-toggles">{overlays.map(([key, text, Icon]) =>
             <button key={key} aria-label={text} title={text} aria-pressed={layers[key]}
               onClick={() => setLayers({ ...layers, [key]: !layers[key] })}><Icon/><span>{text}</span></button>)}
@@ -129,6 +136,6 @@ export function ReplayPlayer({ season, round }: { season: Season; round: RoundSu
         </button>
       })}
     </nav>
-    {data ? <Playback key={match} data={data}/> : <p className="obs-message">{error || '正在读取录像…'}</p>}
+    {data ? <Playback key={match} data={data} round={round.round}/> : <p className="obs-message">{error || '正在读取录像…'}</p>}
   </>
 }

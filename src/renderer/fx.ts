@@ -120,10 +120,10 @@ export function field(ctx: Context, w: World, time: number) {
   ctx.restore()
 }
 
-export function power(ctx: Context, t: Tank, time: number, regen: number) {
+export function power(ctx: Context, t: Tank, time: number, regen: number, showReticle = true) {
   const r = t.radius*(t.role === 'boss' ? 4.1 : 2.05)
   if (t.role === 'boss') {
-    reticle(ctx,r,time,'#d5e3ec')
+    if (showReticle) reticle(ctx,r,time,'#d5e3ec')
     arc(ctx,r-3,1.8,'#f59e0b',.25*tau,tau*clamp(1-t.shieldRegen/regen,0,1))
   }
   if (t.shield) {

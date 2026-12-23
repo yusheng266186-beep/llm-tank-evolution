@@ -1,18 +1,22 @@
 import type { BattleEvent } from '../engine/types'
 
 const key = 'tank-muted'
-let silent = false
+let speaker: GainNode, mix: DynamicsCompressorNode
+let recording = false
 let ctx: AudioContext, master: GainNode, noise: AudioBuffer
 const played = new Map<string, number>()
 export const muted = () => localStorage.getItem(key) === '1'
 
 export function enableAudio() {
-  if (muted() || !window.AudioContext) return
+  if ((!recording && muted()) || !window.AudioContext) return
   if (!ctx) {
     ctx = new AudioContext()
     master = ctx.createGain()
     master.gain.value = .32
-    master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
+    mix = ctx.createDynamicsCompressor()
+    speaker = ctx.createGain()
+    speaker.gain.value = muted() ? 0 : 1
+    master.connect(mix).connect(speaker).connect(ctx.destination)
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
     const samples = noise.getChannelData(0)
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
@@ -22,9 +26,28 @@ export function enableAudio() {
 
 export function toggleSound() {
   localStorage.setItem(key, muted() ? '0' : '1')
-  silent = muted()
   enableAudio()
-  if (master) master.gain.setTargetAtTime(muted() ? 0 : .32, ctx.currentTime, .012)
+  if (speaker) speaker.gain.setTargetAtTime(muted() ? 0 : 1, ctx.currentTime, .012)
+}
+
+// 录制从压缩器分流，用户可单独静音监听，音轨不受扬声器音量影响。
+export function recordingAudio(): MediaStreamAudioDestinationNode {
+  recording = true
+  try {
+    enableAudio()
+    const destination = ctx.createMediaStreamDestination()
+    mix.connect(destination)
+    return destination
+  } catch (error) {
+    recording = false
+    throw error
+  }
+}
+
+export function releaseAudio(destination: MediaStreamAudioDestinationNode) {
+  mix.disconnect(destination)
+  destination.stream.getTracks().forEach(t => t.stop())
+  recording = false
 }
 
 // 音高滑落和滤波噪声共用短起音包络，避免密集射击时的爆音。
@@ -57,7 +80,7 @@ function note(from: number, to: number, duration: number, peak: number, delay = 
 }
 
 export function sound(e: BattleEvent, speed: number) {
-  if (!ctx || ctx.state !== 'running' || silent || document.hidden) return
+  if (!ctx || ctx.state !== 'running' || (!recording && muted()) || document.hidden) return
   if (e.kind === 'steel' || e.kind === 'hit' || e.kind === 'banner') return
   const now = ctx.currentTime
   const fast = speed >= 4

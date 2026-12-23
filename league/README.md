@@ -8,7 +8,29 @@ npm run league:run -- --season mock-smoke --rounds 3 --mock --matches 4
 npm run league:status -- --season mock-smoke
 ```
 
-每次开赛或独立评测使用新的赛季 ID。省略 `--season` 会自动生成 ID，`league:status` 省略此参数则列出全部赛季。
+新赛季或独立评测使用新的赛季 ID。省略 `--season` 会自动生成 ID，`league:status` 省略此参数则列出全部赛季。
+
+## 体检、混合赛程与中断恢复
+
+```sh
+npm run league:doctor -- --mock
+npm run league:run -- --season mix --schedule ffa,ricochet,boss --matches 2 --mock
+npm run league:export-video -- --season mix
+```
+
+去掉 `--mock` 后会调用真实 CLI。体检支持 `--agents id1,id2`，每车只做一次短握手，串行、单车限时 45 秒，可用 Ctrl+C 取消。网页指挥台的体检跟随运行方式，真实 CLI 会使用额度。
+
+赛程从实战第 1 轮开始，起跑沿用首项。未指定 `--rounds` 时命令行的 `--schedule` 末项用于终局验证，至少进化一轮。显式指定轮数时，实战总轮次为进化轮数加一次终局，超出赛程长度沿用末项。网页全能锦标赛预设五轮进化加一次终局。
+
+停止后可使用 `npm run league:run -- --season mix --resume` 或观测台的「从断点续跑」。原赛季的选手、调用方式和轮数由档案决定。未结束的单局或尚未提交 meta.json 的选手会重新执行。已完成录像、遥测与选手档案保留，恢复后的新增发言写入 lounge.json 和赛季摘要。正式 CLI 瞬时失败会等 3 秒重试一次，重试和急救记录见 raw-stream.jsonl，急救问答也保存在 response.md。
+
+思考来源按 CLI 实际交付的内容标记。明确的原生思考块记为 raw_cot，公开战术手记记为 explicit_reflection，不提供正文记为 none。内部 token 数仅在 CLI 给出数值时显示。模拟赛使用本地生成的战术说明。
+
+## 广播与剪辑
+
+从沙盒底栏或录像播放工具栏进入「16:9 广播模式」。点车或榜单切换追踪，空格暂停，Esc 退出。战术波形反映车辆运动、开火、受击与喊话。录屏按 1920×1080 合成画面与战斗音轨，支持原速和半速，监听静音仍会录制。停止后下载 WebM，录像播完会自动收尾。请保持页面在前台。
+
+导出目录为 `league/seasons/<id>/video-kit/`。先查 edit-manifest.md 中的时间线和高光依据。highlights.json 给出局内原速秒数，半速素材对应时间乘二。subtitles.srt 按整季原速编排，为起跑与赛后发言预留时间。cards/ 下四张 SVG 可作为 1080p 贴片。未命中的高光类别保持为零。
 
 ## 进化观测台
 
@@ -23,7 +45,7 @@ npm run league:status -- --season mock-smoke
 - 第 0 轮将已有 `league/competitors/<id>/bot.js` 预检后作为 v1。没有脚本的选手收到同一份起跑题面。第 0 轮没有比赛。
 - 第 R 轮用 vR 实战，记录 `played.js`，再按配置顺序串行复盘。`rounds/round-XX/agents/<id>/bot.js` 是生效的 v(R+1)。`diff.patch` 相对上一版，首版相对空文件，无变化时补丁为空。
 - 最后在 `verification/` 用最新版补赛，只记录实战成绩、脚本和录像。三轮、每轮四局，共计 16 局。`season.json` 以 `playedVersion` 和 `outputVersion` 区分实战和产出。
-- `--mock` 本地生成脚本和笔记，后续版本只保存在该赛季中。正式赛会同步更新 `league/competitors/<id>/bot.js` 和私有 `notes.md`。新代码缺失、首帧失败或 CLI 报错时保留上一版，首版回退到沙盒模板。查看选手的 `meta.json` 和 `raw-stream.jsonl` 可定位原因。
+- `--mock` 本地生成脚本和笔记，后续版本只保存在该赛季中。正式赛会同步更新 `league/competitors/<id>/bot.js` 和私有 `notes.md`。缺少控制器、语法或首帧错误时，原选手获一次现场修复机会。修复失败或 CLI 报错时保留上一版，首版回退到沙盒模板。查看选手的 `meta.json` 和 `raw-stream.jsonl` 可定位原因。
 - 每个实战阶段都有 `telemetry.json`、`round-summary.md` 和 `replays/match-XX.json`。录像从第 0 帧开始，每 3 个物理帧采样，并保留结束帧。初始砖墙耐久为 3，按时间顺序应用 `tileDiffs`，字段顺序见 `server/types.ts`。
 
 ## 正式赛与独立评测
@@ -39,7 +61,7 @@ npm run league:eval -- --season eval-01 --agents gpt-6-3-astra,doubao-2-2-turbo
 npm run league:status
 ```
 
-每次调用新建只读临时工作区，输入仅包含本轮题面。默认 `revealOpponentCode: false`。外部 CLI 使用 macOS 的 `sandbox-exec` 或 Linux 的 `bwrap` 隔离仓库，若当前环境不允许启动隔离进程，会记录失败并回退。`--mock` 和 `eval` 无需这两个命令。
+每次调用新建只读临时工作区，写入本轮题面和同一份委任状的 AGENTS.md、CLAUDE.md。默认 `revealOpponentCode: false`。外部 CLI 使用 macOS 的 `sandbox-exec` 或 Linux 的 `bwrap` 隔离仓库，若当前环境不允许启动隔离进程，会记录失败并回退。`--mock` 和 `eval` 无需这两个命令。
 
 Codex 默认走本机调度脚本。直连时在该选手配置中加上 `"binary": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"`。其他三家也可用 `binary` 指定安装位置。自定义 `command` 选手配置 `cmd` 和字符串数组 `args`，支持 `{{promptFile}}`、`{{workspace}}`、`{{model}}` 和 `{{effort}}`。题面同步写入标准输入。
 
@@ -80,8 +102,11 @@ npm run league:run -- --season lab --mode mutator --rounds 2 --matches 2 --mock
 | 方法与路径 | 行为 |
 | --- | --- |
 | `GET /live/state` | 返回赛季状态、轮次、局次、当前模型、流缓冲、最近 200 条消息与累计成绩。 |
-| `GET /live/stream` | SSE。连接先收到 `snapshot`，随后有 `state`、`match`、`chatter`、`lounge`、`stream` 事件，每 15 秒心跳。流事件携带 round、botId、kind、text，kind 可为 thinking、text、speech、status、tool、error。仅推送适配器实际提供的内容。 |
-| `POST /live/start` | 返回 HTTP 202 和赛季 ID。默认开一轮模拟赛。可传 season、mode、rounds、matches、agents、mock、fastMock、rules、modeConfig。并发开赛返回 409。 |
+| `GET /live/stream` | SSE。连接先收到 `snapshot`，随后有 `state`、`match`、`chatter`、`lounge`、`stream` 事件，每 15 秒心跳。流事件携带 round、botId、kind、text，kind 可为 thinking、text、speech、status、tool、error。流携带 thinkingSource 和可选的 thinkingTokens，replace 为 true 时使用本条完整内容替换对应缓冲。 |
+| `POST /live/start` | 返回 HTTP 202 和赛季 ID。默认开一轮模拟赛。可传 season、mode、schedule、rounds、matches、agents、mock、fastMock、rules、modeConfig。并发开赛返回 409。 |
+| `POST /doctor` | 传 agents 与 mock，返回 results。指定 Accept 为 application/x-ndjson 可逐车接收，断开请求取消。默认调用真实 CLI。 |
+| `POST /live/resume` | 传 season，按存档恢复，返回 HTTP 202。正式赛继续使用原有 CLI 额度。 |
+| `POST /seasons/:id/export-video-kit` | 导出已归档轮次，返回目录 path、高光数 highlights、字幕数 subtitles 和贴片数 cards。 |
 | `POST /live/stop` | 请求停止，等待子进程和 Worker 结束后状态变为 stopped，保留已落盘档案。 |
 | `GET /config`、`PUT /config` | 读取或整体替换配置。自定义可执行文件及命令参数在本地配置文件中编辑。 |
 | `PUT /seasons/:seasonId/chronicle` | 传入 `{"chronicle":"# 观察者实录"}` 覆盖本赛季的实录。 |

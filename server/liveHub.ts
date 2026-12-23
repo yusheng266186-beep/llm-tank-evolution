@@ -1,6 +1,6 @@
 import type { ServerResponse } from 'node:http'
 import type { Bot, GameMode, RuleChange } from '../src/engine/types'
-import type { BattleChatter, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary } from './types'
+import type { BattleChatter, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary, ThinkingInfo } from './types'
 
 export type Compilation = RoundSummary['iterations'][number] & { round: number; matches: number; folder: string }
 type Notice = { round: number } & (
@@ -9,7 +9,7 @@ type Notice = { round: number } & (
   | { type: 'compile'; result: Compilation }
 )
 type Standing = { botId: string; matches: number; wins: number; points: number; kills: number }
-export interface LiveState {
+export interface LiveState extends ThinkingInfo {
   running: boolean
   status: 'idle' | 'running' | 'stopping' | 'stopped' | 'finished' | 'failed'
   seasonId: string | null
@@ -101,8 +101,16 @@ export class LiveHub {
 
   stream(chunk: LiveStreamChunk) {
     const { kind, text } = chunk
-    if (kind === 'thinking' || kind === 'text' || kind === 'speech') this.state[kind] += text
-    this.emit('stream', { ...chunk, round: this.state.round, botId: this.state.activeBotId })
+    if (chunk.thinkingTokens !== undefined) this.state.thinkingTokens = chunk.thinkingTokens
+    if (chunk.thinkingSource) this.state.thinkingSource = chunk.thinkingSource
+    if (kind === 'thinking' || kind === 'text' || kind === 'speech') {
+      if (chunk.replace && text === this.state[kind]) chunk = { kind: 'status', text: '' }
+      else this.state[kind] = chunk.replace ? text : this.state[kind] + text
+    }
+    if (kind === 'text' && this.state.thinkingSource === 'none' && /^##[ \t]+复盘与(思考|策略)/m.test(this.state.text)) {
+      this.state.thinkingSource = 'explicit_reflection'
+    }
+    this.emit('stream', { ...chunk, thinkingSource: this.state.thinkingSource ?? 'none', thinkingTokens: this.state.thinkingTokens, round: this.state.round, botId: this.state.activeBotId })
   }
 
   message(message: LoungeMessage | BattleChatter | Notice) {
@@ -112,7 +120,7 @@ export class LiveHub {
     this.emit('type' in message ? 'notice' : 'tick' in message ? 'chatter' : 'lounge', entry)
   }
 
-  result(match: MatchSummary) {
+  result(match: MatchSummary, restore = false) {
     const { standings } = this.state
     for (const row of match.standings) {
       let total = standings.find(t => t.botId === row.botId)
@@ -126,6 +134,7 @@ export class LiveHub {
       total.wins += Number(match.winnerBotIds.includes(row.botId))
     }
     standings.sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)
+    if (restore) return
     this.message({ type: 'match', round: this.state.round, map: match.mapName,
       matchIndex: match.matchIndex, winners: match.winnerBotIds })
     this.emit('match', { round: this.state.round, match, standings })

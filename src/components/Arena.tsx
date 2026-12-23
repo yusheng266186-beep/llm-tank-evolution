@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   Activity, Check, ChevronDown, ChevronUp, CircleDashed, Crosshair,
-  Dices, Eraser, Grid2X2, Layers, Map as MapIcon, MessageCircle, MousePointer2,
+  Tv, Dices, Eraser, Grid2X2, Layers, Map as MapIcon, MessageCircle, MousePointer2,
   Crown, Flag, Shuffle, Swords, Vibrate, Waypoints, PackageOpen, ScanLine, Trash2, Trophy, X,
 } from 'lucide-react'
+import { BroadcastView } from './BroadcastView'
 import { emptyMap, presets, randomMap } from '../engine/maps'
 import { modeLabels } from '../league'
 import { gameModes, TILE, type Point, type Tool } from '../engine/types'
@@ -104,7 +105,7 @@ function MapBar({ game, popup, toggle, refresh }: Props & { popup: Popup; toggle
   </div>
 }
 
-function Footer({ game, refresh }: Props) {
+function Footer({ game, refresh, broadcast }: Props & { broadcast: () => void }) {
   const [open, setOpen] = useState(false)
   return <footer className="arena-footer">
     <div className={'reports' + (open ? ' expanded' : '')}>
@@ -115,6 +116,7 @@ function Footer({ game, refresh }: Props) {
       </div>
     </div>
     <div className="quick-layers">
+      <button aria-label="16:9 广播模式" title="16:9 广播模式" onClick={broadcast}><Tv/><span>16:9 广播模式</span></button>
       {layers.map(([key, label, Icon]) => <button key={key} title={label} aria-label={'切换' + label} aria-pressed={game.layers[key]}
         onClick={() => { game.toggleLayer(key); refresh() }}><Icon/><span>{key === "grid" ? '网格' : key === "speech" ? '喊话' : label}</span></button>)}
     </div>
@@ -210,11 +212,22 @@ function Board({ game, refresh }: Props) {
 }
 
 export function Arena({ game, refresh, popup, toggle }: Props & { popup: Popup; toggle: TogglePopup }) {
+  const [broadcasting, setBroadcasting] = useState(false)
+  const priorSpeed = useRef(game.speed)
   const bot = game.bots.find(b => b.id === game.selected)
   return <main className="arena">
     <MapBar game={game} refresh={refresh} popup={popup} toggle={toggle}/>
-    <Board game={game} refresh={refresh}/>
-    <Footer game={game} refresh={refresh}/>
+    {broadcasting ? <BroadcastView game={game} close={() => {
+      game.speed = priorSpeed.current
+      game.broadcasting = false
+      setBroadcasting(false)
+    }}/> : <Board game={game} refresh={refresh}/>}
+    <Footer game={game} refresh={refresh} broadcast={() => {
+      priorSpeed.current = game.speed
+      game.keys.clear()
+      game.broadcasting = true
+      setBroadcasting(true)
+    }}/>
     {game.tool !== 'select' && <button className="mode-hint" onClick={() => { game.useTool('select'); refresh() }}>
       {game.tool === 'drop' ? '点选空降 · ' + bot?.name : tools.find(t => t[0] === game.tool)?.[1]}<kbd>Esc</kbd>
     </button>}

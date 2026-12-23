@@ -1,7 +1,10 @@
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { template } from '../src/sandbox/prompt'
+import { charter } from './charter'
+import { replace } from './config'
 import { runAdapter } from './adapters'
 import { unifiedDiff } from './diff'
 import { roundEnvironment } from './telemetry'
@@ -16,7 +19,7 @@ export function extractResponse(text: string) {
   const prose = text.replace(fence, '').trim()
   const sections = prose.split(/^##[ \t]+/m)
   const section = (title: RegExp) => sections.find(s => title.test(s))?.split('\n').slice(1).join('\n').trim()
-  const reflection = section(/^复盘与(思考|策略)/) || (blocks.length ? prose : '')
+  const reflection = section(/^复盘与(思考|策略)/) || ''
   const speech = section(/^赛后发言/)
   const notes = section(/^战术笔记/)
   // 纯代码也交给同一个 Worker 试编译，未闭合的围栏不作为代码。
@@ -24,62 +27,138 @@ export function extractResponse(text: string) {
   return { reflection, notes, ...(speech && { speech }), code: code.trim() ? code.replace(/\r\n/g, '\n').trimEnd() + '\n' : '' }
 }
 
-async function invoke(competitor: Competitor, prompt: string, timeoutMs: number, stream: StreamOptions): Promise<AdapterResult> {
+type Invocation = StreamOptions & { adapter?: typeof runAdapter; handshake?: boolean }
+const eventLine = (data: unknown) => JSON.stringify(data) + '\n'
+
+function transient(result: AdapterResult) {
+  const message = result.error ?? ''
+  if (!result.exitCode || /ENOENT|EPERM|EACCES|未授权|登录|unauthorized|invalid.api.key|permission denied|unknown option|sandbox-exec:|缺少 cmd/i.test(message)) return false
+  return !result.responseText.trim() || /timeout|network|fetch failed|connect|ECONN|ETIMEDOUT|EAI_AGAIN|429|50[0234]|rate.?limit|overloaded|empty response|网络|限频|限流|空响应|超时/i.test(message + result.responseText)
+}
+
+export async function invoke(competitor: Competitor, prompt: string, timeoutMs: number, seats: number,
+  options: Invocation = {}): Promise<AdapterResult> {
+  const { adapter = runAdapter, signal, onStream, handshake, retryDelayMs = 3000, fastMock } = options
+  signal?.throwIfAborted()
+  const start = Date.now()
   const workspaceDir = mkdtempSync(join(realpathSync(tmpdir()), 'tank-' + competitor.id + '-'))
   const promptFile = join(workspaceDir, 'prompt.md')
+  let rawStream = ''
   try {
     writeFileSync(promptFile, prompt, { mode: 0o400 })
+    const document = charter(competitor, seats)
+    for (const file of ['AGENTS.md', 'CLAUDE.md']) writeFileSync(join(workspaceDir, file), document, { mode: 0o400 })
     chmodSync(workspaceDir, 0o500)
-    return await runAdapter({ competitor, prompt, promptFile, workspaceDir, timeoutMs, ...stream })
+    const call = () => adapter({ competitor, prompt, promptFile, workspaceDir, timeoutMs, signal, onStream, fastMock })
+    let result = await call()
+    signal?.throwIfAborted()
+    if (!handshake && competitor.adapter !== 'mock' && transient(result)) {
+      rawStream = result.rawStream + eventLine({ type: 'retry', attempt: 2, delayMs: retryDelayMs,
+        exitCode: result.exitCode, error: result.error })
+      onStream?.({ kind: 'status', text: 'CLI 瞬时失败，稍后重试一次' })
+      await delay(retryDelayMs, undefined, { signal })
+      result = await call()
+      signal?.throwIfAborted()
+      result = { ...result, durationMs: Date.now() - start, rawStream: rawStream + result.rawStream }
+    }
+    return result
   } catch (err) {
-    stream.signal?.throwIfAborted()
+    signal?.throwIfAborted()
     const error = String(err)
-    stream.onStream?.({ kind: 'error', text: error })
-    return { commandLine: competitor.adapter, exitCode: -1, durationMs: 0, error,
-      responseText: '', thinkingText: '', rawStream: JSON.stringify({ type: 'error', error }) + '\n' }
+    onStream?.({ kind: 'error', text: error })
+    return { commandLine: competitor.adapter, exitCode: -1, durationMs: Date.now() - start, error,
+      responseText: '', thinkingText: '', rawStream: rawStream + eventLine({ type: 'error', error }) }
   } finally {
     chmodSync(workspaceDir, 0o700)
     rmSync(workspaceDir, { recursive: true, force: true })
   }
 }
 
+function transcript(result: AdapterResult) {
+  const header = result.thinkingSource === 'raw_cot' ? 'RAW COT 原始思考链' : '公开摘要'
+  return (result.thinkingText ? `## ${header}\n\n${result.thinkingText}\n\n## 完整回复\n\n` : '')
+    + (result.responseText || result.error || '未收到文本回复。')
+}
+
 export async function iterate(config: LeagueConfig, competitor: Competitor, dir: string, round: number,
-  prompt: string, current: string, previousNotes: string, stream: StreamOptions = {}) {
+  prompt: string, current: string, previousNotes: string, stream: Invocation = {}) {
   stream.signal?.throwIfAborted()
   mkdirSync(dir, { recursive: true })
-  const write = (name: string, value: string) => writeFileSync(join(dir, name), value)
+  const write = (name: string, value: string) => replace(join(dir, name), value)
   const existing = !round && !!current.trim()
   write('prompt.md', existing ? '第 0 轮沿用已有脚本，未调用模型。\n' : prompt)
   if (round) write('played.js', current)
-  const result: AdapterResult = existing ? {
+  const ask = (input: string) => invoke(competitor, input, config.timeoutMs, config.competitors.length, stream)
+  const first: AdapterResult = existing ? {
     commandLine: '本地导入', exitCode: 0, durationMs: 0, thinkingText: '',
-    rawStream: JSON.stringify({ type: 'import', code: current }) + '\n', responseText: current,
-  } : await invoke(competitor, prompt, config.timeoutMs, stream)
-  const { responseText, thinkingText, rawStream, ...meta } = result
-  const extracted = extractResponse(responseText)
-  const speech = existing ? '' : extracted.speech ?? ''
-  if (speech && competitor.adapter !== 'mock') stream.onStream?.({ kind: 'speech', text: speech })
+    rawStream: eventLine({ type: 'import', code: current }), responseText: current,
+  } : await ask(prompt)
   const environment = roundEnvironment(config, round + 1)
-  const candidate = existing ? current : extracted.code
-  const validation = candidate ? await validateBotCode(candidate, environment.rules, environment) : '回复中没有完整的 JavaScript 控制器'
+  const validate = (code: string) => code ? validateBotCode(code, environment.rules, environment) : '回复中没有完整的 JavaScript 控制器'
+  const extracted = extractResponse(first.responseText)
+  let candidate = existing ? current : extracted.code
+  let validation = await validate(candidate)
   stream.signal?.throwIfAborted()
-  const error = meta.error ?? (meta.exitCode ? 'CLI 退出码 ' + meta.exitCode : validation)
+  let result = first
+  let raw = first.rawStream, response = transcript(first)
+  let repair: ReturnType<typeof extractResponse> | undefined
+  if (!existing && validation && !first.exitCode && !first.error) {
+    const request = `## 现场编译急救（仅一次）
+请根据下方实际预检错误修复失败稿。保留原有策略，只回复完整的 javascript 围栏控制器。
+错误栈
+${validation}
+
+失败稿
+${candidate || first.responseText}`
+    raw += eventLine({ type: 'compile_fix', error: validation, prompt: request })
+    response += '\n\n' + request + '\n\n## 急救回复\n\n'
+    write('raw-stream.jsonl', raw)
+    write('response.md', response)
+    stream.onStream?.({ kind: 'status', text: '预检失败，正在现场急救' })
+    result = await ask(prompt + '\n\n' + request)
+    raw += result.rawStream
+    response += transcript(result)
+    repair = extractResponse(result.responseText)
+    candidate = repair.code
+    validation = await validate(candidate)
+    stream.signal?.throwIfAborted()
+  }
+  const { exitCode, commandLine, tokenUsage } = result
+  const error = result.error ?? (exitCode ? 'CLI 退出码 ' + exitCode : validation)
   const fallback = error !== undefined
   const before = round ? current : ''
   const code = fallback ? before || template : candidate
-  const notes = !existing && !fallback && extracted.notes ? extracted.notes : previousNotes
+  const notes = !existing && !fallback ? repair?.notes || extracted.notes || previousNotes : previousNotes
+  const speech = existing ? '' : repair?.speech || extracted.speech || ''
   const changed = code !== before
-  const response = thinkingText ? `## 模型公开的思考摘要\n\n${thinkingText}\n\n## 完整回复\n\n${responseText}` : responseText
-  const reflection = existing ? '第 0 轮导入已有脚本。' : extracted.reflection || thinkingText
-  write('raw-stream.jsonl', rawStream || JSON.stringify({ type: 'empty', error }) + '\n')
-  write('response.md', response || `未收到文本回复。${error}\n`)
-  write('reflection.md', (reflection || error || '仅返回了代码，未附复盘。') + '\n')
+  const calls = repair ? [first, result] : [first]
+  const original = calls.filter(r => r.thinkingSource === 'raw_cot').map(r => r.thinkingText).join('\n').trim()
+  const reflection = existing ? '' : extracted.reflection || repair?.reflection || ''
+  const thinkingSource = original ? 'raw_cot' : reflection ? 'explicit_reflection' : 'none'
+  const counts = calls.flatMap(r => r.thinkingTokens === undefined ? [] : [r.thinkingTokens])
+  const thinkingTokens = counts.length ? counts.reduce((a, b) => a + b) : undefined
+  if (competitor.adapter !== 'mock') {
+    // 调度器可能只交付 last-message.md。最终用已归档的正文校准流和重连快照。
+    const visible = original || reflection || first.thinkingText
+    stream.onStream?.({ kind: 'thinking', text: visible, replace: true, thinkingSource, thinkingTokens })
+    if (result.responseText) stream.onStream?.({ kind: 'text', text: repair ? first.responseText + '\n\n## 现场急救\n' + result.responseText : result.responseText,
+      replace: true, thinkingSource, thinkingTokens })
+    if (speech) stream.onStream?.({ kind: 'speech', text: speech })
+  }
+  write('raw-stream.jsonl', raw || eventLine({ type: 'empty', error }))
+  write('response.md', response)
+  if (original) write('thinking.md', original)
+  write('reflection.md', (existing ? '第 0 轮导入已有脚本。' : reflection || first.thinkingText || error || '仅返回了代码，未附复盘。') + '\n')
   write('bot.js', code)
   if (notes) write('notes.md', notes)
   write('diff.patch', unifiedDiff(before, code))
+  // 最后原子提交 meta，只有提交成功的选手才可在恢复时跳过。
   write('meta.json', JSON.stringify({
     botId: competitor.id, adapter: competitor.adapter, model: competitor.model, round, outputVersion: round + 1,
-    source: existing ? 'import' : 'adapter', ...meta, speech, compiled: !validation, validation, changed, fallback, error,
+    source: existing ? 'import' : 'adapter', commandLine, exitCode, tokenUsage, thinkingSource, thinkingTokens,
+    durationMs: calls.reduce((sum, r) => sum + r.durationMs, 0),
+    ...(repair && { fixAttempted: true, fixSucceeded: !fallback }),
+    speech, compiled: !validation, validation, changed, fallback, error,
   }, null, 2) + '\n')
   return { code, notes, speech, iteration: { botId: competitor.id, changed, fallback, error } }
 }

@@ -1,14 +1,14 @@
 import {
-  appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync,
+  appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { checkId, nextRoundConfig, replace, seasons, selectConfig, type Options } from './config'
+import { acquireLock, archiveRoot, checkId, nextRoundConfig, positive, replace, seasons, selectConfig, validateConfig, type Options } from './config'
 import type { LiveHub } from './liveHub'
 import type { Bot } from '../src/engine/types'
-import { runRoundMatches } from './headless'
+import { runRoundMatches, type MatchProgress } from './headless'
 import { iterate } from './iteration'
-import { buildFeedbackPrompt, percent, roundEnvironment, scoring, trend } from './telemetry'
-import type { LeagueConfig, RoundSummary, RoundTelemetry, Season } from './types'
+import { buildFeedbackPrompt, percent, rivalFacts, roundEnvironment, scoring, trend } from './telemetry'
+import type { AgentArchive, LeagueConfig, RoundSummary, RoundTelemetry, Season } from './types'
 
 export { initLeague, leagueId, positive } from './config'
 
@@ -43,9 +43,13 @@ function saveRound(dir: string, season: Season, summary: RoundSummary) {
     '| 名次 | 选手 | 积分 | 胜 | 击杀/阵亡 | 命中 | 平均存活秒 | 卡墙 | 超时/错误 | 较上轮 |',
     '|---|---|---|---|---|---|---|---|---|---|', ...table,
   ].join('\n'))
+  if (metrics.length) report.push('## 宿敌交手账本与客观荣誉', metrics.map(m =>
+    `- ${m.botId} · ${rivalFacts(m)} 荣誉：${m.honors?.join('、') || '无记录'}`).join('\n'))
   if (changes.length) report.push('## 版本记录', changes.join('\n'))
-  writeFileSync(join(dir, folder, 'round-summary.md'), report.join('\n\n') + '\n')
-  appendFileSync(join(dir, 'observer-chronicle.md'), [
+  const reportFile = join(dir, folder, 'round-summary.md')
+  if (!existsSync(reportFile)) replace(reportFile, report.join('\n\n') + '\n')
+  const journal = join(dir, 'observer-chronicle.md')
+  if (!read(journal).includes(`](${folder}/round-summary.md)`)) appendFileSync(journal, [
     `\n## [${heading}](${folder}/round-summary.md)`, facts || '首版归档，尚未实战。',
     results.join('，'), `回退次数：${iterations.filter(i => i.fallback).length}。`, '### 观察者深度评注\n\n<!-- 在此补充 -->\n',
   ].filter(Boolean).join('\n\n'))
@@ -55,112 +59,172 @@ function saveRound(dir: string, season: Season, summary: RoundSummary) {
 }
 
 export function runSeason(options: Options, directory = seasons, hub?: LiveHub) {
-  const config = selectConfig(options, directory)
-  const id = options.season
+  const { season: id, signal } = options
+  checkId(id)
   const dir = join(directory, id)
-  if (existsSync(dir)) throw new RangeError(`赛季 ${id} 已存在，请使用新的赛季 ID，以保留原始档案`)
-  const lock = join(dirname(directory), '.league-run.lock')
-  const external = !options.mock && !options.evalOnly
-  if (external) {
-    if (existsSync(lock)) {
-      const pid = Number(read(lock))
-      try { process.kill(pid, 0) }
-      catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
-        unlinkSync(lock)
-      }
-      if (existsSync(lock)) throw new RangeError('已有正式联赛运行中，无法并行调用 CLI')
-    }
-    writeFileSync(lock, String(process.pid), { flag: 'wx' })
+  if (options.resume && !existsSync(dir)) throw new RangeError('找不到待恢复的赛季')
+  let saved: Season | undefined
+  if (options.resume) {
+    const source = read(join(archiveRoot(directory, id), 'season.json'))
+    if (!source) throw new RangeError('找不到待恢复的赛季')
+    saved = JSON.parse(source) as Season
+    if (saved.id !== id || saved.finishedAt) throw new RangeError('赛季不匹配或已完成')
+    validateConfig(saved.config)
+    const prior = saved.rounds.at(-1)
+    const legacy = { ...options, mock: saved.config.competitors.every(c => c.adapter === 'mock'),
+      rounds: Math.max(options.rounds, prior?.round ?? 0, 1), matches: saved.config.matches, mode: saved.config.mode }
+    options = { ...(saved.plan ?? legacy), season: id, resume: true }
+    positive(options.rounds, 'rounds')
+  } else if (existsSync(dir)) throw new RangeError(`赛季 ${id} 已存在，请使用新的赛季 ID 或 --resume`)
+  const config = saved?.config ?? selectConfig(options, directory)
+  const release = acquireLock(join(directory, '.' + id + '.lock'))
+  let releaseCLI: (() => void) | undefined
+  try {
+    if (!options.mock && !options.evalOnly) releaseCLI = acquireLock(join(dirname(directory), '.league-run.lock'))
+  } catch (error) {
+    release()
+    throw error
   }
-  const work = (signal?: AbortSignal) => play(options, config, dir, signal, hub)
-  const task = hub ? hub.start(id, config.mode!, options.rounds, config.matches, work) : work()
-  return task.finally(() => { if (external) unlinkSync(lock) })
+  const work = (signal?: AbortSignal) => play(options, config, dir, signal, hub, saved)
+  const task = hub ? hub.start(id, config.schedule?.[0] ?? config.mode!, options.rounds, config.matches, work) : work(signal)
+  return task.finally(() => { release(); releaseCLI?.() })
 }
 
-async function play(options: Options, config: LeagueConfig, dir: string, signal?: AbortSignal, hub?: LiveHub) {
-  const id = options.season
+const roundFolder = (n: number) => 'rounds/round-' + number(n)
+const load = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8'))
+
+function restoredAgent(agentDir: string) {
+  const { botId, changed, fallback, error, speech } = load<NonNullable<AgentArchive['meta']>>(join(agentDir, 'meta.json'))
+  return { code: readFileSync(join(agentDir, 'bot.js'), 'utf8'), notes: read(join(agentDir, 'notes.md')),
+    speech, iteration: { botId, changed, fallback, error } }
+}
+
+async function play(options: Options, config: LeagueConfig, dir: string, signal?: AbortSignal, hub?: LiveHub, saved?: Season) {
+  const { season: id, resume: _resume, agents: _agents, signal: _signal, ...plan } = options
   const directory = dirname(dir)
   const competitorDir = (id: string) => join(dirname(directory), 'competitors', id)
-  const bots: Bot[] = config.competitors.map(({ id, name, color }) => ({
-    id, name, color, wins: 0, enabled: true, code: read(join(competitorDir(id), 'bot.js')),
+  const season: Season = saved ?? { id, config, plan, createdAt: new Date().toISOString(), rounds: [] }
+  const lastRound = season.rounds.at(-1)
+  const startFile = join(dir, 'start.json')
+  const initial = saved && existsSync(startFile) ? load<{ code: string; notes: string }[]>(startFile)
+    : config.competitors.map(c => ({ code: read(join(competitorDir(c.id), 'bot.js')), notes: read(join(competitorDir(c.id), 'notes.md')) }))
+  const entrants = lastRound?.outputVersion ? config.competitors.map(c =>
+    restoredAgent(join(dir, roundFolder(lastRound.round), 'agents', c.id))) : initial
+  const bots: Bot[] = config.competitors.map(({ id, name, color }, i) => ({
+    id, name, color, wins: 0, enabled: true, code: entrants[i].code,
   }))
-  const notes = bots.map(bot => read(join(competitorDir(bot.id), 'notes.md')))
+  const notes = entrants.map(c => c.notes)
   if (options.evalOnly) {
     const missing = bots.filter(b => !b.code.trim()).map(b => b.id)
     if (missing.length) throw new Error(`以下选手缺少 bot.js，无法评测：${missing.join('、')}`)
   }
-
-  mkdirSync(dir)
-  const season: Season = { id, config, createdAt: new Date().toISOString(), rounds: [] }
+  if (!saved) {
+    mkdirSync(dir)
+    replace(startFile, json(initial))
+    writeFileSync(join(dir, 'observer-chronicle.md'), `# ${id} · 观察者实录\n\n${scoring}\n`)
+  }
+  for (const r of season.rounds) for (const match of r.matches) hub?.result(match, true)
+  delete season.stoppedAt
   replace(join(dir, 'season.json'), json(season))
-  writeFileSync(join(dir, 'observer-chronicle.md'), `# ${id} · 观察者实录\n\n${scoring}\n`)
-  console.log(`赛季 ${id} · ${config.mode} · ${bots.length} 车 · 每轮 ${config.matches} 局${options.mock ? ' · 本地模拟' : ''}`)
+  console.log(`${saved ? '续跑' : '赛季'} ${id} · ${config.schedule?.join(' → ') || config.mode} · ${bots.length} 车 · 每轮 ${config.matches} 局${options.mock ? ' · 本地模拟' : ''}`)
   const last = options.evalOnly ? 1 : options.rounds + 1
+  const first = lastRound ? lastRound.round + 1 : options.evalOnly ? 1 : 0
   try {
-    for (let round = options.evalOnly ? 1 : 0; round <= last; round++) {
+    for (let round = first; round <= last; round++) {
       const phase = options.evalOnly ? 'eval' : !round ? 'seed' : round === last ? 'verification' : 'evolution'
-      const folder = phase === 'verification' ? 'verification' : 'rounds/round-' + number(round)
+      const folder = phase === 'verification' ? 'verification' : roundFolder(round)
       const path = join(dir, folder)
       mkdirSync(path, { recursive: true })
       signal?.throwIfAborted()
       const previous = season.rounds.at(-1)
-      if (previous) config = nextRoundConfig(season.config, options, directory)
+      const frozen = join(path, 'settings.json')
+      if (existsSync(frozen)) {
+        const { mode, rules, ruleOverrides, modeConfig, mapIndices, maxTicks, matches } = load<LeagueConfig>(frozen)
+        config = validateConfig({ ...season.config, mode, rules, ruleOverrides, modeConfig, mapIndices, maxTicks, matches })
+      } else {
+        if (previous) config = nextRoundConfig(season.config, options, directory)
+        replace(frozen, json(config))
+      }
+      const telemetry = join(path, 'telemetry.json')
+      const progressFile = join(path, 'progress.json')
+      const pending = join(path, '.pending-match.json')
+      const replayPath = (i: number) => join(path, 'replays', `match-${number(i)}.json`)
+      const archived = existsSync(telemetry) ? load<RoundTelemetry>(telemetry) : undefined
+      const progress = !archived && existsSync(progressFile) ? load<MatchProgress>(progressFile) : undefined
+      const already = archived?.matches ?? progress?.matches ?? []
+      if (progress && existsSync(pending) && !existsSync(replayPath(already.length))) renameSync(pending, replayPath(already.length))
+      for (const match of already) hub?.result(match, true)
       const environment = roundEnvironment(config, round, previous)
       hub?.update({ phase, round, environment, mock: options.mock,
-        competitors: bots.map(({ id, name, color }) => ({ id, name, color })), mode: environment.mode, matches: config.matches, matchIndex: 0,
-        activeBotId: null })
+        competitors: bots.map(({ id, name, color }) => ({ id, name, color })), mode: environment.mode, matches: config.matches,
+        matchIndex: already.length, activeBotId: null })
       if (environment.mutatorName || environment.environmentDelta.length) {
         hub?.message({ type: 'environment', round, mutation: environment.mutatorName, delta: environment.environmentDelta })
       }
-      let data: RoundTelemetry = { ...environment, round, matches: [], metrics: [], deathMoments: {}, lounge: [], battleChatter: [] }
-      if (round) {
-        mkdirSync(join(path, 'replays'))
+      let data: RoundTelemetry = archived ?? { ...environment, round, matches: [], metrics: [], deathMoments: {}, lounge: [], battleChatter: [] }
+      if (!archived && round) {
+        mkdirSync(join(path, 'replays'), { recursive: true })
         data = await runRoundMatches(config, bots, round, replay => {
-          writeFileSync(join(path, 'replays', `match-${number(replay.matchIndex)}.json`), JSON.stringify(replay))
+          replace(pending, JSON.stringify(replay))
         }, previous, {
+          progress,
+          checkpoint: snapshot => {
+            const target = replayPath(snapshot.matches.length)
+            if (existsSync(target)) throw new Error('缺少对应遥测断点，已保留现有录像：' + target)
+            replace(progressFile, JSON.stringify(snapshot))
+            renameSync(pending, target)
+          },
           completedMatches: season.rounds.reduce((sum,r) => sum + r.matches.length, 0),
           signal, match: matchIndex => hub?.update({ matchIndex }), result: summary => hub?.result(summary),
           chatter: msg => hub?.message(msg),
         })
       }
-      const saveTelemetry = () => {
-        replace(join(path, 'telemetry.json'), json(data))
-        replace(join(path, 'lounge.json'), json(data.lounge))
+      const lounge = join(path, 'lounge.json')
+      if (archived && existsSync(lounge)) data.lounge = load(lounge)
+      if (!archived) {
+        replace(telemetry, json(data))
+        replace(lounge, json(data.lounge))
       }
-      saveTelemetry()
+      rmSync(progressFile, { force: true })
       const iterations: RoundSummary['iterations'] = []
       const upgrade = phase === 'seed' || phase === 'evolution'
-      // 以同一份参赛脚本组装本轮所有题面。即使公开源码也不会看到本轮先完成的新版。
+      // 复盘题面一律使用赛前快照，恢复已完成选手时也不提前泄露新版。
       const played = bots.map(b => ({ ...b }))
       for (const [i, bot] of bots.entries()) {
         signal?.throwIfAborted()
         const agentDir = join(path, 'agents', bot.id)
         if (!upgrade) {
           mkdirSync(agentDir, { recursive: true })
-          writeFileSync(join(agentDir, 'bot.js'), bot.code)
+          if (!existsSync(join(agentDir, 'bot.js'))) replace(join(agentDir, 'bot.js'), bot.code)
           continue
         }
-        const prompt = buildFeedbackPrompt(config, played[i], notes[i], season.rounds, round ? data : undefined, played)
-        hub?.update({ activeBotId: bot.id, speakerId: bot.id, thinking: '', text: '', speech: '' })
-        const result = await iterate(config, config.competitors[i], agentDir, round, prompt, bot.code, notes[i], {
-          signal, fastMock: options.fastMock, onStream: hub && (event => hub.stream(event)),
-        })
-        if (result.speech) {
+        const done = existsSync(join(agentDir, 'meta.json'))
+        if (!done) hub?.update({ activeBotId: bot.id, speakerId: bot.id, thinking: '', text: '', speech: '',
+          thinkingSource: 'none', thinkingTokens: undefined })
+        const result = done ? restoredAgent(agentDir) : await iterate(config, config.competitors[i], agentDir, round,
+          buildFeedbackPrompt(config, played[i], notes[i], season.rounds, round ? data : undefined, played), bot.code, notes[i], {
+            signal, fastMock: options.fastMock, onStream: hub && (event => hub.stream(event)),
+          })
+        if (result.speech && !data.lounge.some(m => m.botId === bot.id)) {
           const msg = { round, botId: bot.id, name: bot.name, color: bot.color, text: result.speech }
           data.lounge.push(msg)
           hub?.message(msg)
-          saveTelemetry()
+          replace(lounge, json(data.lounge))
+          // 已存档的实战快照保持原样，续跑发言由 lounge.json 与赛季摘要补齐。
+          if (!archived) replace(telemetry, json(data))
         }
-        const compilation = { ...result.iteration, round, matches: data.matches.length, folder }
-        hub?.message({ type: 'compile', round, result: compilation })
-        hub?.update({ activeBotId: null, compilation })
+        if (!done) {
+          const compilation = { ...result.iteration, round, matches: data.matches.length, folder }
+          hub?.message({ type: 'compile', round, result: compilation })
+          hub?.update({ activeBotId: null, compilation })
+        }
         iterations.push(result.iteration)
         if (result.iteration.fallback) console.warn(`${bot.id} 回退：${result.iteration.error}`)
-        // 演练只写入赛季档案，不替换正式选手的代码或笔记。
         if (!options.mock) {
-          if (result.code !== bot.code) replace(join(competitorDir(bot.id), 'bot.js'), result.code)
-          if (notes[i] !== result.notes) replace(join(competitorDir(bot.id), 'notes.md'), result.notes)
+          const garage = competitorDir(bot.id)
+          mkdirSync(garage, { recursive: true })
+          if (read(join(garage, 'bot.js')) !== result.code) replace(join(garage, 'bot.js'), result.code)
+          if (read(join(garage, 'notes.md')) !== result.notes) replace(join(garage, 'notes.md'), result.notes)
         }
         bot.code = result.code
         notes[i] = result.notes
@@ -172,10 +236,8 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
       })
     }
   } catch (error) {
-    if (signal?.aborted) {
-      season.stoppedAt = new Date().toISOString()
-      replace(join(dir, 'season.json'), json(season))
-    }
+    season.stoppedAt = new Date().toISOString()
+    replace(join(dir, 'season.json'), json(season))
     throw error
   }
   season.finishedAt = new Date().toISOString()

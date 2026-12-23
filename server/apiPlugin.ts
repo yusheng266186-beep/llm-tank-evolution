@@ -4,6 +4,8 @@ import type { IncomingMessage } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import type { Connect, Plugin } from 'vite'
 import { initLeague, leagueId, replace, validateConfig, type Options } from './config'
+import { runDoctor } from './doctor'
+import { exportVideoKit } from './videoKit'
 import { liveHub } from './liveHub'
 import { runSeason } from './orchestrator'
 import type { AgentArchive, LeagueConfig, Season, SeasonSummary } from './types'
@@ -42,7 +44,8 @@ async function agentFiles(dir: string): Promise<AgentArchive> {
   const [meta, prompt, reflection, response, notes, playedCode, diff, rawStream] = await Promise.all([
     'meta.json', 'prompt.md', 'reflection.md', 'response.md', 'notes.md', 'played.js', 'diff.patch', 'raw-stream.jsonl',
   ].map(name => read(join(dir, name), true)))
-  return { meta: meta ? JSON.parse(meta) : null, prompt, reflection, response, notes, botCode, playedCode, diff, rawStream }
+  const thinking = await read(join(dir, 'thinking.md'), true)
+  return { ...(thinking && { thinking }), meta: meta ? JSON.parse(meta) : null, prompt, reflection, response, notes, botCode, playedCode, diff, rawStream }
 }
 
 async function body(req: IncomingMessage) {
@@ -82,11 +85,13 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
       res.end(JSON.stringify(data))
     }
 
+    const doctor = path === '/api/league/doctor'
+    const exportKit = path.match(/^\/api\/league\/seasons\/([^/]+)\/export-video-kit$/)
     const demo = path === '/api/league/mock-demo'
-    const live = path.match(/^\/api\/league\/live\/(stream|state|start|stop)$/)?.[1]
+    const live = path.match(/^\/api\/league\/live\/(stream|state|start|stop|resume)$/)?.[1]
     const config = path === '/api/league/config'
     const chronicle = path.match(/^\/api\/league\/seasons\/([^/]+)\/chronicle$/)
-    const methods = config ? ['GET', 'PUT'] : chronicle ? ['PUT'] : demo || live === 'start' || live === 'stop' ? ['POST'] : ['GET']
+    const methods = config ? ['GET', 'PUT'] : chronicle ? ['PUT'] : doctor || exportKit || demo || live === 'resume' || live === 'start' || live === 'stop' ? ['POST'] : ['GET']
     if (!methods.includes(req.method!)) return send({ error: '请求方法不支持' }, 405)
     try {
       const origin = req.headers?.origin
@@ -99,13 +104,44 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
         hub.stop()
         return send(hub.state)
       }
-      if (demo || live === 'start') {
+      if (exportKit) {
+        const id = decodeURIComponent(exportKit[1])
+        if (!leagueId.test(id)) throw new RangeError('赛季 ID 不合法')
+        return send(exportVideoKit(id, directory))
+      }
+      if (doctor) {
+        const { agents, mock } = await body(req)
+        const controller = new AbortController()
+        res.once('close', () => controller.abort())
+        const streaming = req.headers?.accept === 'application/x-ndjson'
+        const onResult = streaming ? (row: unknown) => {
+          if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' })
+          res.write(JSON.stringify(row) + '\n')
+        } : undefined
+        try {
+          const results = await runDoctor({ agents, mock, signal: controller.signal, onResult }, directory)
+          if (streaming) res.end()
+          else send({ results })
+        } catch (error) {
+          if (controller.signal.aborted) return
+          if (res.headersSent) res.destroy(error as Error)
+          else throw error
+        }
+        return
+      }
+      if (demo || live === 'start' || live === 'resume') {
         const input = demo ? { rounds: 3, matches: 4, mock: true, fastMock: true } : await body(req)
         if (hub.state.running) return send({ error: '已有赛季运行中' }, 409)
-        const { mode, rounds = 1, matches, mock = true, agents, rules, modeConfig, fastMock = false } = input
+        const { mode, schedule, rounds = Array.isArray(schedule) ? Math.max(1, schedule.length - 1) : 1, matches, mock = true, agents, rules, modeConfig, fastMock = false } = input
         if (typeof mock !== 'boolean' || typeof fastMock !== 'boolean') throw new RangeError('mock 与 fastMock 必须为布尔值')
         const id = input.season ?? input.seasonId ?? ((demo ? 'demo-' : 'live-') + Date.now())
-        const options: Options = { season: id, mode, rounds, matches, agents, rules, modeConfig, mock, fastMock, evalOnly: false }
+        if (live === 'resume') {
+          if (typeof id !== 'string' || !leagueId.test(id)) throw new RangeError('赛季 ID 不合法')
+          const saved: Season = JSON.parse(await read(join(await realpath(directory), id, 'season.json')))
+          if (!saved.config.competitors.every(c => c.adapter === 'mock')) checkCommands(initLeague(directory), saved.config)
+          if (hub.state.running) return send({ error: '已有赛季运行中' }, 409)
+        }
+        const options: Options = { season: id, mode, schedule, resume: live === 'resume', rounds, matches, agents, rules, modeConfig, mock, fastMock, evalOnly: false }
         const task = runSeason(options, directory, hub)
         if (demo) {
           await task
@@ -165,9 +201,12 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
       const season = join(root, id)
       const round = join(season, folder)
       switch (action) {
-        case 'round':
-          return send({ telemetry: JSON.parse(await read(join(round, 'telemetry.json'))),
-            summary: await read(join(round, 'round-summary.md')) })
+        case 'round': {
+          const telemetry = JSON.parse(await read(join(round, 'telemetry.json')))
+          const lounge = await read(join(round, 'lounge.json'), true)
+          if (lounge) telemetry.lounge = JSON.parse(lounge)
+          return send({ telemetry, summary: await read(join(round, 'round-summary.md')) })
+        }
         case 'replay':
           return send(JSON.parse(await read(join(round, 'replays', 'match-' + String(+match).padStart(2, '0') + '.json'))))
         case 'agent':

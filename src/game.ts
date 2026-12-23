@@ -52,6 +52,7 @@ export class Game {
   dragging?: number
   keys = new Set<string>()
   firing = false
+  broadcasting = false
   paused = false
   speed = 1
   series?: Series
@@ -387,9 +388,9 @@ export class Game {
     this.running = true
     const start = performance.now()
     try {
-      while (this.singleSteps || (!this.paused && (this.batch || this.frames >= 1))) {
+      while (this.singleSteps || (!this.paused && ((this.batch && !this.broadcasting) || this.frames >= 1))) {
         if (this.singleSteps) this.singleSteps--
-        else if (!this.batch) this.frames--
+        else if (!this.batch || this.broadcasting) this.frames--
         const gen = this.generation, w = this.world
         const commands = new Map<number, Command>()
         const actors = this.alive

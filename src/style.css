@@ -332,3 +332,20 @@ legend { margin-bottom: 9px; padding: 0; }
   .map-bar { padding-inline: 3px; gap: 1px; }
   .map-controls > button { font-size: 11px; }
 }
+
+dialog.director {
+  padding: 0; border: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  color: var(--ink); background: #030507; overflow: hidden;
+}
+.director-screen { position: relative; width: 100%; height: 100%; display: grid; place-items: center; background: #030507; }
+.director-screen canvas { display: block; width: min(100vw, 177.777778dvh); aspect-ratio: 16/9; cursor: crosshair; }
+.director-screen nav,.director-screen .record-error {
+  position: absolute; bottom: 3%; display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  padding: 6px; gap: 4px; background: #090e12f5; border: 1px solid #40545f; box-shadow: 0 6px 24px #0008;
+  transition: opacity .18s;
+}
+.director-screen .record-error { bottom: 16%; height: auto; white-space: normal; }
+.director-screen .record svg { color: #ff6f60; }
+.director-screen .record[aria-pressed=true] { color: #ffaba3; background: #3d1a19; }
+.director-screen[data-show=false] nav:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
+.director-screen[data-show=false] canvas { cursor: none; }

@@ -10,6 +10,7 @@ export interface Competitor extends Pick<Bot, 'id' | 'name' | 'color' | 'enabled
 }
 
 export interface LeagueConfig {
+  schedule?: GameMode[]
   mode?: GameMode
   modeConfig?: Partial<ModeConfig>
   mapVersion?: 2
@@ -24,11 +25,27 @@ export interface LeagueConfig {
   competitors: Competitor[]
 }
 
-export type LiveStreamChunk = { kind: 'thinking' | 'text' | 'speech' | 'status' | 'tool' | 'error'; text: string }
+export type ThinkingSource = 'raw_cot' | 'explicit_reflection' | 'none'
+export interface ThinkingInfo {
+  thinkingSource?: ThinkingSource
+  thinkingTokens?: number
+}
+export interface DoctorResult extends ThinkingInfo {
+  botId: string
+  name: string
+  adapter: Competitor['adapter']
+  model?: string
+  ok: boolean
+  durationMs: number
+  snippet: string
+  error?: string
+}
+export type LiveStreamChunk = ThinkingInfo & { replace?: boolean; kind: 'thinking' | 'text' | 'speech' | 'status' | 'tool' | 'error'; text: string }
 export interface StreamOptions {
   onStream?: (event: LiveStreamChunk) => void
   signal?: AbortSignal
   fastMock?: boolean
+  retryDelayMs?: number
 }
 export interface AdapterInput extends StreamOptions {
   competitor: Competitor
@@ -38,7 +55,7 @@ export interface AdapterInput extends StreamOptions {
   timeoutMs: number
 }
 
-export interface AdapterResult {
+export interface AdapterResult extends ThinkingInfo {
   rawStream: string
   responseText: string
   thinkingText: string
@@ -104,6 +121,10 @@ export interface Snapshot {
 }
 
 export interface DeathMoment {
+  killerId?: string
+  killerHp?: number
+  bounces?: number
+  firstKill?: boolean
   matchIndex: number
   tick: number
   cause: string
@@ -111,6 +132,7 @@ export interface DeathMoment {
 }
 
 export interface Metrics {
+  honors: string[]
   ricochetHits: number
   ricochetDamage: number
   hillScore: number
@@ -177,11 +199,24 @@ export interface RoundSummary extends Omit<RoundTelemetry, 'deathMoments'> {
   iterations: { botId: string; fallback: boolean; changed: boolean; error?: string }[]
 }
 
+export interface SeasonPlan {
+  rounds: number
+  matches?: number
+  mode?: GameMode
+  schedule?: GameMode[]
+  rules?: Partial<SandboxRules>
+  modeConfig?: Partial<ModeConfig>
+  mock: boolean
+  evalOnly: boolean
+  fastMock?: boolean
+}
+
 export interface Season {
   id: string
   createdAt: string
   finishedAt?: string
   stoppedAt?: string
+  plan?: SeasonPlan
   config: LeagueConfig
   rounds: RoundSummary[]
 }
@@ -204,12 +239,15 @@ export interface AgentArchive {
     outputVersion: number
     source: 'import' | 'adapter'
     speech?: string
+    fixAttempted?: boolean
+    fixSucceeded?: boolean
     compiled: boolean
     validation?: string
     changed: boolean
     fallback: boolean
   }) | null
   prompt: string
+  thinking?: string
   reflection: string
   response: string
   notes: string

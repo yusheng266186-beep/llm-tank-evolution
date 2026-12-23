@@ -1,7 +1,7 @@
 import { makeMap, presets, startPoint } from '../src/engine/maps'
 import { addStartingItems, getState, hillWon, makeWorld, outcome, report, spawn, step, teamCount, updateZone } from '../src/engine/world'
 import type { Bot, Command, Report, Tank, World } from '../src/engine/types'
-import { roundEnvironment, roundTo, Telemetry } from './telemetry'
+import { roundEnvironment, roundTo, Telemetry, type Checkpoint } from './telemetry'
 import type { BattleChatter, LeagueConfig, MatchSummary, ReplayData, ReplayFrame, RoundEnvironment, RoundTelemetry, TileDiff } from './types'
 import { WorkerRunner } from './workerPool'
 
@@ -43,7 +43,11 @@ export function standings(w: World, survival: (t: Tank) => number) {
   return { rows, winners }
 }
 
+export interface MatchProgress { matches: MatchSummary[]; counters: Checkpoint }
+
 interface MatchUpdates {
+  progress?: MatchProgress
+  checkpoint?: (progress: MatchProgress) => void
   completedMatches?: number
   signal?: AbortSignal
   match?: (index: number) => void
@@ -59,8 +63,9 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
   const { rules, mode, modeConfig, mapIndices, maxTicks, mutatorName, mutatorSummary, rulesVersion, environmentDelta } = environment
   const telemetry = new Telemetry(bots, liveUpdates.chatter)
   const { signal } = liveUpdates
-  const matches: MatchSummary[] = []
-  for (let n = 0; n < config.matches; n++) {
+  const matches = liveUpdates.progress?.matches ?? []
+  if (liveUpdates.progress) telemetry.restore(liveUpdates.progress.counters)
+  for (let n = matches.length; n < config.matches; n++) {
     signal?.throwIfAborted()
     const matchIndex = n + 1
     liveUpdates.match?.(matchIndex)
@@ -124,6 +129,7 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
         initialGrid, reports, frames, effects: w.effects, bots: w.tanks.map(t => ({
           tankId: t.id, id: t.botId, name: t.name, color: t.color, role: t.role, team: t.team, radius: t.radius,
         })) })
+      liveUpdates.checkpoint?.({ matches, counters: telemetry.checkpoint() })
       liveUpdates.result?.(summary)
     } finally {
       await Promise.all([...runners.values()].map(runner => runner.stop()))

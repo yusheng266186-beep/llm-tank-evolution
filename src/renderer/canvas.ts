@@ -5,7 +5,7 @@ import { banner, crater, effect, exhaust, field, floatPickup, popup, power, shel
 import { sound } from './sound'
 import { boostLight, pickup, randomSeries, rubble, tankPiece, terrain } from './pieces'
 
-const LEFT = 47, TOP = 32
+export const LEFT = 47, TOP = 32
 export const viewWidth = WIDTH + LEFT + 9, viewHeight = HEIGHT + TOP + 8
 type Context = CanvasRenderingContext2D
 const mono = 'ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace'
@@ -316,16 +316,17 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   }
 }
 
-export function createBattleRenderer(canvas: HTMLCanvasElement) {
+export function createBattleRenderer(canvas: HTMLCanvasElement, broadcast = false) {
   const ctx = canvas.getContext('2d')!
   const base = document.createElement('canvas'), board = document.createElement('canvas')
   const boosts: Point[] = []
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let cachedWorld: World | undefined, revision = -1, grid = false, previousTick = 0
   return (w: World, alive: Tank[], layers: Layers, vision: number, speed: number, extra = 0, editor?: Game) => {
-    const scale = canvas.clientWidth / viewWidth
+    const scale = (broadcast ? canvas.width : canvas.clientWidth) / viewWidth
     const dpr = Math.max(1.5, window.devicePixelRatio)
-    const width = Math.round(canvas.clientWidth * dpr), height = Math.round(canvas.clientHeight * dpr)
+    const width = broadcast ? canvas.width : Math.round(canvas.clientWidth * dpr)
+    const height = broadcast ? canvas.height : Math.round(canvas.clientHeight * dpr)
     if (!width || !height) return
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width
@@ -404,7 +405,7 @@ export function createBattleRenderer(canvas: HTMLCanvasElement) {
       }
       ctx.save()
       ctx.translate(t.x, t.y)
-      power(ctx, t, time, w.modeConfig.bossShieldRegenSec)
+      power(ctx, t, time, w.modeConfig.bossShieldRegenSec, !broadcast)
       ctx.scale(t.radius / RADIUS, t.radius / RADIUS)
       tankPiece(ctx, t.hit - extra > .07 ? '#ffffff' : t.color, t.angle, t.turretAngle, Math.max(0, t.recoil - extra / .14), t.trackDistance, t.role)
       ctx.restore()
@@ -420,7 +421,7 @@ export function createBattleRenderer(canvas: HTMLCanvasElement) {
       return { left: (t.x-r)/s, right: (t.x+r)/s, top: (t.y-r)/s, bottom: (t.y+r)/s }
     })
     if (message && since < 2.5) occupied.push({ left: (WIDTH/2-195)/s, right: (WIDTH/2+195)/s, top: 0, bottom: 46/s })
-    for (const t of alive) label(ctx, t, layers.speech, s, occupied)
+    if (!broadcast) for (const t of alive) label(ctx, t, layers.speech, s, occupied)
     for (const e of w.effects) popup(ctx, e, time - e.tick * DT, s, occupied)
     banner(ctx, message, since, motion.matches)
     if (editor) preview(ctx, editor)

@@ -4,10 +4,10 @@ import {
   Save, SlidersHorizontal, Square, Trophy, X,
 } from 'lucide-react'
 import type { Compilation, LiveState } from '../../server/liveHub'
-import type { AgentArchive, LeagueConfig, LiveStreamChunk, ReplayData } from '../../server/types'
+import type { AgentArchive, DoctorResult, LeagueConfig, LiveStreamChunk, ReplayData } from '../../server/types'
 import { gameModes, type GameMode } from '../engine/types'
 import { clock } from '../game'
-import { archivePath, deltaText, leagueRequest, modeLabels, useArchive } from '../league'
+import { archivePath, deltaText, leagueRequest, modeLabels, thinkingLabel, useArchive } from '../league'
 import { Led, Signal } from './Signal'
 import { Patch } from './ArchiveText'
 import { Portrait } from './BotDrawer'
@@ -53,11 +53,11 @@ function useLive(onRunning: (running: boolean) => void) {
         const chunk: LiveStreamChunk & { botId: string; round: number } = JSON.parse(e.data)
         const { kind, text } = chunk
         if (kind === 'status' || kind === 'error' || kind === 'tool') {
-          setHint(text)
-          return
+          if (text) setHint(text)
         }
         setLive(s => s && s.activeBotId === chunk.botId && s.round === chunk.round
-          ? { ...s, [kind]: s[kind] + text } : s)
+          ? { ...s, thinkingSource: chunk.thinkingSource, thinkingTokens: chunk.thinkingTokens,
+            ...((kind === 'thinking' || kind === 'text' || kind === 'speech') && { [kind]: chunk.replace ? text : s[kind] + text }) } : s)
       })
       for (const event of ['chatter', 'lounge', 'notice']) source.addEventListener(event, e => {
         const entry: Entry = JSON.parse((e as MessageEvent).data)
@@ -90,12 +90,17 @@ function useLive(onRunning: (running: boolean) => void) {
   return { live, error, hint }
 }
 
+const championship: GameMode[] = ['ffa', 'ffa', 'ricochet', 'boss', 'mutator', 'ffa']
 const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAgents }: {
   initial: LeagueConfig; running: boolean; agents: string[]; setAgents: (ids: string[]) => void
 }) {
   const [config, setConfig] = useState(initial)
   const [mode, setMode] = useState<GameMode>(initial.mode ?? 'ffa')
-  const [rounds, setRounds] = useState(3)
+  const [schedule, setSchedule] = useState(initial.schedule ?? [])
+  const [rounds, setRounds] = useState(schedule.length ? Math.max(1, schedule.length - 1) : 3)
+  const [health, setHealth] = useState<DoctorResult[]>([])
+  const [doctor, setDoctor] = useState<AbortController>()
+  useEffect(() => () => doctor?.abort(), [doctor])
   const [matches, setMatches] = useState(String(initial.matches))
   const [mock, setMock] = useState(true)
   const [open, setOpen] = useState(!running)
@@ -103,7 +108,7 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const minimum = mode === 'boss' ? 2 : 1
+  const minimum = (schedule.length ? schedule.includes('boss') : mode === 'boss') ? 2 : 1
 
   const all = config.competitors
   const core = all.filter((c,i) => all.findIndex(a => a.adapter === c.adapter) === i)
@@ -114,11 +119,42 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
     { label: '国产', seats: all.filter(c => ['doubao','codebuddy'].includes(c.adapter)) },
   ]
   function select(ids: string[]) {
+    setHealth([])
     setAgents(ids)
     setMessage('')
     if (all.some(c => ids.includes(c.id) && !c.enabled)) {
       setConfig({ ...config, competitors: all.map(c => ids.includes(c.id) ? { ...c, enabled: true } : c) })
       setDirty(true)
+    }
+  }
+
+  async function checkCLI() {
+    const control = new AbortController()
+    setDoctor(control)
+    setHealth([])
+    setMessage('')
+    try {
+      if (dirty) {
+        setConfig(await leagueRequest<LeagueConfig>('/config', { method: 'PUT', body: JSON.stringify(config) }))
+        setDirty(false)
+      }
+      const res = await fetch('/api/league/doctor', { method: 'POST', body: JSON.stringify({ agents, mock }),
+        headers: { Accept: 'application/x-ndjson' }, signal: control.signal })
+      if (!res.ok) throw new Error((await res.json()).error)
+      const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
+      let buffer = ''
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        const lines = (buffer + value).split('\n')
+        buffer = lines.pop()!
+        const rows = lines.filter(Boolean).map(line => JSON.parse(line) as DoctorResult)
+        setHealth(old => [...old, ...rows])
+      }
+    } catch (error) {
+      setMessage(control.signal.aborted ? '体检已取消' : String(error))
+    } finally {
+      setDoctor(undefined)
     }
   }
 
@@ -133,7 +169,7 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
         if (task === 'save') setMessage('选手配置已保存')
       }
       if (task === 'start') {
-        await leagueRequest('/live/start', { method: 'POST', body: JSON.stringify({ mode, rounds, matches: +matches, agents, mock }) })
+        await leagueRequest('/live/start', { method: 'POST', body: JSON.stringify({ mode, schedule, rounds, matches: +matches, agents, mock }) })
         setOpen(false)
       }
       if (task === 'stop') await leagueRequest('/live/stop', { method: 'POST' })
@@ -147,21 +183,31 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
   return <section className="command-desk" data-open={open}>
     <div className="desk-head">
       <button aria-expanded={open} onClick={() => setOpen(!open)}><SlidersHorizontal/>开赛指挥台<ChevronDown/></button>
-      {!open && !running && <small>{modeLabels[mode]} · {rounds} 轮 × {matches} 局 · {agents.length} 车 · {mock ? '本地演练' : '真实 CLI'}</small>}
-      <button className={'primary ' + (running ? 'stop-live' : '')} disabled={busy || (!running &&
+      {!open && !running && <small>{schedule.length ? '全能锦标赛' : modeLabels[mode]} · {rounds} 轮 × {matches} 局 · {agents.length} 车 · {mock ? '本地演练' : '真实 CLI'}</small>}
+      <button className={'primary ' + (running ? 'stop-live' : '')} disabled={busy || !!doctor || (!running &&
         (agents.length < minimum || !Number.isSafeInteger(+matches) || +matches < 1))}
         onClick={() => action(running ? 'stop' : 'start')}>{running ? <Square/> : <Radio/>}{running ? '停止赛季' : '开始自主进化赛季'}</button>
     </div>
-    {open && <fieldset disabled={busy || running}>
+    {open && <div className="desk-check">
+      <button className="outline" disabled={busy || running || !agents.length} onClick={() => doctor ? doctor.abort() : checkCLI()}>
+        <Radio/>{doctor ? '取消体检' : 'CLI 体检'}</button>
+      <small>{doctor ? `已检测 ${health.length} / ${agents.length}` : mock ? '当前为模拟握手，切换到真实 CLI 可测试连通性' : '串行握手，每车限时 45 秒，将使用模型额度'}</small>
+    </div>}
+    {open && <fieldset disabled={busy || running || !!doctor}>
+      <div className="presets">
+        <button aria-pressed={!schedule.length} onClick={() => setSchedule([])}>单模式</button>
+        <button aria-pressed={!!schedule.length} onClick={() => { setSchedule(championship); setRounds(championship.length - 1) }}>全能锦标赛混合赛程</button>
+        {!!schedule.length && <small>{Array.from({ length: rounds + 1 }, (_, i) => modeLabels[schedule[i] ?? schedule.at(-1)!]).join(' → ')}（含终局）</small>}
+      </div>
       <div className="desk-options">
-        <label>游戏模式<select value={mode} title={gameModes[mode].description} onChange={e => setMode(e.target.value as GameMode)}>
+        {!schedule.length && <label>游戏模式<select value={mode} title={gameModes[mode].description} onChange={e => setMode(e.target.value as GameMode)}>
           {Object.entries(modeLabels).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
-        </select></label>
+        </select></label>}
         <label>进化轮数<select value={rounds} onChange={e => setRounds(+e.target.value)}>
           {Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1} 轮</option>)}
         </select></label>
         <label>每轮局数<input type="number" min={1} step={1} value={matches} onChange={e => setMatches(e.target.value)}/></label>
-        <label>运行方式<select value={mock ? 'mock' : 'cli'} onChange={e => setMock(e.target.value === 'mock')}>
+        <label>运行方式<select value={mock ? 'mock' : 'cli'} onChange={e => { setMock(e.target.value === 'mock'); setHealth([]) }}>
           <option value="mock">本地模拟演练</option><option value="cli">真实 CLI 联赛</option>
         </select></label>
       </div>
@@ -184,11 +230,15 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
             const label = key === 'model' ? '模型名' : '推理档位'
             return <input key={key} className={key} value={c[key] ?? ''} aria-label={c.name + label} title={c[key] || label} placeholder={label}
               onChange={e => {
+                setHealth([])
                 setConfig({ ...config, competitors: config.competitors.map(a => a === c ? { ...a, [key]: e.target.value } : a) })
                 setDirty(true)
                 setMessage('')
               }}/>
           })}
+          {health.filter(h => h.botId === c.id).map(h => <output key={h.botId} className="doctor-row" data-ok={h.ok} title={h.error || h.snippet}>
+            ● {h.ok ? '连通' : '失败'} · {h.durationMs} ms　{h.error || h.snippet}
+          </output>)}
         </div>)}
       </div>
       <div className="desk-foot">
@@ -293,7 +343,7 @@ function Detail({ id, target, close }: { id: string; target: Destination; close:
       </select>}
       <button className="icon" aria-label="关闭" onClick={close}><X/></button>
     </div>
-    {replay.data ? <Playback key={match} data={replay.data}/> : diff.data
+    {replay.data ? <Playback key={match} data={replay.data} round={Number(folder.split('-').at(-1)) || 1}/> : diff.data
       ? diff.data.diff ? <Patch text={diff.data.diff}/> : '本轮脚本无变化。'
       : <p>{diff.error || replay.error || '读取中…'}</p>}
   </dialog>
@@ -304,6 +354,10 @@ function Stage({ live: s, hint, error, initial }: { live: LiveState; hint: strin
   const [target, inspect] = useState<Destination>()
   useEffect(() => inspect(undefined), [s.seasonId])
   const speaker = s.speakerId
+  const reflection = s.text.match(/^##[ \t]+复盘与(?:思考|策略)[^\n]*\n([\s\S]*?)(?=^## |^```|(?![\s\S]))/m)?.[1].trim()
+  const visibleThought = s.thinkingSource === 'raw_cot' ? s.thinking : reflection || s.thinking
+  const thoughtTitle = s.thinkingSource === 'none' && s.thinking
+    ? thinkingLabel(s).replace('未提供思考正文', 'CLI 公开摘要') : thinkingLabel(s)
   const bot = s.competitors.find(c => c.id === speaker)
   const seats = s.seasonId ? s.competitors : initial.competitors.filter(c => agents.includes(c.id))
   const scores = seats.map(c => ({ ...c, wins: 0, kills: 0, points: 0, ...s.standings.find(row => row.botId === c.id) }))
@@ -343,8 +397,8 @@ function Stage({ live: s, hint, error, initial }: { live: LiveState; hint: strin
           </div>
           <Signal key={speaker} running={!!s.activeBotId} signal={s.activeBotId ? .4 + Math.min(.6, Math.log10(1+s.thinking.length+s.text.length)/6) : 0}
             title="推理终端 · 公开输出" time={new Date().toTimeString().slice(0,8)}
-            lines={[phase(s), s.thinking.trim() || '等待公开思考',
-              '思考 ' + s.thinking.length + ' 字 · 回复 ' + s.text.length + ' 字',
+            lines={[phase(s), visibleThought.trim() || '等待公开思考',
+              '思考 ' + visibleThought.length + ' 字 · 回复 ' + s.text.length + ' 字',
               s.speech || (s.activeBotId ? '正在接收' : s.compilation ? s.compilation.fallback ? '回退上版' : '编译通过' : '等待输出')]}/>
         </div>
       </aside>
@@ -357,8 +411,8 @@ function Stage({ live: s, hint, error, initial }: { live: LiveState; hint: strin
             <small>{hint || (s.activeBotId ? '第 ' + s.round + ' 轮' : statuses[s.status])}</small>
           </div>
           <div className="streams" key={s.round + '/' + speaker}>
-            <h3><BrainCircuit/>思考流 <small>Thinking · 仅显示模型公开的内容</small></h3>
-            <TextStream text={s.thinking} placeholder={s.activeBotId ? '尚未收到公开思考内容' : '等待模型开始推演…'}/>
+            <h3><BrainCircuit/>{thoughtTitle}{s.mock && <small>本地模拟</small>}</h3>
+            <TextStream text={visibleThought || s.speech} placeholder={s.activeBotId ? '等待公开复盘…' : s.speakerId ? '未提供公开复盘，可查阅下方回复与编译记录。' : '等待模型开始推演…'}/>
             <h3><Code2/>复盘推演与代码 <small>Response / Code</small></h3>
             <TextStream text={s.text || s.speech} placeholder="模型的战术笔记、赛后发言与 JavaScript 将在这里实时显示。"/>
           </div>

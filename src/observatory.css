@@ -365,7 +365,7 @@
 .desk-head .primary { margin-left: auto; padding-inline: 15px; }
 .desk-head .stop-live { color: #ff8a8a; border-color: #96363a; background: #32181e; }
 .command-desk fieldset {
-  display: grid; grid-template: auto auto 1fr auto / minmax(0,1fr); flex: 1;
+  display: grid; grid-template: auto auto auto 1fr auto / minmax(0,1fr); flex: 1;
   border-top: 1px solid var(--edge); padding-top: 14px; margin-top: 12px; gap: clamp(10px,1.85vh,23px);
 }
 .command-desk fieldset:disabled { opacity: .7; }
@@ -468,4 +468,15 @@
   .desk-head .primary { padding-inline: 6px; font-size: 12px; }
   .desk-head .primary svg,.on-air small { display: none; }
   .command-desk { padding-inline: 8px; }
+}
+
+.season-actions, .desk-check { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; grid-column: 1/-1; }
+.season-actions button { flex: 1 0 auto; border: 1px solid var(--edge); }
+.season-actions output { width: 100%; overflow-wrap: anywhere; font-size: 12px; color: var(--signal); user-select: text; }
+.desk-check { margin: 7px 0; }
+.desk-check small { color: #adbdc5; }
+.doctor-row { grid-column: 1/-1; font: 12px var(--mono); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #ff8c85; }
+.doctor-row[data-ok=true] { color: #74efbc; }
+@media (min-width: 1500px) {
+  .seats { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }

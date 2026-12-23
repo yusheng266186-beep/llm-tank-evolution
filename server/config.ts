@@ -1,8 +1,8 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { mapIndex, presets } from '../src/engine/maps'
-import { defaults, gameModes, modeDefaults, type GameMode, type ModeConfig, type SandboxRules } from '../src/engine/types'
-import type { LeagueConfig } from './types'
+import { defaults, gameModes, modeDefaults } from '../src/engine/types'
+import type { LeagueConfig, SeasonPlan } from './types'
 
 export const seasons = resolve('league/seasons')
 export const leagueId = /^[\p{L}\d_-][\p{L}\d_.-]*$/u
@@ -59,6 +59,8 @@ export function validateConfig(config: LeagueConfig) {
   config.mapVersion = 2
   if (config.mode === undefined) config.mode = 'ffa'
   if (typeof config.mode !== 'string' || !Object.hasOwn(gameModes, config.mode)) throw new RangeError('游戏模式不合法')
+  if (config.schedule !== undefined && (!Array.isArray(config.schedule) ||
+    config.schedule.some(m => typeof m !== 'string' || !Object.hasOwn(gameModes, m)))) throw new RangeError('混合赛程模式不合法')
   validateParams(config.rules, defaults)
   if (Object.keys(defaults).some(key => !Object.hasOwn(config.rules, key))) throw new RangeError('规则字段不完整')
   if (config.modeConfig !== undefined) validateParams(config.modeConfig, modeDefaults)
@@ -76,9 +78,11 @@ export function initLeague(directory = seasons) {
   return config
 }
 
-export type Options = {
-  season: string; rounds: number; matches?: number; agents?: string[]; mock: boolean; evalOnly: boolean
-  mode?: GameMode; modeConfig?: Partial<ModeConfig>; rules?: Partial<SandboxRules>; fastMock?: boolean
+export type Options = SeasonPlan & {
+  season: string
+  resume?: boolean
+  agents?: string[]
+  signal?: AbortSignal
 }
 
 export function selectConfig(options: Options, directory = seasons) {
@@ -99,13 +103,15 @@ export function selectConfig(options: Options, directory = seasons) {
 
 // 每轮固定一份环境快照。选手与调用方式在开赛时确定，配置更新只影响下一轮的比赛参数。
 export function nextRoundConfig(start: LeagueConfig, options: Options, directory: string) {
-  const saved = validateConfig(JSON.parse(readFileSync(join(dirname(directory), 'config.json'), 'utf8')))
+  const file = join(dirname(directory), 'config.json')
+  const saved = existsSync(file) ? validateConfig(JSON.parse(readFileSync(file, 'utf8'))) : start
   const { mode, modeConfig, rules, ruleOverrides, mapIndices, maxTicks, matches } = saved
   return applyOptions({ ...start, mode, modeConfig, rules, ruleOverrides, mapIndices, maxTicks, matches }, options)
 }
 
 function applyOptions(config: LeagueConfig, options: Options) {
   if (options.mode !== undefined) config.mode = options.mode
+  if (options.schedule !== undefined) config.schedule = options.schedule
   if (options.matches !== undefined) config.matches = options.matches
   if (options.rules !== undefined) {
     validateParams(options.rules, defaults)
@@ -116,6 +122,32 @@ function applyOptions(config: LeagueConfig, options: Options) {
     validateParams(options.modeConfig, modeDefaults)
     config.modeConfig = { ...config.modeConfig, ...options.modeConfig }
   }
-  if (config.mode === 'boss' && config.competitors.length < 2) throw new RangeError('泰坦讨伐至少需要两辆车')
-  return validateConfig(config)
+  validateConfig(config)
+  if ((config.schedule?.length ? config.schedule.includes('boss') : config.mode === 'boss') && config.competitors.length < 2) throw new RangeError('泰坦讨伐至少需要两辆车')
+  return config
+}
+
+// 同一赛季只允许一个写入者。正式联赛与真机体检还共享 CLI 配额锁。
+export function acquireLock(lock: string) {
+  if (existsSync(lock)) {
+    const pid = Number(readFileSync(lock, 'utf8'))
+    try { process.kill(pid, 0) }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
+      unlinkSync(lock)
+    }
+    if (existsSync(lock)) throw new RangeError('已有联赛或体检运行中，无法并行调用')
+  }
+  writeFileSync(lock, String(process.pid), { flag: 'wx' })
+  return () => unlinkSync(lock)
+}
+
+// 续跑和导出会写入档案，禁止通过档案内的链接访问其他路径。
+export function archiveRoot(directory: string, id: string) {
+  checkId(id)
+  const root = join(realpathSync(directory), id)
+  if (realpathSync(root) !== root || readdirSync(root, { recursive: true, withFileTypes: true }).some(entry => entry.isSymbolicLink())) {
+    throw new RangeError('档案路径不能包含软链接')
+  }
+  return root
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ClipboardCopy, MessagesSquare, NotebookPen, Rocket } from 'lucide-react'
 import type { AgentArchive, Competitor, RoundSummary, Season } from '../../server/types'
 import type { Bot } from '../engine/types'
-import { archivePath, useArchive } from '../league'
+import { archivePath, thinkingLabel, useArchive } from '../league'
 import { Markdown, Patch, RawEvents } from './ArchiveText'
 import { Signal, timestamp } from './Signal'
 import { Switch, type Copy } from './TopBar'
@@ -45,6 +45,8 @@ function AgentColumn({ season, round, bot, copy, deploy }: Props & { bot: Compet
       <span>{meta?.adapter ?? bot.adapter}</span>
       {bot.model && <span>{bot.model}</span>}
       {meta && <span>{meta.source === 'import' ? '本地导入' : 'CLI ' + meta.durationMs + ' ms'}</span>}
+      {meta && <span>{thinkingLabel(meta)}{meta.adapter === 'mock' && ' · 本地模拟'}</span>}
+      {meta?.fixAttempted && <span>现场急救{meta.fixSucceeded ? '成功' : '失败'}</span>}
       {meta?.tokenUsage && <span>Token · {Object.entries(meta.tokenUsage).map(([k, v]) =>
         k + ' ' + JSON.stringify(v)).join(' · ')}</span>}
       {!meta && <span>本轮未调用模型，仅归档参赛脚本。</span>}
@@ -71,7 +73,8 @@ function AgentColumn({ season, round, bot, copy, deploy }: Props & { bot: Compet
     </nav>
     <div className="agent-content" key={path + current}>
       {current === '复盘思考' && <>
-        <Markdown text={reflection}/>
+        {data.thinking && <section><h3>RAW COT 原始思考链</h3><Markdown text={data.thinking}/></section>}
+        {data.thinking !== reflection.trim() && <Markdown text={reflection}/>}
         {notes && <section className="agent-notes"><h3><NotebookPen/>战术笔记</h3><Markdown text={notes}/></section>}
       </>}
       {current === '代码 Diff' && (diff ? <Patch text={diff}/> : <p>本轮脚本无变化。</p>)}

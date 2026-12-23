@@ -10,7 +10,16 @@ import { lineStream, parseStream } from './stream'
 const dispatch = '/Users/yusheng/.gemini/config/skills/codex-commander/scripts/dispatch-codex.sh'
 const localBin = '/Users/yusheng/.local/bin'
 
-export function commandFor({ competitor: c, promptFile, workspaceDir }: AdapterInput, outputDir: string) {
+const longPrompt = (prompt: string) => Buffer.byteLength(prompt) > 400 * 1024
+
+export function stdinFor({ competitor, prompt }: AdapterInput) {
+  if (competitor.adapter === 'agy') return longPrompt(prompt)
+    ? JSON.stringify({ type: 'user', message: { role: 'user', content: prompt } }) + '\n' : ''
+  if (competitor.adapter === 'codex' && !competitor.binary) return ''
+  return prompt
+}
+
+export function commandFor({ competitor: c, prompt, promptFile, workspaceDir }: AdapterInput, outputDir: string) {
   const model = c.model ? ['--model', c.model] : []
   const effort = c.effort ? ['--effort', c.effort] : []
   const stream = ['--output-format', 'stream-json']
@@ -25,8 +34,8 @@ export function commandFor({ competitor: c, promptFile, workspaceDir }: AdapterI
         '-o', join(outputDir, 'last-message.md'), '-']
     }
     case 'agy':
-      return [c.binary ?? join(localBin, 'agy'), '--print', ...stream, '--disable-slash-commands',
-        '--mode', 'plan', ...model, ...effort]
+      return [c.binary ?? join(localBin, 'agy'), ...stream, '--disable-slash-commands', '--sandbox', ...model, ...effort,
+        ...(longPrompt(prompt) ? ['--input-format', 'stream-json', '--print'] : ['--print', prompt])]
     case 'doubao':
       return [c.binary ?? join(localBin, 'doubao'), '-C', workspaceDir, '-p', '-', ...stream, ...model, ...effort]
     case 'codebuddy':
@@ -41,7 +50,7 @@ export function commandFor({ competitor: c, promptFile, workspaceDir }: AdapterI
   }
 }
 
-// 临时工作区只有当前题面。由系统阻止 CLI 及其子进程访问仓库，输出文件另存到独立临时目录。
+// 临时工作区只有当前题面与委任状。由系统阻止 CLI 及其子进程访问仓库，输出文件另存到独立临时目录。
 function isolatedCommand(command: string[], workspace: string, out: string) {
   const root = realpathSync(process.cwd())
   if (process.platform === 'darwin') {
@@ -94,7 +103,7 @@ export function dispatchReader(dir: string, emit: (event: LiveStreamChunk) => vo
 }
 
 function execute(input: AdapterInput, command: string[], out: string) {
-  const { workspaceDir, timeoutMs, prompt, onStream, signal } = input
+  const { workspaceDir, timeoutMs, onStream, signal } = input
   signal?.throwIfAborted()
   const [file, ...args] = isolatedCommand(command, workspaceDir, out)
   const env = { ...process.env, PWD: workspaceDir, INIT_CWD: workspaceDir, CODEX_LOG_ROOT: out, TMPDIR: out }
@@ -120,11 +129,11 @@ function execute(input: AdapterInput, command: string[], out: string) {
     })
     child.stderr.setEncoding('utf8').on('data', chunk => {
       stderr += chunk
-      onStream?.({ kind: 'error', text: chunk })
+      if (input.competitor.adapter !== 'doubao') onStream?.({ kind: 'error', text: chunk })
     })
     child.once('error', err => { error = err.message })
     child.stdin.on('error', err => { error ??= err.message })
-    child.stdin.end(dispatched ? '' : prompt)
+    child.stdin.end(stdinFor(input))
     let force: NodeJS.Timeout | undefined
     function kill(sig: NodeJS.Signals) {
       if (!child.pid) return
@@ -149,7 +158,8 @@ function execute(input: AdapterInput, command: string[], out: string) {
       readEvents(true)
       stream?.end()
       const exitCode = code ?? -1
-      if (exitCode !== 0) error ??= `CLI 异常退出（${sig ?? code}）${stderr.trim()}`
+      const diagnostic = input.competitor.adapter === 'doubao' ? stderr.split('\n').filter(s => !s.includes('[cli-chat]')).join('\n') : stderr
+      if (exitCode !== 0) error ??= `CLI 异常退出（${sig ?? code}）${diagnostic.trim()}`
       if (error) onStream?.({ kind: 'error', text: error })
       resolve({ stdout: Buffer.concat(output).toString(), stderr, exitCode, error })
     })
@@ -189,7 +199,10 @@ export async function runAdapter(input: AdapterInput): Promise<AdapterResult> {
     if (input.competitor.adapter === 'codex' && input.competitor.binary) {
       parsed.responseText = readOutput(dir, 'last-message.md') || parsed.responseText
     }
-    const commandLine = command.map(arg => /^[\w./=-]+$/.test(arg) ? arg : JSON.stringify(arg)).join(' ')
+    const commandLine = command.map(arg => {
+      if (input.competitor.adapter === 'agy' && arg === input.prompt) return '<prompt.md>'
+      return /^[\w./=-]+$/.test(arg) ? arg : JSON.stringify(arg)
+    }).join(' ')
     return { ...parsed, error: error ?? parsed.error, exitCode, durationMs: Date.now() - start, commandLine }
   } finally {
     await rm(dir, { recursive: true, force: true })

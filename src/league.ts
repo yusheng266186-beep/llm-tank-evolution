@@ -67,3 +67,9 @@ export function ruleText(key: string, v: unknown) {
 export function deltaText(delta: RoundSummary['environmentDelta']) {
   return delta.map(d => ruleText(d.key, d.from) + ' → ' + value(d.to)).join('，')
 }
+
+export function thinkingLabel(info: import('../server/types').ThinkingInfo) {
+  const label = info.thinkingSource === 'raw_cot' ? 'RAW COT 原始思考链'
+    : info.thinkingSource === 'explicit_reflection' ? '总师显式思考手记' : '未提供思考正文'
+  return label + (info.thinkingTokens === undefined ? '' : `（内部思考 ${info.thinkingTokens} tokens）`)
+}

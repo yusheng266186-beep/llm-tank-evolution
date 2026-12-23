@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Archive, ChartLine, FileCode2, Film, FlaskConical, ListTree, RefreshCw, ServerOff, Trophy,
+  Archive, ChartLine, Download, Play, FileCode2, Film, FlaskConical, ListTree, RefreshCw, ServerOff, Trophy,
 } from 'lucide-react'
 import type { Season, SeasonSummary } from '../../server/types'
 import { leagueRequest, roundName, useArchive, versions } from '../league'
@@ -25,6 +25,7 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
   const [folder, choose] = useState('')
   const [view, setView] = useState<typeof views[number][0]>('演化总览')
   const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
   const [demoError, setDemoError] = useState('')
   const refresh = revision ? '?refresh=' + revision : ''
   const list = useArchive<SeasonSummary[]>('/seasons' + refresh)
@@ -36,10 +37,33 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
   const round = season?.rounds.find(r => r.folder === folder) ?? firstMatch ?? season?.rounds[0]
 
   function select(id: string) {
+    setNotice('')
+    setDemoError('')
     setSelected(id)
     choose('')
     setView('演化总览')
   }
+  async function operate(resume: boolean) {
+    if (!season) return
+    setBusy(true)
+    setNotice('')
+    setDemoError('')
+    try {
+      if (resume) {
+        await leagueRequest('/live/resume', { method: 'POST', body: JSON.stringify({ season: season.id }) })
+        setNotice('已从断点续跑，可在实况直播间查看进度。')
+        setRevision(n => n + 1)
+      } else {
+        const kit = await leagueRequest<{ path: string; highlights: number }>(path + '/export-video-kit', { method: 'POST' })
+        setNotice(`已导出 ${kit.highlights} 条高光 · ${kit.path}`)
+      }
+    } catch (error) {
+      setDemoError(String(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function generate() {
     setBusy(true)
     setDemoError('')
@@ -61,7 +85,7 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
         <button className="icon" title="刷新赛季" aria-label="刷新赛季" disabled={busy}
           onClick={() => setRevision(n => n + 1)}><RefreshCw/></button>
       </div>
-      <select aria-label="选择赛季" title={summary?.id} value={summary?.id ?? ''} onChange={e => select(e.target.value)} disabled={!summary}>
+      <select aria-label="选择赛季" title={summary?.id} value={summary?.id ?? ''} onChange={e => select(e.target.value)} disabled={busy || !summary}>
         {!summary && <option value="">{list.error ? '档案未连接' : list.data ? '暂无赛季' : '读取中…'}</option>}
         {list.data?.map(s => <option key={s.id} value={s.id}>{s.id}</option>)}
       </select>
@@ -71,8 +95,13 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
         <span>{summary.stoppedAt ? '已停止' : summary.finishedAt ? '已归档' : '进行中'}</span>
       </div>}
       <button className="primary wide" onClick={generate} disabled={busy || !list.data}>
-        <FlaskConical/>{busy ? '正在生成赛季…' : '生成 3 轮模拟演示'}
+        <FlaskConical/>生成 3 轮模拟演示
       </button>
+      {season && <div className="season-actions">
+        {!season.finishedAt && <button disabled={busy} onClick={() => operate(true)}><Play/>从断点续跑</button>}
+        <button disabled={!firstMatch || busy} onClick={() => operate(false)}><Download/>一键导出剪辑素材包</button>
+        {notice && <output>{notice}</output>}
+      </div>}
       {demoError && <p role="alert" className="agent-alert">{demoError}</p>}
       {season && <nav className="round-rail" aria-label="轮次时间轴">
         <h3><ListTree/>轮次时间轴</h3>

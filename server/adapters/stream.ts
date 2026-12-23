@@ -1,10 +1,13 @@
 import { StringDecoder } from 'node:string_decoder'
-import type { LiveStreamChunk } from '../types'
+import type { LiveStreamChunk, ThinkingSource } from '../types'
 
 type Block = {
   type?: string
   role?: string
   text?: string
+  text_delta?: string
+  thinking_delta?: string
+  response?: string
   thinking?: string
   reasoning?: string
   reasoning_content?: string
@@ -19,6 +22,7 @@ type Event = Block & {
   message?: Block
   delta?: Block | string
   result?: string | Block
+  step_update?: Block
   event?: Event
   token_usage?: Block['usage']
   choices?: { delta?: Block; message?: Block }[]
@@ -32,6 +36,10 @@ export function parseStream(stdout: string, stderr = '', emit?: (chunk: LiveStre
   let structured = false
   let response = '', thinking = '', textDelta = '', thoughtDelta = '', final = '', error: string | undefined
   let tokenUsage: Block['usage']
+  let rawThought = false
+  function usage(data: Block['usage']) {
+    if (data) tokenUsage = { ...tokenUsage, ...data }
+  }
   function collect(block: Block, incremental = false) {
     if (block.role === 'user') return
     if (/tool|command_execution|file_change/.test(block.type ?? '')) {
@@ -39,9 +47,14 @@ export function parseStream(stdout: string, stderr = '', emit?: (chunk: LiveStre
       return
     }
     const thought = block.thought || /thinking|reasoning|thought/.test(block.type ?? '')
-    const text = typeof block.text === 'string' ? block.text : typeof block.content === 'string' ? block.content : ''
-    const reasoning = [block.thinking, block.reasoning_content, block.reasoning].find(v => typeof v === 'string') ?? (thought ? text : '')
-    if (reasoning) emit?.({ kind: 'thinking', text: reasoning }, incremental)
+    const text = typeof block.text_delta === 'string' ? block.text_delta : typeof block.text === 'string' ? block.text : typeof block.content === 'string' ? block.content : ''
+    const reasoning = [block.thinking_delta, block.thinking, block.reasoning_content, block.reasoning].find(v => typeof v === 'string') ?? (thought ? text : '')
+    if (reasoning) {
+      // Codex 的 reasoning 可能只是公开摘要，不能据此声称拿到了原始链。
+      const raw = Boolean(block.thinking_delta || block.thinking || block.reasoning_content || block.type?.startsWith('thinking'))
+      rawThought ||= raw
+      emit?.({ kind: 'thinking', text: reasoning, ...(raw && { thinkingSource: 'raw_cot' }) }, incremental)
+    }
     if (text && !thought) emit?.({ kind: 'text', text }, incremental)
     if (incremental) {
       thoughtDelta += reasoning
@@ -50,7 +63,7 @@ export function parseStream(stdout: string, stderr = '', emit?: (chunk: LiveStre
       if (reasoning) thinking += (thinking ? '\n' : '') + reasoning
       if (!thought) response += text
     }
-    if (block.usage) tokenUsage = block.usage
+    usage(block.usage)
     const parts = Array.isArray(block.content) ? block.content : block.parts
     if (Array.isArray(parts)) for (const part of parts) if (part && typeof part === 'object') collect(part, incremental)
   }
@@ -69,16 +82,33 @@ export function parseStream(stdout: string, stderr = '', emit?: (chunk: LiveStre
     raw.push(line)
     if (event.event && typeof event.event === 'object') event = event.event
     if (event.type === 'user' || event.role === 'user') continue
-    tokenUsage = event.usage ?? event.token_usage ?? tokenUsage
+    usage(event.usage ?? event.token_usage)
     if (event.type === 'error' || event.type === 'turn.failed' || event.is_error) {
       error = typeof event.error === 'string' ? event.error : event.error?.message ?? line
       emit?.({ kind: 'error', text: error }, false)
       continue
     }
-    if (typeof event.result === 'string') {
-      final = event.result
+    if (event.step_update || event.type === 'step_update') {
+      const step = event.step_update ?? event
+      collect(step, true)
+      continue
+    }
+    if (event.result !== undefined || event.type === 'result') {
+      const result = event.result ?? event
+      if (typeof result === 'string') final = result
+      else {
+        usage(result.usage)
+        if (typeof result.response === 'string') final = result.response
+        else if (typeof result.content === 'string') final = result.content
+        else if (Array.isArray(result.content)) {
+          const parts = result.content
+          final = parts.filter(p => !/thinking|reasoning/.test(p.type ?? '')).map(p => p.text ?? '').join('')
+          if (!thinking && !thoughtDelta) for (const p of parts) if (/thinking|reasoning/.test(p.type ?? '')) collect(p)
+        } else collect(result)
+      }
       if (final) emit?.({ kind: 'text', text: final }, false)
-    } else if (event.result) collect(event.result)
+      continue
+    }
     if (event.item && /tool|command_execution|file_change/.test(event.item.type ?? '')) {
       collect(event.item)
     } else if (event.content_block) {
@@ -106,9 +136,14 @@ export function parseStream(stdout: string, stderr = '', emit?: (chunk: LiveStre
   }
   if (!structured && stdout) raw.splice(0, raw.length, JSON.stringify({ type: 'stdout', text: stdout }))
   if (stderr) raw.push(JSON.stringify({ type: 'stderr', text: stderr }))
+  const count = tokenUsage?.reasoning_output_tokens ?? tokenUsage?.thinking_tokens
+  const thinkingTokens = typeof count === 'number' ? count : undefined
+  const responseText = final || response || textDelta || plain.join('\n')
+  const thinkingSource: ThinkingSource = rawThought ? 'raw_cot' : /^##\s+复盘与(思考|策略)\s*\n\s*[^#`\s]/m.test(responseText)
+    ? 'explicit_reflection' : 'none'
   return {
     rawStream: raw.length ? raw.join('\n') + '\n' : '',
-    responseText: final || response || textDelta || plain.join('\n'),
+    responseText, thinkingTokens, thinkingSource,
     thinkingText: thinking || thoughtDelta, tokenUsage, error,
   }
 }
@@ -120,7 +155,7 @@ export function lineStream(emit: (chunk: LiveStreamChunk) => void) {
   const sent = { thinking: '', text: '' }
   function line(value: string) {
     if (!value) return
-    parseStream(value, '', ({ kind, text }, incremental) => {
+    const parsed = parseStream(value, '', ({ kind, text, ...info }, incremental) => {
       if (kind === 'thinking' || kind === 'text') {
         if (!incremental) {
           if (sent[kind].endsWith(text)) return
@@ -128,8 +163,9 @@ export function lineStream(emit: (chunk: LiveStreamChunk) => void) {
         }
         sent[kind] += text
       }
-      if (text) emit({ kind, text })
+      if (text) emit({ kind, text, ...info })
     })
+    if (parsed.thinkingTokens !== undefined) emit({ kind: 'status', text: '', thinkingTokens: parsed.thinkingTokens })
   }
   return {
     write(bytes: Buffer) {
