@@ -2,6 +2,7 @@ import { Activity, useEffect, useReducer, useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { Arena, LayerPanel } from './components/Arena'
 import { BotDrawer } from './components/BotDrawer'
+import { LeaderboardModal, MatchSettlementOverlay, SeriesPodiumOverlay } from './components/Settlement'
 import { RulesPopover, TopBar, type Popup, type Page } from './components/TopBar'
 import { Observatory } from './components/Observatory'
 import { LiveStudio } from './components/LiveStudio'
@@ -133,6 +134,9 @@ export default function App() {
     </Activity>
     {popup === 'rules' && <RulesPopover game={game} refresh={refresh} close={() => setPopup(null)}/>}
     {popup === 'layers' && <LayerPanel game={game} refresh={refresh} close={() => setPopup(null)}/>}
+    {popup === 'leaderboard' && <LeaderboardModal game={game} refresh={refresh} close={() => setPopup(null)}/>}
+    {!observing && !game.broadcasting && game.series && !game.batch && <SeriesPodiumOverlay game={game} refresh={refresh}/>}
+    {!observing && !game.broadcasting && !game.series && game.settlement && <MatchSettlementOverlay game={game} refresh={refresh} openLeaderboard={() => toggle('leaderboard')}/>}
     {copied && <div className="toast" role="status"><Check/>{copyLabels[copied] ?? '报错'}已复制</div>}
     {clipboardError && <div className="popover clipboard-error" role="alert">
       <div className="panel-title">剪贴板不可用，请手动复制<button className="icon" onClick={() => setClipboardError('')}><X/></button></div>

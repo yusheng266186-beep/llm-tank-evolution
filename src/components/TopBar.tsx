@@ -1,5 +1,5 @@
 import {
-  Check, ChevronDown, Volume2, VolumeX, ClipboardCopy, Layers, PanelRightClose, PanelRightOpen,
+  Check, ChevronDown, Volume2, VolumeX, ClipboardCopy, Layers, Medal, PanelRightClose, PanelRightOpen,
   Pause, Play, RotateCcw, SlidersHorizontal, StepForward, Trophy, X,
 } from 'lucide-react'
 import { mutators } from '../engine/modes'
@@ -10,7 +10,7 @@ import { clock, type Game } from '../game'
 import { prompt } from '../sandbox/prompt'
 
 export type Page = 'sandbox' | 'live' | 'observatory'
-export type Popup = 'modes' | 'rules' | 'layers' | 'maps' | 'speed' | null
+export type Popup = 'modes' | 'rules' | 'layers' | 'maps' | 'speed' | 'leaderboard' | null
 export type TogglePopup = (p: Popup) => void
 export type Copy = (text: string, id: string) => void
 
@@ -61,6 +61,10 @@ export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onD
         <button className={game.batch ? 'highlight' : ''} title="轮换出生点，快速测分" aria-label={game.batch ? '停止连跑' : '连跑 5 局'}
           onClick={() => { if (game.batch) game.stopSeries(); else game.startSeries(); refresh() }}>
           <Trophy/><span>{game.batch ? '停止连跑' : '连跑 5 局'}</span>
+        </button>
+        <button data-popup title="竞技段位排行榜" aria-label="排行榜" aria-expanded={popup === 'leaderboard'}
+          onClick={() => toggle('leaderboard')}>
+          <Medal/><span>排行榜</span>
         </button>
       </div>
       <div className="match-time"><time>{clock(game.world.tick)}</time>

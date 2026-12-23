@@ -231,6 +231,6 @@ export function Arena({ game, refresh, popup, toggle }: Props & { popup: Popup; 
     {game.tool !== 'select' && <button className="mode-hint" onClick={() => { game.useTool('select'); refresh() }}>
       {game.tool === 'drop' ? '点选空降 · ' + bot?.name : tools.find(t => t[0] === game.tool)?.[1]}<kbd>Esc</kbd>
     </button>}
-    {game.series ? <Scoreboard game={game} refresh={refresh}/> : game.result && <div className="result"><Trophy/>{game.result}</div>}
+    {game.series && game.batch && <Scoreboard game={game} refresh={refresh}/>}
   </main>
 }

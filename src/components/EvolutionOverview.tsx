@@ -4,6 +4,7 @@ import type { RoundSummary, Season } from '../../server/types'
 import { deltaText, modeLabels, roundName } from '../league'
 import { Led } from './Signal'
 import { Chronicle } from './Chronicle'
+import { SeasonPodium } from './Settlement'
 import type { Copy } from './TopBar'
 
 const metrics = [
@@ -179,6 +180,7 @@ export function EvolutionOverview({ copy, ...props }: RoundProps & { copy: Copy 
       {round.mutatorName && <b>{round.mutatorName} · {round.mutatorSummary}</b>}
       {!!round.environmentDelta?.length && <span><TriangleAlert/>本轮参数变更 · {deltaText(round.environmentDelta)}</span>}
     </div>
+    {season.rounds.some(r => r.metrics.length > 0) && <SeasonPodium season={season}/>}
     {season.rounds.some(r => r.metrics.length > 0) && <Graph {...props}/>}
     {round.metrics.length ? <Standings season={season} round={round}/> :
       <p className="paper obs-message">第 0 轮仅归档初始脚本，尚无战绩。可在「思维与代码 Diff 透视」查看起跑策略。</p>}
