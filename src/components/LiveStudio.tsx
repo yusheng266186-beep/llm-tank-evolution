@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import type { Compilation, LiveState } from '../../server/liveHub'
 import type { AgentArchive, DoctorResult, LeagueConfig, ReplayData } from '../../server/types'
-import { emptyStream } from '../botStream'
+import { displaySpeech, emptyStream } from '../botStream'
 import { gameModes, type GameMode } from '../engine/types'
 import { clock } from '../game'
 import { archivePath, deltaText, leagueRequest, modeLabels, thinkingLabel, useArchive } from '../league'
@@ -245,7 +245,7 @@ const Channel = memo(function Channel({ live, inspect }: { live: LiveState; insp
           <Portrait color={entry.color}/>
           <div><strong style={{ color: entry.color }}>{entry.name}</strong>
             <time>{label} · {'tick' in entry ? '第 ' + entry.matchIndex + ' 局 ' + clock(entry.tick) : '赛后发言'}</time>
-            <p>{entry.text}</p>
+            <p>{'tick' in entry ? entry.text : displaySpeech(entry.text)}</p>
           </div>
         </article>
       })}

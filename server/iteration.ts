@@ -12,18 +12,39 @@ import { validateBotCode } from './workerPool'
 import type { AdapterResult, Competitor, LeagueConfig, RoundEnvironment, StreamOptions } from './types'
 
 export function extractResponse(text: string) {
-  const fence = /^[ \t]*```[ \t]*([^\r\n]*)\r?\n([\s\S]*?)^[ \t]*```[ \t]*\r?$/gm
-  const blocks = [...text.matchAll(fence)]
-  const block = blocks.filter(b => /^(javascript|js)$/i.test(b[1].trim())).at(-1)
-    ?? blocks.filter(b => !b[1].trim()).at(-1)
-  const prose = text.replace(fence, '').trim()
-  const sections = prose.split(/^##[ \t]+/m)
+  const js: string[] = []
+  const untagged: string[] = []
+  const sections: string[] = []
+  let language: string | undefined
+  let start = 0
+  let inSection = false
+  // 按原文顺序处理边界。围栏一开始就结束章节，只有闭合时才收录代码。
+  for (const marker of text.matchAll(/^[ \t]*```([^\r\n]*)\r?\n?|^##[ \t]+/gm)) {
+    const tag = marker[1]?.trim().toLowerCase()
+    if (language !== undefined) {
+      if (tag !== '') continue
+      const body = text.slice(start, marker.index)
+      if (language === 'js' || language === 'javascript') js.push(body)
+      else if (!language) untagged.push(body)
+      language = undefined
+      continue
+    }
+    if (inSection) sections.push(text.slice(start, marker.index))
+    inSection = tag === undefined
+    language = tag
+    start = marker.index + marker[0].length
+  }
+  if (inSection) sections.push(text.slice(start))
+
+  const blocks = js.length ? js : untagged
+  const entry = /\b(?:function|const|let|var)\s+(?:think|step|update)\b|\bexport\s+(?:default|(?:async\s+)?function)\b/
+  const block = blocks.filter(body => entry.test(body)).at(-1) ?? blocks.at(-1)
   const section = (title: RegExp) => sections.find(s => title.test(s))?.split('\n').slice(1).join('\n').trim()
   const reflection = section(/^复盘与(思考|策略)/) || ''
   const speech = section(/^赛后发言/)
   const notes = section(/^战术笔记/)
   // 纯代码也交给同一个 Worker 试编译，未闭合的围栏不作为代码。
-  const code = block ? block[2] : !text.includes('```') && !/^##/m.test(text) ? text : ''
+  const code = block ?? (!text.includes('```') && !/^##/m.test(text) ? text : '')
   return { reflection, notes, ...(speech && { speech }), code: code.trim() ? code.replace(/\r\n/g, '\n').trimEnd() + '\n' : '' }
 }
 

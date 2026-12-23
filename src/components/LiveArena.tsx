@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Activity, BrainCircuit, CheckCircle2, FastForward, MessagesSquare, Radio, Trophy, X } from 'lucide-react'
 import type { LiveReplayRef, LiveState } from '../../server/liveHub'
 import type { ReplayData } from '../../server/types'
+import { displaySpeech } from '../botStream'
 import { clock } from '../game'
 import { archivePath, leagueRequest, modeLabels } from '../league'
 import { livePhaseLabel, liveStatuses, type LiveFocus } from '../liveStream'
@@ -133,7 +134,7 @@ function Lounge({ live }: { live: LiveState }) {
       <div>
         <strong style={{ color: entry.color }}>{entry.name}</strong>
         <time>第 {entry.round} 轮 · {'tick' in entry ? `第 ${entry.matchIndex} 局 · 无线电 ${clock(entry.tick)}` : '休息室'}</time>
-        <p>{entry.text}</p>
+        <p>{'tick' in entry ? entry.text : displaySpeech(entry.text)}</p>
       </div>
     </article>)}
   </div>

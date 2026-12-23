@@ -24,7 +24,7 @@ import { runRoundMatches, standings } from './headless'
 import { runSeason } from './orchestrator'
 import { cliReader, runCliSeason } from './cliLive'
 import { LiveHub } from './liveHub'
-import { applyLiveChunk } from '../src/botStream'
+import { applyLiveChunk, displaySpeech } from '../src/botStream'
 import { buildFeedbackPrompt, roundEnvironment, Telemetry } from './telemetry'
 import { validateConfig } from './config'
 import { unifiedDiff } from './diff'
@@ -72,6 +72,39 @@ test('多围栏回复选最后一段完整 JS，复盘和笔记分别归档', ()
   assert.equal(unifiedDiff('a\n', 'a\n'), '')
   assert.match(unifiedDiff('', 'a\n'), /@@ -0,0 \+1,1 @@\n\+a\n$/)
   assert.match(unifiedDiff('a', 'a\n'), /-a\n\\ No newline at end of file\n\+a\n$/)
+})
+
+test('完整控制器优先于文末局部补丁，自检文字不进入赛后发言', () => {
+  const controller = 'function think(state, memory) { return { fire: true } }'
+  const reply = [
+    '## 赛后发言', '下轮见！', '```javascript', controller, '```',
+    '**交付前发现一处笔误**：请用下面这段替换整个 rayClear 函数',
+    '```js', 'function rayClear(x0, y0, x1, y1) { return true }', '```',
+  ].join('\n')
+  const { code, speech } = extractResponse(reply)
+  assert.equal(code, controller + '\n')
+  assert.equal(speech, '下轮见！')
+})
+
+test('多个控制器取最后一个显式入口，无入口时保留匿名函数回退', () => {
+  for (const controller of ['const step = () => ({})', 'let update = () => ({})', 'var think = () => ({})',
+    'export default () => ({})', 'export function update() {}']) {
+    const reply = ['```', 'function think() {}', '```', '```', controller, '```', '```', 'function helper() {}', '```'].join('\r\n')
+    assert.equal(extractResponse(reply).code, controller + '\n')
+  }
+  assert.equal(extractResponse('```js\n旧版\n```\n```js\n() => ({})\n```').code, '() => ({})\n')
+})
+
+test('未闭合围栏截断各章节，残稿中的标题也不参与归档', () => {
+  const draft = '\n  ```javascript\nfunction think() {\n## 赛后发言\n残稿'
+  for (const [title, field] of [['复盘与思考', 'reflection'], ['战术笔记', 'notes'], ['赛后发言', 'speech']] as const) {
+    const result = extractResponse('## ' + title + '\n绕行' + draft)
+    assert.equal(result[field], '绕行')
+    assert.equal(result.code, '')
+    if (field !== 'speech') assert.equal(result.speech, undefined)
+  }
+  assert.equal(displaySpeech('绕行' + draft), '绕行')
+  assert.equal(displaySpeech(draft), '暂无发言')
 })
 
 test('首版出错启用模板，后续失败保留旧版及笔记，错误可追溯', async t => {

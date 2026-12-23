@@ -1,6 +1,11 @@
 import type { LiveState } from '../server/liveHub'
 import type { LiveBotStream, LiveStreamChunk } from '../server/types'
 
+// 旧档案可能把未闭合的代码围栏也存进了发言。
+export function displaySpeech(text: string) {
+  return text.split(/^[ \t]*```/m, 1)[0].trim() || '暂无发言'
+}
+
 export function emptyStream(botId: string, round: number): LiveBotStream {
   return { botId, round, active: false, thinking: '', text: '', speech: '', status: '', thinkingSource: 'none' }
 }
