@@ -1,0 +1,103 @@
+import {
+  Check, ChevronDown, ClipboardCopy, Layers, PanelRightClose, PanelRightOpen,
+  Pause, Play, RotateCcw, SlidersHorizontal, StepForward, Trophy, X,
+} from 'lucide-react'
+import { defaults, type SandboxRules } from '../engine/types'
+import type { Game } from '../game'
+import { prompt } from '../sandbox/prompt'
+
+export type Popup = 'rules' | 'layers' | 'maps' | 'speed' | null
+export type TogglePopup = (p: Popup) => void
+export type Copy = (text: string, id: string) => void
+
+function Logo() {
+  return <svg width="35" height="33" viewBox="0 0 38 34" fill="currentColor" aria-hidden>
+    <path d="M10 16l3-8h12l3 5v3H10Zm14-6 12-6 2 4-12 5Z"/>
+    <path fillRule="evenodd" d="M3 18h29l3 4-4 8H6l-6-8 3-4Zm4 4a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm7 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm7 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm7 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/>
+  </svg>
+}
+
+interface BarProps {
+  game: Game
+  refresh: () => void
+  popup: Popup
+  toggle: TogglePopup
+  copy: Copy
+  copied: string
+  drawer: boolean
+  onDrawer: () => void
+}
+export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onDrawer }: BarProps) {
+  const speeds = [0.5, 1, 2, 4, 8]
+  const pauseLabel = game.paused ? '播放' : '暂停'
+  const drawerLabel = drawer ? '收起车库' : '展开车库'
+  return <header className="topbar">
+    <h1><Logo/><span>大模型坦克沙盒</span></h1>
+    <div className="control-set">
+      <button className="primary pause" title={pauseLabel + '（空格）'} aria-label={pauseLabel} onClick={() => { game.pause(); refresh() }}>
+        {game.paused ? <Play fill="currentColor"/> : <Pause fill="currentColor"/>}<span>{pauseLabel}</span>
+      </button>
+      <button className="icon step" title="单步（.）" aria-label="单步" onClick={() => { game.singleStep(); refresh() }}><StepForward/></button>
+    </div>
+    <div className="speed-group" data-popup>
+      <button className="speed-mini" onClick={() => toggle('speed')}>{game.speed}× <ChevronDown/></button>
+      <div className={'speeds' + (popup === 'speed' ? ' open' : '')}>
+        {speeds.map(n => <button key={n} aria-pressed={n === game.speed} disabled={game.batch}
+          onClick={() => { game.speed = n; toggle(null) }}>{n}×</button>)}
+      </div>
+    </div>
+    <div className="control-set middle-tools">
+      <button title="重开本局" aria-label="重开本局" onClick={() => { game.restart(); refresh() }}><RotateCcw/><span>重开</span></button>
+      <button className={game.batch ? 'highlight' : ''} title="轮换出生点，快速测分" aria-label={game.batch ? '停止连跑' : '连跑 5 局'}
+        onClick={() => { if (game.batch) game.stopSeries(); else game.startSeries(); refresh() }}>
+        <Trophy/><span>{game.batch ? '停止连跑' : '连跑 5 局'}</span>
+      </button>
+    </div>
+    <div className="control-set end-tools">
+      <button className="copy-prompt" title="复制给大模型的 Prompt" aria-label="复制 Prompt" onClick={() => copy(prompt, 'prompt')}>
+        {copied === 'prompt' ? <Check/> : <ClipboardCopy/>}<span>{copied === 'prompt' ? '已复制' : '复制 Prompt'}</span>
+      </button>
+      <button data-popup title="对战规则" aria-label="规则" aria-expanded={popup === 'rules'} onClick={() => toggle('rules')}>
+        <SlidersHorizontal/><span>规则</span></button>
+      <button data-popup title="调试图层" aria-label="图层" aria-expanded={popup === 'layers'} onClick={() => toggle('layers')}>
+        <Layers/><span>图层</span></button>
+      <button className="icon drawer-toggle" title={drawerLabel} aria-label={drawerLabel} onClick={onDrawer}>
+        {drawer ? <PanelRightClose/> : <PanelRightOpen/>}
+      </button>
+    </div>
+  </header>
+}
+
+export function Switch({ checked, toggle, label }: { checked: boolean; toggle: () => void; label: string }) {
+  return <button type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} title={label} onClick={toggle}><i/></button>
+}
+
+const sliders = [
+  ['maxHp', '生命值', 10, 500, 10, ''],
+  ['tankSpeed', '坦克移速', 25, 300, 5, ' px/s'],
+  ['bulletSpeed', '炮弹速度', 80, 900, 10, ' px/s'],
+  ['cooldown', '射击冷却', .1, 3, .02, ' 秒'],
+  ['damage', '单发伤害', 1, 100, 1, ''],
+  ['bounces', '反弹次数', 0, 2, 1, ' 次'],
+  ['vision', '视野半径', 0, 1000, 20, ' px'],
+  ['timeout', '每帧超时上限', 2, 100, 1, ' ms'],
+] as const
+const flags = [['shrinking', '安全区缩圈'], ['autoPickups', '道具自动刷新'], ['friendlyFire', '同模型友伤']] as const
+
+export function RulesPopover({ game, refresh, close }: { game: Game; refresh: () => void; close: () => void }) {
+  const rules = game.rules
+  const change = (next: SandboxRules) => { game.changeRules(next); refresh() }
+  return <section className="popover rules" data-popup>
+    <div className="panel-title"><SlidersHorizontal/>对战规则<button className="icon" aria-label="关闭规则" onClick={close}><X/></button></div>
+    {sliders.map(([key, title, min, max, step, unit]) => <label key={key}>
+      {title}
+      <input type="range" min={min} max={max} step={step} aria-label={title} value={rules[key]}
+        onChange={e => change({ ...rules, [key]: Number(e.target.value) })}/>
+      <output>{key === 'vision' && !rules.vision ? '全图' : rules[key] + unit}</output>
+    </label>)}
+    <div className="flags">{flags.map(([key, title]) => <div className="flag" key={key}>
+      {title}<Switch label={title} checked={rules[key]} toggle={() => change({ ...rules, [key]: !rules[key] })}/>
+    </div>)}</div>
+    <button className="outline wide" onClick={() => change({ ...defaults })}><RotateCcw/>恢复默认参数</button>
+  </section>
+}
