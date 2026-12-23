@@ -202,7 +202,7 @@ export class LiveHub {
         standings.push(total)
       }
       total.matches++
-      total.points += row.points
+      total.points = Number((total.points + row.points).toFixed(2))
       total.kills += row.kills
       total.wins += Number(winnerBotIds.includes(row.botId))
     }

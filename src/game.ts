@@ -120,7 +120,7 @@ export interface SeriesScore {
 }
 interface Series { completed: number; scores: SeriesScore[] }
 interface LiveTracker {
-  shots: number; hits: number; ricochetHits: number; damage: number; taken: number; deathTick: number; firstBlood: boolean
+  shots: number; hits: number; ricochetHits: number; damage: Map<number, number>; taken: number; deathTick: number; firstBlood: boolean
 }
 
 export class Game {
@@ -237,7 +237,7 @@ export class Game {
     const touch = (botId: string) => {
       let item = this.tracker.get(botId)
       if (!item) {
-        item = { shots: 0, hits: 0, ricochetHits: 0, damage: 0, taken: 0, deathTick: 0, firstBlood: false }
+        item = { shots: 0, hits: 0, ricochetHits: 0, damage: new Map(), taken: 0, deathTick: 0, firstBlood: false }
         this.tracker.set(botId, item)
       }
       return item
@@ -251,7 +251,8 @@ export class Game {
         if (b) {
           const attacker = touch(b.botId)
           attacker.hits++
-          attacker.damage += damage
+          // 同一模型可空降多辆车，按炮弹所属车辆记分，结算时再汇总。
+          if (b.botId !== t.botId) attacker.damage.set(b.owner, (attacker.damage.get(b.owner) ?? 0) + damage)
           if (b.bounces > 0) attacker.ricochetHits++
           if (t.hp <= 0 && !this.firstBloodTaken && b.botId !== t.botId) {
             this.firstBloodTaken = true
@@ -583,8 +584,9 @@ export class Game {
     report(w, this.result, winners[0]?.color)
 
     // 按 botId 汇总本局明细并排定名次与积分
+    const damageDealt = (t: Tank) => this.tracker.get(t.botId)?.damage.get(t.id) ?? 0
     const grouped = new Map<string, ReturnType<typeof placements>>()
-    for (const row of placements(w, result)) {
+    for (const row of placements(w, result, damageDealt)) {
       const id = row.tank.botId
       const list = grouped.get(id) ?? []
       list.push(row)
@@ -593,7 +595,8 @@ export class Game {
     const rows: MatchRow[] = [...grouped.entries()].map(([botId, places]) => {
       const list = places.map(p => p.tank)
       const rank = places[0].rank
-      const points = places.reduce((sum, p) => sum + p.points, 0)
+      const damage = list.reduce((sum, t) => sum + damageDealt(t), 0)
+      const points = Number(places.reduce((sum, p) => sum + p.points, 0).toFixed(2))
       const stat = this.tracker.get(botId)
       const hp = Math.ceil(list.reduce((s, t) => s + Math.max(0, t.hp), 0))
       const maxHp = Math.ceil(list.reduce((s, t) => s + t.maxHp, 0))
@@ -605,7 +608,7 @@ export class Game {
       return {
         botId, name: list[0].name, color: list[0].color, role, rank, points, kills, deaths,
         shots: stat?.shots ?? 0, hits: stat?.hits ?? 0, ricochetHits: stat?.ricochetHits ?? 0,
-        damage: Math.round(stat?.damage ?? 0), taken: Math.round(stat?.taken ?? 0),
+        damage: Math.round(damage), taken: Math.round(stat?.taken ?? 0),
         hp, maxHp, hillScore, survivalSec: Number((survivalTicks * DT).toFixed(1)),
         won: wonId.has(botId), firstBlood: Boolean(stat?.firstBlood), badge: '',
       }
@@ -669,7 +672,7 @@ export class Game {
       rec.hits += row.hits
       rec.ricochetHits += row.ricochetHits
       rec.damage += row.damage
-      rec.points += row.points
+      rec.points = Number((rec.points + row.points).toFixed(2))
       this.career[row.botId] = rec
     }
     this.persistCareer()
@@ -684,7 +687,7 @@ export class Game {
         if (row.won) score.wins++
         score.kills += row.kills
         score.damage += row.damage
-        score.points += row.points
+        score.points = Number((score.points + row.points).toFixed(2))
         score.shots += row.shots
         score.hits += row.hits
       }

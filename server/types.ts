@@ -96,7 +96,7 @@ export interface MatchSummary {
   winnerBotId: string | null
   winnerBotIds: string[]
   durationTicks: number
-  standings: { botId: string; rank: number; points: number; kills: number; hp: number; survivalTicks: number; hillScore: number; role: Tank['role']; team: string }[]
+  standings: { botId: string; rank: number; points: number; kills: number; damageDealt?: number; hp: number; survivalTicks: number; hillScore: number; role: Tank['role']; team: string }[]
 }
 
 export interface ReplayData extends Omit<MatchSummary, 'standings' | 'winnerBotIds'> {

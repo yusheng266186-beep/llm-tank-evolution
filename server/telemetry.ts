@@ -3,7 +3,7 @@ import { changes, modeSettings } from '../src/engine/modes'
 import { presets } from '../src/engine/maps'
 import { distance, solid, walls } from '../src/engine/world'
 import { charter } from './charter'
-import { controllerSpec, pickupBrief, zoneBrief } from '../src/sandbox/prompt'
+import { bossWin, controllerSpec, pickupBrief, rankPoints, zoneBrief } from '../src/sandbox/prompt'
 import type { BattleChatter, DeathMoment, LeagueConfig, Metrics, RoundEnvironment, RoundSummary, RoundTelemetry, Snapshot } from './types'
 import type { WorkerRunner } from './workerPool'
 
@@ -109,7 +109,7 @@ export class Telemetry {
     const name = w.scenario.mapName
     for (const stats of this.totals.values()) if (!stats.perMap.has(name)) stats.perMap.set(name, mapStats())
     const byTank = w.tanks.map(t => ({
-      lastSpeech: -Infinity, t, stats: this.totals.get(t.botId)!, samples: [] as Snapshot[], cursor: 0, deathTick: 0, x: t.x, y: t.y,
+      lastSpeech: -Infinity, t, stats: this.totals.get(t.botId)!, samples: [] as Snapshot[], cursor: 0, matchDamageDealt: 0, deathTick: 0, x: t.x, y: t.y,
     }))
     const lookup = new Map(byTank.map(entry => [entry.t.id, entry]))
     let firstKill = true
@@ -125,15 +125,17 @@ export class Telemetry {
       hit(t: Tank, damage: number, b?: Bullet) {
         const entry = lookup.get(t.id)!
         entry.stats.damageTaken += damage
-        if (b) {
-          const shooter = lookup.get(b.owner)!.stats
+        if (b && b.botId !== t.botId) {
+          const attacker = lookup.get(b.owner)!
+          attacker.matchDamageDealt += damage
+          const shooter = attacker.stats
           shooter.shotsHit++
           shooter.perMap.get(name)!.hits++
           const dealt = shooter.headToHead[t.botId], taken = entry.stats.headToHead[b.botId]
           dealt.damageDealt += damage
           taken.damageTaken += damage
           if (!t.hp) {
-            const hp = lookup.get(b.owner)!.t.hp
+            const hp = attacker.t.hp
             if (firstKill) shooter.honors.add('首杀')
             if (b.bounces >= 1) shooter.honors.add('折射狙杀')
             if (hp > 0 && hp < 10) shooter.honors.add('10HP 以下残血反杀')
@@ -146,7 +148,7 @@ export class Telemetry {
             shooter.ricochetDamage += damage
           }
           shooter.damageDealt += damage
-        } else entry.stats.zoneDamageTaken += damage
+        } else if (!b) entry.stats.zoneDamageTaken += damage
         if (t.hp <= 0) {
           entry.deathTick = w.tick
           entry.stats.deaths++
@@ -260,11 +262,9 @@ export class Telemetry {
   }
 }
 
-const rankPoints = 'N 车仅独占首名的胜者得 N 分。平局首名仅得 N-1 分，无吃鸡加分。其余第 k 名得 N-k 分，并列平分占用名次的分数，每击杀 +1 分。'
 const regularWin = '仅清场成为唯一存活者记 1 胜。超时多车存活或全灭均为平局，本局无胜者，无人加胜场。存活车优先，依次比击杀、剩余血量，阵亡车按存活时长排序。'
 const hillWin = '先达目标分或提前淘汰所有对手即胜。限时据点分唯一领先者胜，最高分并列则平局。名次依次比据点分、存活、击杀、血量。'
-const bossWin = '每击杀 1 分。泰坦消灭联军另加 N 分。联军击毁泰坦全员共享胜利，各加 2 分，存活者再加 1 分。到时双方仍在或同时全灭为平局，只算击杀。'
-export const scoring = `常规模式${regularWin}${rankPoints}山丘之王${hillWin}沿用名次积分。泰坦讨伐${bossWin}`
+export const scoring = `常规模式${regularWin}${rankPoints}山丘之王${hillWin}沿用常规模式计分。泰坦讨伐${bossWin}`
 export const percent = (n: number) => roundTo(n * 100) + '%'
 
 export function trend(m: Metrics, previous?: Metrics) {

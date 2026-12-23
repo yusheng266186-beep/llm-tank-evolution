@@ -17,11 +17,11 @@ function frame(w: World, tileDiffs: TileDiff[]): ReplayFrame {
   }
 }
 
-export function standings(w: World, survival: (t: Tank) => number, rules?: SandboxRules) {
+export function standings(w: World, survival: (t: Tank) => number, rules?: SandboxRules, damageDealt?: (t: Tank) => number) {
   const result = outcome(w, survival, rules)
-  const rows = placements(w, result).map(({ tank: t, rank, points }) => ({
+  const rows = placements(w, result, damageDealt).map(({ tank: t, rank, points }) => ({
     botId: t.botId, rank, points, role: t.role, team: t.team, hillScore: roundTo(t.hillScore),
-    kills: t.kills, hp: roundTo(t.hp), survivalTicks: survival(t),
+    kills: t.kills, damageDealt: roundTo(damageDealt?.(t) ?? 0), hp: roundTo(t.hp), survivalTicks: survival(t),
   }))
   return { rows, winners: result.winners }
 }
@@ -103,7 +103,8 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
         for (let i = first; i < w.tracks.length; i++) tracks.push(w.tracks[i])
       }
       signal?.throwIfAborted()
-      const { rows, winners } = standings(w, t => lookup.get(t.id)!.deathTick || w.tick, rules)
+      const { rows, winners } = standings(w, t => lookup.get(t.id)!.deathTick || w.tick, rules,
+        t => lookup.get(t.id)!.matchDamageDealt)
       const winnerBotIds = winners.map(t => t.botId)
       report(w, resultText(winners, live.length), winners[0]?.color)
       for (const tank of w.tanks) {

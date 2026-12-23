@@ -399,19 +399,37 @@ export function outcome(w: World, survival: (t: Tank) => number = () => 0, rules
   return { winners, sorted, compare, live }
 }
 
-// 并列平分占用名次的基础分。只有独占第一的胜者能拿到额外的吃鸡分。
-export function placements(w: World, { sorted, compare, winners }: ReturnType<typeof outcome>) {
+export const placementLadder = [12, 8, 6, 4, 3, 2, 1, 1] as const
+export const noWinnerTopPoints = 9
+export const killPoints = 3
+export const damagePointsPer100 = 1
+export const bossWinPoints = 12
+export const hunterWinPoints = 4
+export const hunterSurviveBonus = 2
+
+export function placements(w: World, { sorted, compare, winners }: ReturnType<typeof outcome>,
+  damageDealt?: (tank: Tank) => number) {
   const rows: { tank: Tank; rank: number; points: number }[] = []
   for (let i = 0; i < sorted.length;) {
     let end = i + 1
     while (end < sorted.length && compare(sorted[i], sorted[end]) === 0) end++
-    const bonus = i === 0 && end === 1 && winners.includes(sorted[0])
-    const base = sorted.length - 1 - (i + end - 1) / 2 + Number(bonus)
+    // 先按位置将多车局末名归零，再平分并列占用的名次分。
+    let pool = 0
+    if (w.mode !== 'boss') {
+      const won = i === 0 && end === 1 && winners.includes(sorted[0])
+      for (let pos = i; pos < end; pos++) {
+        if (sorted.length > 1 && pos === sorted.length - 1) break
+        pool += pos === 0 && !won ? noWinnerTopPoints : placementLadder[pos] ?? 0
+      }
+    }
     for (const tank of sorted.slice(i, end)) {
-      const points = w.mode === 'boss'
-        ? tank.kills + (winners.includes(tank) ? (tank.role === 'boss' ? sorted.length : 2 + Number(tank.hp > 0)) : 0)
-        : tank.kills + base
-      rows.push({ tank, rank: i + 1, points })
+      let bonus = pool / (end - i)
+      if (w.mode === 'boss' && winners.includes(tank)) {
+        bonus = tank.role === 'boss' ? bossWinPoints : hunterWinPoints + (tank.hp > 0 ? hunterSurviveBonus : 0)
+      }
+      const damage = Math.max(0, damageDealt?.(tank) ?? 0)
+      const raw = bonus + tank.kills * killPoints + damage / 100 * damagePointsPer100
+      rows.push({ tank, rank: i + 1, points: Number(raw.toFixed(2)) })
     }
     i = end
   }

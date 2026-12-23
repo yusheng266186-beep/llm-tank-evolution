@@ -174,7 +174,7 @@ export function SeriesPodiumOverlay({ game, refresh }: { game: Game; refresh: ()
         <div>
           <span className="settlement-kicker">CHAMPIONSHIP PODIUM · 5 局测分终局</span>
           <h2><Trophy/>锦标赛荣耀领奖台</h2>
-          <p>共 5 局轮换出生点 · {game.mode === 'boss' ? '阵营胜利分 + 击杀分' : '名次分 + 击杀分，独占首名且获胜再加 1 分'}</p>
+          <p>共 5 局轮换出生点 · {game.mode === 'boss' ? '阵营胜利分' : '名次分'} + 击杀分 + 伤害分</p>
         </div>
         <div className="settlement-actions">
           <button className="primary" onClick={() => { game.startSeries(); refresh() }}><RotateCcw/>再来 5 局</button>
@@ -335,7 +335,7 @@ export function SeasonPodium({ season }: { season: Season }) {
     const tier = tierOf({ matches, wins, kills, deaths, points, damage })
     return {
       id: bot.id, name: bot.name, color: bot.color,
-      points: Number(points.toFixed(1)), wins, kills, damage: Math.round(damage),
+      points: Number(points.toFixed(2)), wins, kills, damage: Math.round(damage),
       hitRate: pct(hits, shots), tier,
     }
   }).sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)

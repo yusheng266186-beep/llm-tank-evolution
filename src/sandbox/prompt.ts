@@ -1,4 +1,11 @@
 import { DT, HEIGHT, WIDTH, modeDefaults, physics, startingItems, type GameMode, type ModeConfig } from '../engine/types'
+import {
+  bossWinPoints, damagePointsPer100, hunterSurviveBonus, hunterWinPoints, killPoints, noWinnerTopPoints, placementLadder,
+} from '../engine/world'
+
+const combatPoints = `每击杀 +${killPoints} 分，每造成 100 点有效伤害 +${damagePointsPer100} 分（仅计炮弹对敌方的实际扣血）。`
+export const rankPoints = `吃鸡第 1 名 ${placementLadder[0]} 分（超时无胜者首名 ${noWinnerTopPoints} 分），第 2～8 名依次 ${placementLadder.slice(1).join('/')} 分，第 9 名起及多车局末名 0 分，并列平分所占名次分（并列首名或全灭时首位按 ${noWinnerTopPoints} 分计）。${combatPoints}`
+export const bossWin = `${combatPoints}泰坦清场胜另加 ${bossWinPoints} 分。联军击毁泰坦全员共享胜利，各加 ${hunterWinPoints} 分，存活者再加 ${hunterSurviveBonus} 分。超时双方仍在或同时全灭为平局，只算击杀与伤害分。`
 
 export const template = `function think(state, memory) {
   const { self, enemies, tick } = state
@@ -46,7 +53,8 @@ bullets[] 含 x,y,vx,vy,owner(车id),botId,team,bounces(已反弹次数),maxBoun
 zone{active,x,y,radius} 给出当前安全区。hill{active,x,y,radius,ownerBotId,ownerTeam,contested,scores(按botId),targetScore,nextShiftTick} 给出据点状态。
 rules 有 maxHp,tankSpeed,bulletSpeed,cooldown,damage,bounces,shrinking,vision(0全图),autoPickups,friendlyFire(同模型友伤),timeout(单帧毫秒)。
 mode 和 modeConfig 决定专属机制。constants 含固定物理常量（如 maxPickups=${physics.maxPickups}）和 modeConfig 全部字段。默认 zoneShrinkRate=${modeDefaults.zoneShrinkRate}、zoneDamagePerSec=${modeDefaults.zoneDamagePerSec}，以当局配置为准。
-ffa、ricochet、mutator 仅清场成为唯一存活方才记 1 胜。超时多方存活或全灭均平局，无人加胜场。koth 达标或提前清场获胜，限时据点分唯一领先者胜。上述模式 N 车第 k 名得 N-k 分，并列平分占用名次分，只有独占首名的胜者额外 +1 得 N 分，每击杀 +1。boss 须全灭敌方且己方有人存活才胜。
+ffa、ricochet、mutator 仅清场成为唯一存活方才记 1 胜。超时多方存活或全灭均平局，无人加胜场。koth 达标或提前清场获胜，限时据点分唯一领先者胜。上述模式${rankPoints}
+boss ${bossWin}
 每帧检查 rulesVersion。rulesDelta 是最近一次变化的 [{key,from,to}]。首帧和版本变化时根据实际 rules、constants、modeConfig 与地形重新计算射程、提前量、避险和占点时机，清除过期路径。以当帧值为准。
 返回 {move,turn,aimAngle,fire,say}。move 前进/负值倒车，turn 底盘转向，均为 [-1,1]。aimAngle 是炮塔世界角，也可省略它改用 turretTurn ∈ [-1,1]。fire 为布尔值，say 可选，限24字。
 考虑避墙脱困、预判弹道、拾取道具、躲弹和安全区。`

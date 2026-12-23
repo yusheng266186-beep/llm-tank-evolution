@@ -338,7 +338,7 @@ test('泰坦护盾周期、独立碰撞半径、联军免友伤和全量感知',
   boss.hp = 0
   assert.deepEqual(outcome(w).winners, [a, b])
   a.kills = 1
-  assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [4, 2, 0])
+  assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [9, 4, 0])
   boss.hp = 1
   a.hp = 0
   assert.deepEqual(outcome(w).winners, [boss])
@@ -387,10 +387,10 @@ test('山丘独占、争夺停分、转移、限时排序和达标提前结算',
   a.hp = 0
   b.kills = 3
   assert.deepEqual(outcome(w).winners, [a])
-  assert.equal(standings(w, () => 0).rows[0].points, 2)
+  assert.equal(standings(w, () => 0).rows[0].points, 12)
   b.hillScore = a.hillScore
   assert.deepEqual(outcome(w).winners, [])
-  assert.equal(standings(w, () => 0).rows[0].points, 1 + b.kills)
+  assert.equal(standings(w, () => 0).rows[0].points, 9 + 3 * b.kills)
   const data = await runRoundMatches({ ...config, mode: 'koth', matches: 1, maxTicks: 700,
     modeConfig: { hillRadius: 600 } }, bots.slice(0, 1), 1, replay => {
     const seek = replayWorld(replay)
@@ -414,7 +414,7 @@ test('折射击杀按反弹次数线性增伤，同步交手矩阵与事件', ()
   a.hp = 9
   const telemetry = new Telemetry(bots.slice(0, 2))
   const commands = new Map<number, Command>([[a.id, { fire: true }], [b.id, {}]])
-  const { events, afterStep } = telemetry.track(w, 1, commands)
+  const { events, afterStep, lookup } = telemetry.track(w, 1, commands)
   const amounts: number[] = []
   w.observer = { ...events, report() {}, bounce(b) { amounts.push(b.damage) } }
   for (let n = 0; n < 40; n++) {
@@ -426,6 +426,8 @@ test('折射击杀按反弹次数线性增伤，同步交手矩阵与事件', ()
   assert.ok(hit.kind === 'hit' && hit.damage === 14 * 1.35 && hit.count === 1)
   assert.deepEqual(amounts, [14 * 1.35])
   assert.deepEqual(outcome(w).winners, [a])
+  const { rows } = standings(w, () => w.tick, rules, t => lookup.get(t.id)!.matchDamageDealt)
+  assert.deepEqual(rows.map(r => [r.damageDealt, r.points]), [[18, 15.18], [0, 0]])
   const [m, victim] = telemetry.summarize(1).metrics
   assert.deepEqual([m.ricochetHits, m.ricochetDamage, m.headToHead[b.botId].kills], [1, 18, 1])
   assert.equal(victim.headToHead[a.botId].damageTaken, 18)
@@ -848,21 +850,40 @@ test('泰坦轮任一圈，各外围点各空一次，每辆联军车不重复�
   }
 })
 
+test('13 车清场后第六名靠击杀与真实伤害超过第五名，末五名无名次分', () => {
+  const w = makeWorld(blank())
+  const tanks = bots.map((bot, i) => spawn(w, bot, defaults, spawns[i])!)
+  for (const t of tanks.slice(1)) t.hp = 0
+  tanks[5].kills = 3
+  const damage = new Map([[tanks[4], 50], [tanks[5], 300]])
+  const { rows } = standings(w, t => 100 - t.id, defaults, t => damage.get(t) ?? 0)
+  assert.deepEqual(rows.map(r => r.points), [12, 8, 6, 4, 3.5, 14, 1, 1, 0, 0, 0, 0, 0])
+  assert.equal(rows[5].damageDealt, 300)
+})
+
+test('四车局末名归零后平分并列位置，合计后再取两位小数', () => {
+  const w = makeWorld(blank())
+  const [a, ...rest] = bots.slice(0, 4).map((bot, i) => spawn(w, bot, defaults, spawns[i])!)
+  for (const t of rest) t.hp = 0
+  const { rows } = standings(w, () => 1, defaults, t => t === a ? -1 : 1.9)
+  assert.deepEqual(rows.map(r => [r.rank, r.points]), [[1, 12], [2, 4.69], [2, 4.69], [2, 4.69]])
+})
+
 test('13 车完整轮换与名次分、泰坦胜分、联军共享分', async () => {
   const w = makeWorld(blank())
   for (const [i, bot] of bots.entries()) {
     assert.equal(new Set(bots.map((_, n) => startPoint(i, 13, n))).size, 13)
     spawn(w, bot, defaults, spawns[i])!.hp -= i
   }
-  assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
+  assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [9, 8, 6, 4, 3, 2, 1, 1, 0, 0, 0, 0, 0])
   const boss = makeWorld(blank(), 'boss')
   for (const [i, bot] of bots.entries()) spawn(boss, bot, defaults, startPoint(i, 13, 0, 0), !i)!.hp = i ? 0 : 100
-  assert.equal(standings(boss, () => 0).rows[0].points, 13)
+  assert.equal(standings(boss, () => 0).rows[0].points, 12)
   boss.tanks[0].hp = 0
   boss.tanks[1].hp = 10
   const result = standings(boss, () => 0)
   assert.equal(result.winners.length, 12)
-  assert.deepEqual(result.rows.map(r => r.points), [3, ...Array(11).fill(2), 0])
+  assert.deepEqual(result.rows.map(r => r.points), [6, ...Array(11).fill(4), 0])
   const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 6, matches: 1 }, bots, 13, replay => {
     assert.equal(replay.bots[12].role, 'boss')
     assert.equal(replay.frames[0].tanks.length, 13)
@@ -1543,15 +1564,15 @@ test('自由混战实战仅清场记胜，超时领先、同帧全灭均无吃�
   }
   const draw = await battle(100, 1)
   assert.deepEqual(draw.match.winnerBotIds, [])
-  assert.deepEqual(draw.metrics.map(t => [t.wins, t.points]), [[0, 1], [0, 0]])
+  assert.deepEqual(draw.metrics.map(t => [t.wins, t.points]), [[0, 9], [0, 0]])
   assert.equal(draw.report, '超时仍有 2 车存活 · 本局平局（无胜者）')
   const clear = await battle(1, 1)
   assert.deepEqual(clear.match.winnerBotIds, [bots[0].id])
-  assert.deepEqual(clear.metrics.map(t => [t.wins, t.points]), [[1, 2], [0, 0]])
+  assert.deepEqual(clear.metrics.map(t => [t.wins, t.points]), [[1, 12], [0, 0]])
   assert.equal(clear.report, bots[0].name + ' 获胜')
   const dead = await battle(1, 0)
   assert.deepEqual(dead.match.winnerBotIds, [])
-  assert.deepEqual(dead.metrics.map(t => [t.wins, t.points]), [[0, .5], [0, .5]])
+  assert.deepEqual(dead.metrics.map(t => [t.wins, t.points]), [[0, 4.5], [0, 4.5]])
   assert.equal(dead.report, '全员阵亡 · 本局平局')
 })
 
@@ -1566,15 +1587,15 @@ test('常规模式按存活方清场，友伤分队、单车测试、并列和�
     c.hp = 0
     a.kills = 2
     assert.deepEqual(outcome(w).winners, [])
-    assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [4, 1, 0])
+    assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [15, 8, 0])
     b.kills = 2
-    assert.deepEqual(standings(w, () => 0).rows.map(r => [r.rank, r.points]), [[1, 3.5], [1, 3.5], [3, 0]])
+    assert.deepEqual(standings(w, () => 0).rows.map(r => [r.rank, r.points]), [[1, 14.5], [1, 14.5], [3, 0]])
     b.team = a.team
     assert.deepEqual(outcome(w).winners, [a, b])
     assert.deepEqual(standings(w, () => 0, { ...defaults, friendlyFire: true }).winners, [])
     b.hp = 0
     assert.deepEqual(standings(w, t => t.id, defaults).rows.map(r => [r.botId, r.points]),
-      [[a.botId, 5], [c.botId, 1], [b.botId, 2]])
+      [[a.botId, 18], [c.botId, 8], [b.botId, 6]])
   }
 })
 
@@ -1588,10 +1609,10 @@ test('泰坦讨伐按存活、击杀、血量、存活时长细分联军名次�
   const { winners, rows } = standings(w, t => t.id, defaults)
   assert.deepEqual(winners, [a, b, c, d, e])
   assert.deepEqual(rows.map(r => r.botId), [e, a, c, d, b, boss].map(t => t.botId))
-  assert.deepEqual(rows.map(r => [r.rank, r.points]), [[1, 4], [2, 3], [3, 3], [4, 5], [5, 5], [6, 0]])
+  assert.deepEqual(rows.map(r => [r.rank, r.points]), [[1, 9], [2, 6], [3, 6], [4, 13], [5, 13], [6, 0]])
   boss.hp = 1
   assert.deepEqual(standings(w, t => t.id).winners, [])
-  assert.ok(standings(w, t => t.id).rows.every(r => r.points === r.kills))
+  assert.ok(standings(w, t => t.id).rows.every(r => r.points === 3 * r.kills))
 })
 
 test('突变覆盖赛季基线，手动改参优先，折射密室仅替换符合条件的多图池', () => {
@@ -1614,7 +1635,9 @@ test('突变覆盖赛季基线，手动改参优先，折射密室仅替换符�
   assert.match(brief, /第 1 局「折射密室」.*第 2 局「十字要塞」.*第 3 局「砖墙迷宫」.*第 4 局「四象限据点」/)
   assert.match(brief, /约 61.1 秒收紧至最低半径 55px（直径 110px），随后约 28.9 秒极限贴脸决战，打满时半径 55.0px/)
   assert.match(brief, /只落在当前安全区内.*最多同时保留 6 个道具/)
-  assert.match(brief, /仅清场.*无人加胜场.*N-1 分.*每击杀 \+1 分/)
+  assert.match(brief, /胜负与计分.*仅清场.*无人加胜场.*吃鸡第 1 名 12 分.*超时无胜者首名 9 分.*8\/6\/4\/3\/2\/1\/1 分.*并列平分.*每击杀 \+3 分.*每造成 100 点有效伤害 \+1 分/)
+  const bossBrief = buildFeedbackPrompt({ ...config, mode: 'boss' }, bots[0], '', [])
+  assert.match(bossBrief, /胜负与计分.*每击杀 \+3 分.*100 点有效伤害 \+1 分.*清场胜另加 12 分.*各加 4 分.*存活者再加 2 分.*平局，只算击杀与伤害分/)
 })
 
 test('整数帧空投只在末圈内补到六件，圈内全是墙则跳过投放', () => {
@@ -1862,21 +1885,45 @@ test('网页五局限时、名次、平局、胜场与泰坦积分和无头联�
   game.startSeries()
   assert.equal(game.world.scenario.maxTicks, 5400)
   game.stopSeries()
-  for (const mode of ['ffa', 'boss', 'koth'] as const) {
+  for (const scenario of ['ffa', 'koth', '联军胜', '泰坦胜', '超时', '全灭'] as const) {
+    const mode = scenario === 'ffa' || scenario === 'koth' ? scenario : 'boss'
     game.bots = []
     game.setMode(mode)
     game.bots = structuredClone(bots.slice(0, 3))
     const w = game.world
     w.tick = w.scenario.maxTicks = 5400
     const [a, b, c] = game.bots.map((bot, i) => spawn(w, bot, game.rules, spawns[i])!)
+    const bullet = { ...a, owner: a.id, damage: 100, maxBounces: 0, bounces: 0, life: 1 }
+    w.observer!.hit(c, 100, bullet)
+    w.observer!.hit(b, 0, bullet)
+    w.observer!.hit(a, 8, bullet)
+    w.observer!.hit(b, 5)
     c.hp = 0
-    if (mode === 'boss') a.hp = 0
+    a.kills = 1
+    if (scenario === '联军胜' || scenario === '全灭') a.hp = 0
+    if (scenario === '泰坦胜' || scenario === '全灭') b.hp = 0
     if (mode === 'koth') b.hillScore = 8
-    const { rows, winners } = standings(w, () => w.tick, game.rules)
+    const { rows, winners } = standings(w, () => w.tick, game.rules, t => t === a ? 100 : 0)
+    if (mode === 'boss') {
+      const expected = scenario === '联军胜' ? [4, 6, 4] : scenario === '泰坦胜' ? [16, 0, 0] : [4, 0, 0]
+      assert.deepEqual(w.tanks.map(t => rows.find(r => r.botId === t.botId)!.points), expected)
+    }
     game['finishRound']()
     assert.deepEqual(game.settlement!.rows.map(r => [r.botId, r.rank, r.points]), rows.map(r => [r.botId, r.rank, r.points]))
     assert.deepEqual(game.bots.map(b => b.wins), w.tanks.map(t => Number(winners.includes(t))))
     if (mode === 'ffa') assert.equal(game.result, '超时仍有 2 车存活 · 本局平局（无胜者）')
   }
+  // 同一模型空降两辆车，平分前两位的 9 + 8 分，100 点输出只计一次。
+  game.bots = []
+  game.setMode('ffa')
+  game.bots = structuredClone(bots.slice(0, 2))
+  const w = game.world
+  const [a, b, target] = [game.bots[0], ...game.bots].map((bot, i) => spawn(w, bot, game.rules, spawns[i])!)
+  target.hp = 1
+  for (const t of [a, b]) {
+    w.observer!.hit(target, 50, { ...t, owner: t.id, damage: 50, maxBounces: 0, bounces: 0, life: 1 })
+  }
+  game['finishRound']()
+  assert.deepEqual(game.settlement!.rows.map(r => [r.damage, r.points]), [[100, 18], [0, 0]])
   game.dispose()
 })
