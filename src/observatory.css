@@ -355,7 +355,7 @@
 .on-air code { font-size: 12px; overflow-wrap: anywhere; }
 .on-air small { margin-left: auto; color: var(--ok); }
 .broadcast > .agent-alert { grid-column: 1/-1; background: #35181a; }
-.desk-head,.desk-options,.desk-foot,.on-air,.speaker,.compile-badge,.chat,.live-scores article,.seat label,.presets {
+.desk-head,.desk-options,.desk-foot,.on-air,.speaker,.compile-badge,.chat,.live-scores .live-rows button,.seat label,.presets {
   display: flex; gap: 10px; align-items: center;
 }
 .desk-head > :first-child { font-size: 16px; font-weight: 650; letter-spacing: 1px; padding-inline: 4px; }
@@ -398,10 +398,10 @@
 .live-scores > h2 { padding: 15px 15px 11px; font-size: 19px; letter-spacing: 1px; }
 .live-scores h2 small { margin-left: auto; font-weight: 500; font-size: 11px; }
 .live-rows { min-height: 0; flex: 1; overflow: auto; padding: 0 10px 10px; display: flex; flex-direction: column; }
-.live-scores article { padding: 0 5px; flex: 1 0 29px; max-height: 59px; gap: 7px; border-bottom: 1px solid #33404c; }
+.live-scores .live-rows button { padding: 0 5px; flex: 1 0 29px; max-height: 59px; gap: 7px; border-bottom: 1px solid #33404c; }
 .live-scores strong { width: 42%; font-size: clamp(12px,.94vw,15px); }
-.live-scores article small { font: 11px var(--mono); white-space: nowrap; }
-.live-scores article b { min-width: 5ch; text-align: right; font-size: 13px; }
+.live-scores .live-rows button small { font: 11px var(--mono); white-space: nowrap; }
+.live-scores .live-rows button b { min-width: 5ch; text-align: right; font-size: 13px; }
 .live-scores .focused { padding-bottom: 12px; border-bottom: 0; }
 .live-scores .live-light { margin-left: auto; white-space: nowrap; }
 .studio-grid { grid-area: 3/1; display: grid; grid-template-columns: minmax(0,1.7fr) minmax(278px,1fr); grid-template-rows: minmax(0,1fr); gap: var(--gap); }
@@ -409,6 +409,7 @@
 .brain,.lounge { display: flex; flex-direction: column; overflow: hidden; }
 .brain { border-top: 2px solid var(--signal); }
 .speaker { padding: 7px 12px; flex-wrap: wrap; }
+.speaker h3 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .speaker > svg { color: var(--signal); }
 .speaker small { margin-left: auto; max-width: 50%; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .streams { display: grid; grid-template: auto minmax(46px,1fr) auto minmax(70px,2.4fr)/minmax(0,1fr); min-height: 0; flex: 1; }

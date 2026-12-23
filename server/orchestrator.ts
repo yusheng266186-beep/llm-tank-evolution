@@ -6,6 +6,7 @@ import { acquireLock, archiveRoot, checkId, nextRoundConfig, positive, replace, 
 import type { LiveHub } from './liveHub'
 import type { Bot } from '../src/engine/types'
 import { runRoundMatches, type MatchProgress } from './headless'
+import type { runAdapter } from './adapters'
 import { iterate } from './iteration'
 import { buildFeedbackPrompt, percent, rivalFacts, roundEnvironment, scoring, trend } from './telemetry'
 import type { AgentArchive, LeagueConfig, RoundSummary, RoundTelemetry, Season } from './types'
@@ -58,7 +59,7 @@ function saveRound(dir: string, season: Season, summary: RoundSummary) {
   console.log(`${heading}  ${facts || iterations.map(i => i.botId).join('、')}`)
 }
 
-export function runSeason(options: Options, directory = seasons, hub?: LiveHub) {
+export function runSeason(options: Options, directory = seasons, hub?: LiveHub, adapter?: typeof runAdapter) {
   const { season: id, signal } = options
   checkId(id)
   const dir = join(directory, id)
@@ -85,8 +86,8 @@ export function runSeason(options: Options, directory = seasons, hub?: LiveHub) 
     release()
     throw error
   }
-  const work = (signal?: AbortSignal) => play(options, config, dir, signal, hub, saved)
-  const task = hub ? hub.start(id, config.schedule?.[0] ?? config.mode!, options.rounds, config.matches, work) : work(signal)
+  const work = (signal?: AbortSignal) => play(options, config, dir, signal, hub, saved, adapter)
+  const task = hub ? hub.start(id, config.schedule?.[0] ?? config.mode!, options.rounds, config.matches, work, signal) : work(signal)
   return task.finally(() => { release(); releaseCLI?.() })
 }
 
@@ -99,7 +100,36 @@ function restoredAgent(agentDir: string) {
     speech, iteration: { botId, changed, fallback, error } }
 }
 
-async function play(options: Options, config: LeagueConfig, dir: string, signal?: AbortSignal, hub?: LiveHub, saved?: Season) {
+async function runChannels({ competitors }: LeagueConfig, signal: AbortSignal | undefined,
+  run: (index: number, signal: AbortSignal) => Promise<void>) {
+  const channels = new Map<string, number[]>()
+  competitors.forEach(({ adapter, cmd }, i) => {
+    const key = adapter === 'command' ? 'command:' + (cmd || '') : adapter
+    if (!channels.has(key)) channels.set(key, [])
+    channels.get(key)!.push(i)
+  })
+  const failure = new AbortController()
+  const stop = signal ? AbortSignal.any([signal, failure.signal]) : failure.signal
+  const tasks = [...channels.values()].map(async queue => {
+    // 重试、急救和归档均占用当前通道，完成后才放行下一辆车。
+    for (const i of queue) {
+      stop.throwIfAborted()
+      await run(i, stop)
+    }
+  })
+  try {
+    await Promise.all(tasks)
+    stop.throwIfAborted()
+  } catch (error) {
+    // 先停掉其余进程并等待清理，之后才允许写停止断点并释放赛季锁。
+    failure.abort(error)
+    await Promise.allSettled(tasks)
+    throw error
+  }
+}
+
+async function play(options: Options, config: LeagueConfig, dir: string, signal?: AbortSignal, hub?: LiveHub,
+  saved?: Season, adapter?: typeof runAdapter) {
   const { season: id, resume: _resume, agents: _agents, signal: _signal, ...plan } = options
   const directory = dirname(dir)
   const competitorDir = (id: string) => join(dirname(directory), 'competitors', id)
@@ -135,6 +165,7 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
   try {
     for (let round = first; round <= last; round++) {
       const phase = options.evalOnly ? 'eval' : !round ? 'seed' : round === last ? 'verification' : 'evolution'
+      const upgrade = phase === 'seed' || phase === 'evolution'
       const folder = phase === 'verification' ? 'verification' : roundFolder(round)
       const path = join(dir, folder)
       mkdirSync(path, { recursive: true })
@@ -160,6 +191,8 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
       const replayInfo = { round, folder, mode: environment.mode, totalMatches: environment.totalMatches }
       for (const match of already) hub?.result(match, true, replayInfo)
       for (const msg of archived?.battleChatter ?? progress?.counters.chatter ?? []) hub?.message(msg, round)
+      // 终局验证没有新一批推演，保留最后一轮的输出供观摩。
+      if (upgrade) hub?.resetStreams()
       hub?.update({ phase, round, environment, mock: options.mock,
         competitors: bots.map(({ id, name, color }) => ({ id, name, color })), mode: environment.mode, matches: config.matches,
         matchIndex: already.length, activeBotId: null })
@@ -202,47 +235,56 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
       }
       rmSync(progressFile, { force: true })
       const iterations: RoundSummary['iterations'] = []
-      const upgrade = phase === 'seed' || phase === 'evolution'
-      // 复盘题面一律使用赛前快照，恢复已完成选手时也不提前泄露新版。
-      // 对局期间修改的参数也要带到题面和新脚本预检，不能把本轮突变带入下一轮。
-      const upcoming = upgrade ? nextRoundConfig(season.config, options, directory) : config
-      const played = bots.map(b => ({ ...b }))
-      for (const [i, bot] of bots.entries()) {
-        signal?.throwIfAborted()
-        const agentDir = join(path, 'agents', bot.id)
-        if (!upgrade) {
+      if (!upgrade) {
+        for (const bot of bots) {
+          signal?.throwIfAborted()
+          const agentDir = join(path, 'agents', bot.id)
           mkdirSync(agentDir, { recursive: true })
           if (!existsSync(join(agentDir, 'bot.js'))) replace(join(agentDir, 'bot.js'), bot.code)
-          continue
         }
-        const done = existsSync(join(agentDir, 'meta.json'))
-        if (!done) hub?.update({ activeBotId: bot.id, speakerId: bot.id, thinking: '', text: '', speech: '',
-          thinkingSource: 'none', thinkingTokens: undefined })
-        const result = done ? restoredAgent(agentDir) : await iterate(upcoming, config.competitors[i], agentDir, round,
-          buildFeedbackPrompt(upcoming, played[i], notes[i], season.rounds, round ? data : undefined, played, options.rounds), bot.code, notes[i], {
-            signal, previous: data, fastMock: options.fastMock, onStream: hub && (event => hub.stream(event)),
-          })
-        if (result.speech && !data.lounge.some(m => m.botId === bot.id)) {
-          const msg = { round, botId: bot.id, name: bot.name, color: bot.color, text: result.speech }
-          data.lounge.push(msg)
-          hub?.message(msg)
-          replace(lounge, json(data.lounge))
-          // 已存档的实战快照保持原样，续跑发言由 lounge.json 与赛季摘要补齐。
-          if (!archived) replace(telemetry, json(data))
-        }
-        const compilation = { ...result.iteration, round, matches: data.matches.length, folder }
-        hub?.message({ type: 'compile', round, result: compilation }, done ? round : undefined)
-        hub?.update({ activeBotId: null, compilation })
-        iterations.push(result.iteration)
-        if (result.iteration.fallback) console.warn(`${bot.id} 回退：${result.iteration.error}`)
-        if (!options.mock) {
-          const garage = competitorDir(bot.id)
-          mkdirSync(garage, { recursive: true })
-          if (read(join(garage, 'bot.js')) !== result.code) replace(join(garage, 'bot.js'), result.code)
-          if (read(join(garage, 'notes.md')) !== result.notes) replace(join(garage, 'notes.md'), result.notes)
-        }
-        bot.code = result.code
-        notes[i] = result.notes
+      } else {
+        // 同轮题面只读赛前脚本、笔记和往轮记录。续跑也隔离本轮已归档的发言。
+        const upcoming = nextRoundConfig(season.config, options, directory)
+        const played = bots.map(b => ({ ...b }))
+        const snapshot = { ...data, lounge: [] }
+        const results: ReturnType<typeof restoredAgent>[] = []
+        await runChannels(config, signal, async (i, stop) => {
+          const bot = played[i]
+          const agentDir = join(path, 'agents', bot.id)
+          const done = existsSync(join(agentDir, 'meta.json'))
+          if (!done) hub?.startBot(bot.id)
+          const result = done ? restoredAgent(agentDir) : await iterate(upcoming, config.competitors[i], agentDir, round,
+            buildFeedbackPrompt(upcoming, bot, notes[i], season.rounds, round ? snapshot : undefined, played, options.rounds),
+            bot.code, notes[i], {
+              adapter, signal: stop, previous: snapshot, fastMock: options.fastMock,
+              onStream: hub && (event => hub.stream(event, bot.id)),
+            })
+          // 去重、追加和两次原子替换全程同步，通道之间不会交错读写同一份发言列表。
+          if (result.speech && !data.lounge.some(m => m.botId === bot.id)) {
+            const msg = { round, botId: bot.id, name: bot.name, color: bot.color, text: result.speech }
+            data.lounge.push(msg)
+            replace(lounge, json(data.lounge))
+            // 已存档的实战快照保持原样，续跑发言由 lounge.json 与赛季摘要补齐。
+            if (!archived) replace(telemetry, json(data))
+            hub?.message(msg)
+          }
+          const compilation = { ...result.iteration, round, matches: data.matches.length, folder }
+          hub?.message({ type: 'compile', round, result: compilation }, done ? round : undefined)
+          hub?.finishBot(bot.id, compilation)
+          results[i] = result
+          if (result.iteration.fallback) console.warn(`${bot.id} 回退：${result.iteration.error}`)
+          if (!options.mock) {
+            const garage = competitorDir(bot.id)
+            mkdirSync(garage, { recursive: true })
+            if (read(join(garage, 'bot.js')) !== result.code) replace(join(garage, 'bot.js'), result.code)
+            if (read(join(garage, 'notes.md')) !== result.notes) replace(join(garage, 'notes.md'), result.notes)
+          }
+        })
+        results.forEach((result, i) => {
+          iterations.push(result.iteration)
+          bots[i].code = result.code
+          notes[i] = result.notes
+        })
       }
       const { deathMoments: _moments, ...summary } = data
       saveRound(dir, season, {

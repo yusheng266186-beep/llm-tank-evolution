@@ -172,7 +172,7 @@ export default function App() {
     />
     {page === 'observatory' && <Observatory copy={copy} deploy={deploy}/>}
     {hasLiveFeed && live && <Activity mode={page === 'arena' ? 'visible' : 'hidden'}>
-      <LiveArena key={live.seasonId} live={live} hint={feed.hint} error={feed.error} drawer={drawer}
+      <LiveArena key={live.seasonId} live={live} focus={feed.focus} error={feed.error} drawer={drawer}
         setDrawer={setDrawer}/>
     </Activity>}
     <Activity mode={sandboxActive ? 'visible' : 'hidden'}>

@@ -5,10 +5,11 @@ import {
 } from 'lucide-react'
 import type { Compilation, LiveState } from '../../server/liveHub'
 import type { AgentArchive, DoctorResult, LeagueConfig, ReplayData } from '../../server/types'
+import { emptyStream } from '../botStream'
 import { gameModes, type GameMode } from '../engine/types'
 import { clock } from '../game'
 import { archivePath, deltaText, leagueRequest, modeLabels, thinkingLabel, useArchive } from '../league'
-import { livePhaseLabel as phase, liveStatuses as statuses, type LiveFeed } from '../liveStream'
+import { livePhaseLabel as phase, liveStatuses as statuses, type LiveFeed, type LiveFocus } from '../liveStream'
 import { Led, Signal } from './Signal'
 import { Patch } from './ArchiveText'
 import { Portrait } from './BotDrawer'
@@ -275,39 +276,82 @@ function Detail({ id, target, close }: { id: string; target: Destination; close:
   </dialog>
 }
 
-export function liveThought(s: LiveState) {
+type LiveView = { live: LiveState; focus: LiveFocus }
+
+export function liveThought(live: LiveState, id?: string) {
+  const bot = live.competitors.find(c => c.id === id)
+  const s = id && Object.hasOwn(live.streams, id) ? live.streams[id] : emptyStream(id ?? '', live.round)
   const reflection = s.text.match(/^##[ \t]+复盘与(?:思考|策略)[^\n]*\n([\s\S]*?)(?=^## |^```|(?![\s\S]))/m)?.[1].trim()
   const visibleThought = s.thinkingSource === 'raw_cot' ? s.thinking : reflection || s.thinking
   const thoughtTitle = s.thinkingSource === 'none' && s.thinking
     ? thinkingLabel(s).replace('未提供思考正文', 'CLI 公开摘要') : thinkingLabel(s)
-  return { visibleThought, thoughtTitle }
+  const notice = live.messages.find(m => 'type' in m && m.type === 'compile' && m.round === s.round && m.result.botId === id)
+  const compilation = notice && 'type' in notice && notice.type === 'compile' ? notice.result : undefined
+  const status = s.active ? s.status || '正在接收' : compilation ? compilation.fallback ? '回退上版' : '编译通过'
+    : s.text || s.thinking ? '上次输出' : '待命'
+  return { stream: s, bot, visibleThought, thoughtTitle, compilation, status }
 }
 
-export function LiveRows({ live: s, seats = s.competitors }: { live: LiveState; seats?: LiveState['competitors'] }) {
+export function StreamTabs({ live, focus }: LiveView) {
+  const active = live.competitors.filter(bot => live.activeBotIds.includes(bot.id))
+  if (!active.length && !focus.pinned) return null
+  return <nav className="stream-tabs" aria-label="并行思考通道">
+    <div><strong><Radio/>{active.length} 路并行</strong>
+      <button aria-pressed={!focus.pinned} onClick={() => focus.select()}>{focus.pinned ? '恢复自动跟随' : '自动跟随'}</button>
+    </div>
+    {active.map(({ id, color, name }) => {
+      const { thinking, text } = live.streams[id]
+      return <button key={id} title={name + ' · 思考 ' + thinking.length + ' 字 · 回复 ' + text.length + ' 字'}
+        aria-pressed={focus.id === id} onClick={() => focus.select(id)}>
+        <i className="swatch-dot" style={{ background: color }}/><span>{name}</span>
+        <small>{thinking.length + text.length} 字</small>
+      </button>
+    })}
+  </nav>
+}
+
+export function ModelSignal({ live, thought }: { live: LiveState; thought: ReturnType<typeof liveThought> }) {
+  const { stream, bot, visibleThought, thoughtTitle, status } = thought
+  const size = stream.thinking.length + stream.text.length
+  return <>
+    <div className="focus-heading">
+      <i className="swatch-dot" style={{ background: bot?.color ?? 'var(--signal)' }}/>
+      <h3>{bot?.name ?? '模型信号'}</h3>
+      {stream.active ? <b className="live-light"><i/>思考中</b> : bot && <small>{status}</small>}
+    </div>
+    <Signal key={bot?.id} running={stream.active}
+      signal={stream.active ? .4 + Math.min(.6, Math.log10(1 + size) / 6) : 0}
+      title={thoughtTitle} time={new Date().toTimeString().slice(0, 8)}
+      lines={[phase(live), visibleThought.trim().slice(-90) || '等待公开复盘',
+        '思考 ' + visibleThought.length + ' 字 · 回复 ' + stream.text.length + ' 字', stream.speech || status]}/>
+  </>
+}
+
+export function LiveRows({ live: s, focus, seats = s.competitors }: LiveView & { seats?: LiveState['competitors'] }) {
   const scores = seats.map(c => ({ ...c, wins: 0, kills: 0, points: 0, ...s.standings.find(row => row.botId === c.id) }))
     .sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)
 
   return <div className="live-rows">
-    {scores.map((row,i) => <article key={row.id} className={row.id === s.activeBotId ? 'speaking' : ''}>
+    {scores.map((row,i) => <button key={row.id} className={s.activeBotIds.includes(row.id) ? 'speaking' : ''}
+      aria-pressed={focus.id === row.id} onClick={() => focus.select(row.id)} title={'观摩 ' + row.name}>
       <span className="row-id">{String(i+1).padStart(2,'0')}</span>
       <i className="swatch-dot" style={{ background: row.color }}/>
       <strong title={row.name}>{row.name}</strong>
       <Led value={row.points} max={scores[0].points}/>
       <small>{row.wins}/{row.kills}</small>
       <b>{+row.points.toFixed(2)}</b>
-    </article>)}
+    </button>)}
   </div>
 }
 
-function Stage({ live: s, hint, error, initial, onOpenArena }: {
-  live: LiveState; hint: string; error: string; initial: LeagueConfig; onOpenArena: () => void
+function Stage({ live: s, focus, error, initial, onOpenArena }: LiveView & {
+  error: string; initial: LeagueConfig; onOpenArena: () => void
 }) {
   const [agents, setAgents] = useState(initial.competitors.filter(c => c.enabled).map(c => c.id))
   const [target, inspect] = useState<Destination>()
   useEffect(() => inspect(undefined), [s.seasonId])
-  const speaker = s.speakerId
-  const { visibleThought, thoughtTitle } = liveThought(s)
-  const bot = s.competitors.find(c => c.id === speaker)
+  const thought = liveThought(s, focus.id)
+  const { stream, bot, visibleThought, thoughtTitle, compilation, status } = thought
   const seats = s.seasonId ? s.competitors : initial.competitors.filter(c => agents.includes(c.id))
   return <>
     {s.fromCli && s.running
@@ -328,36 +372,26 @@ function Stage({ live: s, hint, error, initial, onOpenArena }: {
       {s.error && <p className="agent-alert" role="alert">{s.error}</p>}
       <aside className="live-scores">
         <h2><Trophy/>{s.seasonId ? '实时积分榜' : '待赛阵容'}<small>胜 / 杀　　积分</small></h2>
-        <LiveRows live={s} seats={seats}/>
-        <div className="focused">
-          <div className="focus-heading">
-            <i className="swatch-dot" style={{ background: bot?.color ?? 'var(--signal)' }}/>
-            <h3>{bot?.name ?? '模型信号'}</h3>
-            {s.activeBotId && <b className="live-light"><i/>思考中</b>}
-          </div>
-          <Signal key={speaker} running={!!s.activeBotId} signal={s.activeBotId ? .4 + Math.min(.6, Math.log10(1+s.thinking.length+s.text.length)/6) : 0}
-            title="推理终端 · 公开输出" time={new Date().toTimeString().slice(0,8)}
-            lines={[phase(s), visibleThought.trim() || '等待公开思考',
-              '思考 ' + visibleThought.length + ' 字 · 回复 ' + s.text.length + ' 字',
-              s.speech || (s.activeBotId ? '正在接收' : s.compilation ? s.compilation.fallback ? '回退上版' : '编译通过' : '等待输出')]}/>
-        </div>
+        <LiveRows live={s} seats={seats} focus={focus}/>
+        <div className="focused"><ModelSignal live={s} thought={thought}/></div>
       </aside>
       <div className="studio-grid" key={s.seasonId}>
         <section className="brain" style={{ borderTopColor: bot?.color }}>
+          <StreamTabs live={s} focus={focus}/>
           <div className="speaker">
             {bot ? <Portrait color={bot.color}/> : <Radio/>}
             <h3>{bot?.name ?? (s.running ? '战场实况' : '模型实时监控台')}</h3>
-            {s.activeBotId ? <b className="live-light"><i/>输出中</b> : speaker && <small>上次输出</small>}
-            <small>{hint || (s.activeBotId ? '第 ' + s.round + ' 轮' : statuses[s.status])}</small>
+            {stream.active && <b className="live-light"><i/>输出中</b>}
+            <small title={status}>{bot ? status : statuses[s.status]}</small>
           </div>
-          <div className="streams" key={s.round + '/' + speaker}>
+          <div className="streams" key={stream.round + '/' + stream.botId}>
             <h3><BrainCircuit/>{thoughtTitle}{s.mock && <small>本地模拟</small>}</h3>
-            <TextStream text={visibleThought || s.speech} placeholder={s.activeBotId ? '等待公开复盘…' : s.speakerId ? '未提供公开复盘，可查阅下方回复与编译记录。' : '等待模型开始推演…'}/>
+            <TextStream text={visibleThought || stream.speech} placeholder={stream.active ? '等待公开复盘…' : compilation ? '未提供公开复盘，可查阅下方回复与编译记录。' : '等待模型开始推演…'}/>
             <h3><Code2/>复盘推演与代码 <small>Response / Code</small></h3>
-            <TextStream text={s.text || s.speech} placeholder="模型的战术笔记、赛后发言与 JavaScript 将在这里实时显示。"/>
+            <TextStream text={stream.text || stream.speech} placeholder="模型的战术笔记、赛后发言与 JavaScript 将在这里实时显示。"/>
           </div>
-          {s.compilation && <CompileBadge key={s.compilation.round + '/' + s.compilation.botId} result={s.compilation} inspect={inspect}
-            name={'第 ' + s.compilation.round + ' 轮 · ' + nameOf(s, s.compilation.botId)}/>}
+          {compilation && <CompileBadge result={compilation} inspect={inspect}
+            name={'第 ' + compilation.round + ' 轮 · ' + nameOf(s, compilation.botId)}/>}
         </section>
         <Channel live={s} inspect={inspect}/>
         {target && s.seasonId && <Detail id={s.seasonId} target={target} close={() => inspect(undefined)}/>}
@@ -369,12 +403,12 @@ function Stage({ live: s, hint, error, initial, onOpenArena }: {
 export const LiveStudio = memo(function LiveStudio({ visible, feed, onOpenArena }: {
   visible: boolean; feed: LiveFeed; onOpenArena: () => void
 }) {
-  const { live, error, hint } = feed
+  const { live, error, focus } = feed
   const config = useArchive<LeagueConfig>(visible && location.protocol !== 'file:' ? '/config' : '')
   if (!visible) return null
   return <main className="observatory studio">
     {config.error || (!live && error) ? <Offline error={config.error || error}/> :
-      live && config.data ? <Stage live={live} error={error} hint={hint} initial={config.data} onOpenArena={onOpenArena}/> :
+      live && config.data ? <Stage live={live} error={error} focus={focus} initial={config.data} onOpenArena={onOpenArena}/> :
         <div className="obs-message paper">正在连接联赛信号…</div>}
   </main>
 })

@@ -24,6 +24,7 @@ import { runRoundMatches, standings } from './headless'
 import { runSeason } from './orchestrator'
 import { cliReader, runCliSeason } from './cliLive'
 import { LiveHub } from './liveHub'
+import { applyLiveChunk } from '../src/botStream'
 import { buildFeedbackPrompt, roundEnvironment, Telemetry } from './telemetry'
 import { validateConfig } from './config'
 import { unifiedDiff } from './diff'
@@ -1302,4 +1303,184 @@ test('终端赛季快照跨进程恢复，收尾补齐末局，历史档案不�
   await assert.rejects(stopped, /abort/i)
   refresh()
   assert.equal(viewer.state.status, 'stopped')
+})
+
+function parallelLeague(t: import('node:test').TestContext) {
+  const root = mkdtempSync(join(tmpdir(), 'league-parallel-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const directory = join(root, 'seasons')
+  const options = { season: 'parallel', rounds: 1, mock: false, evalOnly: false }
+  const competitors = [0, 1, 2, 3, 4, 5, 8, 9].map(i => config.competitors[i])
+  writeFileSync(join(root, 'config.json'), JSON.stringify({ ...config, maxTicks: 2, matches: 1, revealOpponentCode: true, competitors }))
+  const dir = join(directory, options.season)
+  const season = (): Season => JSON.parse(readFileSync(join(dir, 'season.json'), 'utf8'))
+  return { directory, dir, options, competitors, season, hub: new LiveHub() }
+}
+
+function parallelReply(id: string, round: number) {
+  return fixtureReply(['## 战术笔记', '笔记-' + id + '-' + round, '## 赛后发言', '发言-' + id + '-' + round,
+    '```js', 'function think(){ return {} } // 版本-' + id + '-' + round, '```'].join('\n'))
+}
+
+test('起跑与复盘四通道并行，同一 CLI 严格串行，快照隔离且发言和版本归档完整', async t => {
+  const { directory, dir, options, competitors, season, hub } = parallelLeague(t)
+  const runs: { id: string; adapter: string; round: number; start: number; end: number; prompt: string }[] = []
+  const active = new Set<string>()
+  let peak = 0
+  const streams: string[][] = []
+  await runSeason(options, directory, hub, async ({ competitor: { id, adapter }, prompt, onStream }) => {
+    const run = { id, adapter, round: hub.state.round, start: performance.now(), end: 0, prompt }
+    runs.push(run)
+    active.add(id)
+    peak = Math.max(peak, active.size)
+    onStream!({ kind: 'thinking', text: '推演-' + id, thinkingSource: 'raw_cot' })
+    await delay(adapter === 'codex' ? 220 : 160)
+    onStream!({ kind: 'text', text: '回复-' + id })
+    const stream = hub.state.streams[id]
+    streams.push([id, stream.thinking, stream.text])
+    active.delete(id)
+    run.end = performance.now()
+    return parallelReply(id, run.round)
+  })
+  assert.equal(peak, 4)
+  assert.equal(streams.length, 2 * competitors.length)
+  for (const [id, thinking, text] of streams) {
+    assert.equal(thinking, '推演-' + id)
+    assert.equal(text, '回复-' + id)
+  }
+  const ids = competitors.map(c => c.id)
+  for (const round of [0, 1]) {
+    const batch = runs.filter(r => r.round === round)
+    const span = Math.max(...batch.map(r => r.end)) - batch[0].start
+    const serial = batch.reduce((ms, r) => ms + r.end - r.start, 0)
+    assert.ok(span < serial * .75, '实际耗时 ' + span + ' ms，串行调用累计 ' + serial + ' ms')
+    for (const adapter of ['codex', 'agy', 'doubao', 'codebuddy']) {
+      const queue = batch.filter(r => r.adapter === adapter)
+      assert.deepEqual(queue.map(r => r.id), competitors.filter(c => c.adapter === adapter).map(c => c.id))
+      assert.ok(queue[1].start >= queue[0].end)
+    }
+    if (round) for (const { prompt, id } of batch) {
+      assert.ok(prompt.includes('笔记-' + id + '-0'))
+      for (const rival of ids) {
+        assert.ok(prompt.includes('版本-' + rival + '-0'))
+        assert.ok(!prompt.includes('版本-' + rival + '-1'))
+        assert.ok(!prompt.includes('发言-' + rival + '-1'))
+      }
+    }
+    const summary = season().rounds[round]
+    const path = join(dir, summary.folder)
+    assert.deepEqual(summary.iterations.map(i => i.botId), ids)
+    assert.ok(summary.iterations.every(i => !i.fallback))
+    assert.deepEqual(summary.lounge.map(m => m.text).sort(), ids.map(id => '发言-' + id + '-' + round).sort())
+    assert.deepEqual(JSON.parse(readFileSync(join(path, 'lounge.json'), 'utf8')), summary.lounge)
+    assert.deepEqual(JSON.parse(readFileSync(join(path, 'telemetry.json'), 'utf8')).lounge, summary.lounge)
+  }
+})
+
+test('四路 SSE 交错增量、替换、状态、重连快照和主焦点相互隔离', t => {
+  const hub = new LiveHub()
+  const packets: string[] = []
+  const connect = () => {
+    const client = Object.assign(new EventEmitter(), {
+      writeHead() {}, write(packet: string) { packets.push(packet) },
+    }) as unknown as ServerResponse
+    hub.subscribe(client)
+    t.after(() => { client.emit('close') })
+  }
+  const ids = ['甲', '乙', '丙', '丁']
+  ids.forEach(id => hub.startBot(id))
+  assert.deepEqual(hub.state.activeBotIds, ids)
+  connect()
+  const snapshot = () => JSON.parse(packets.at(-1)!.split('data: ')[1])
+  let browser = snapshot()
+  ids.forEach((id, i) => hub.stream({ kind: 'thinking', text: id, thinkingSource: 'raw_cot', thinkingTokens: i }, id))
+  for (const id of [...ids].reverse()) {
+    hub.stream({ kind: 'tool', text: '状态' + id }, id)
+    hub.stream({ kind: 'thinking', text: '思考' }, id)
+    hub.stream({ kind: 'text', text: '草稿' }, id)
+    hub.stream({ kind: 'text', text: id + '代码', replace: true }, id)
+    hub.stream({ kind: 'speech', text: id + '发言' }, id)
+  }
+  for (const packet of packets.slice(1)) {
+    assert.match(packet, /^event: stream/)
+    const chunk = JSON.parse(packet.split('data: ')[1])
+    browser = applyLiveChunk(browser, chunk, chunk.botId)
+  }
+  connect()
+  assert.deepEqual(snapshot(), browser)
+  ids.forEach((id, i) => assert.deepEqual(browser.streams[id], {
+    botId: id, round: 0, active: true, thinking: id + '思考', thinkingSource: 'raw_cot', thinkingTokens: i,
+    status: '状态' + id, text: id + '代码', speech: id + '发言',
+  }))
+  for (const botId of ['乙', '丁', '丙', '甲']) {
+    hub.finishBot(botId, { botId, round: 0, matches: 0, folder: 'seed', changed: true, fallback: false })
+    ids.splice(ids.indexOf(botId), 1)
+    assert.deepEqual(hub.state.activeBotIds, ids)
+    assert.equal(hub.state.streams[botId].active, false)
+    assert.equal(hub.state.activeBotId, ids.at(-1) ?? null)
+    assert.equal(hub.state.speakerId, ids.at(-1) ?? botId)
+    assert.equal(hub.state.text, hub.state.speakerId + '代码')
+  }
+  hub.startBot('甲')
+  assert.equal(hub.state.streams.甲.text, '')
+  hub.resetStreams()
+  assert.deepEqual(hub.state.activeBotIds, [])
+  assert.deepEqual(hub.state.streams, {})
+  assert.equal(hub.state.text, '')
+})
+
+test('外部 AbortSignal 同步终止四路并阻止后续排队车手启动', async t => {
+  const { directory, options, hub, season } = parallelLeague(t)
+  const controller = new AbortController()
+  const started: string[] = [], cancelled: string[] = [], exits: string[] = []
+  const task = runSeason({ ...options, signal: controller.signal }, directory, hub, async ({ competitor, signal }) => {
+    const child = spawnProcess(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { detached: true })
+    const finish = watchProcess(child.pid!, 0, signal)
+    started.push(competitor.id)
+    signal!.addEventListener('abort', () => cancelled.push(competitor.id), { once: true })
+    const [, exitSignal] = await once(child, 'close')
+    finish()
+    exits.push(exitSignal)
+    return parallelReply(competitor.id, 0)
+  })
+  await delay(0)
+  controller.abort()
+  assert.equal(started.length, 4)
+  assert.deepEqual(cancelled, started)
+  await task
+  assert.deepEqual(exits, Array(4).fill('SIGTERM'))
+  assert.equal(hub.state.status, 'stopped')
+  assert.deepEqual(hub.state.activeBotIds, [])
+  assert.ok(Object.values(hub.state.streams).every(stream => !stream.active))
+  assert.ok(season().stoppedAt)
+  assert.equal(season().rounds.length, 0)
+  assert.equal(started.length, 4)
+})
+
+test('归档失败时中止并等待其他通道退出，续跑跳过已提交车手并补齐发言', async t => {
+  const { dir, directory, options, hub, season, competitors } = parallelLeague(t)
+  const committed = competitors[0].id
+  const broken = join(dir, 'rounds/round-00/agents', competitors[1].id, 'meta.json')
+  let cleaned = 0
+  await assert.rejects(runSeason(options, directory, hub, async ({ competitor: { id, adapter }, signal }) => {
+    if (adapter !== 'codex') {
+      try { await delay(5000, undefined, { signal }) }
+      finally { await delay(20); cleaned++ }
+    }
+    if (id !== committed) mkdirSync(broken)
+    return parallelReply(id, 0)
+  }), /EISDIR|ENOTDIR/)
+  assert.equal(cleaned, 3)
+  assert.equal(hub.state.status, 'failed')
+  assert.ok(season().stoppedAt)
+  rmSync(broken, { recursive: true })
+  const resumed: string[] = []
+  await runSeason({ ...options, resume: true }, directory, hub, async ({ competitor }) => {
+    if (!hub.state.round) resumed.push(competitor.id)
+    return parallelReply(competitor.id, hub.state.round)
+  })
+  assert.ok(!resumed.includes(committed))
+  assert.equal(resumed.length, competitors.length - 1)
+  assert.deepEqual(season().rounds[0].lounge.map(m => m.botId).sort(), competitors.map(c => c.id).sort())
+  assert.ok(season().finishedAt)
 })

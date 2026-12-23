@@ -16,8 +16,9 @@ export function positive(value: number, name: string) {
   return value
 }
 
+let stagingId = 0
 export function replace(path: string, text: string) {
-  const staging = path + '.' + process.pid + '.tmp'
+  const staging = `${path}.${process.pid}.${++stagingId}.tmp`
   writeFileSync(staging, text, { flag: 'wx' })
   renameSync(staging, path)
 }

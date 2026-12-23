@@ -4,18 +4,17 @@ import type { LiveReplayRef, LiveState } from '../../server/liveHub'
 import type { ReplayData } from '../../server/types'
 import { clock } from '../game'
 import { archivePath, leagueRequest, modeLabels } from '../league'
-import { livePhaseLabel, liveStatuses } from '../liveStream'
+import { livePhaseLabel, liveStatuses, type LiveFocus } from '../liveStream'
 import { Portrait } from './BotDrawer'
-import { LiveRows, liveThought, TextStream } from './LiveStudio'
+import { LiveRows, liveThought, ModelSignal, StreamTabs, TextStream } from './LiveStudio'
 import { ReplayScreen, useReplaySettings } from './ReplayPlayer'
-import { Signal } from './Signal'
 
 const pathOf = (r?: LiveReplayRef) => r ? archivePath(r.seasonId, r.folder, 'replay', { match: String(r.matchIndex) }) : ''
 const roundLabel = (r: LiveReplayRef) => r.folder === 'verification' ? '终局验证' : `第 ${r.round} 轮`
 
 interface Props {
   live: LiveState
-  hint: string
+  focus: LiveFocus
   error: string
   drawer: boolean
   setDrawer: (open: boolean) => void
@@ -64,11 +63,16 @@ function useLiveReplay(current: string, next: string) {
   return { ...cache[current], nextReady: !!cache[next], retry }
 }
 
-function StandbyGrid({ live, hint }: Pick<Props, 'live' | 'hint'>) {
+function preview({ stream, visibleThought }: ReturnType<typeof liveThought>) {
+  if (!stream.text) return visibleThought || stream.speech
+  return visibleThought && !stream.text.includes(visibleThought) ? visibleThought + '\n\n' + stream.text : stream.text
+}
+
+function StandbyGrid({ live, focus }: Pick<Props, 'live' | 'focus'>) {
   const compiled = new Map(live.messages.flatMap(m => 'type' in m && m.type === 'compile' && m.round === 0
     ? [[m.result.botId, m.result] as const] : []))
-  const active = live.competitors.find(c => c.id === live.activeBotId)
-  const { visibleThought, thoughtTitle } = liveThought(live)
+  const thought = liveThought(live, focus.id)
+  const { bot, stream, thoughtTitle, status } = thought
   return <div className="live-standby">
     <div className="standby-head">
       <div>
@@ -80,48 +84,41 @@ function StandbyGrid({ live, hint }: Pick<Props, 'live' | 'hint'>) {
     </div>
     <div className="standby-roster">
       {live.competitors.map(c => {
-        const current = c.id === live.activeBotId
+        const current = live.activeBotIds.includes(c.id)
+        const output = live.streams[c.id]
         const done = compiled.get(c.id)
-        return <article key={c.id} className={'standby-card' + (current ? ' active' : done ? ' ready' : '')}
+        return <button key={c.id} aria-pressed={focus.id === c.id} onClick={() => focus.select(c.id)}
+          className={'standby-card' + (current ? ' active' : done ? ' ready' : '')}
           style={{ borderTopColor: c.color }}>
           <Portrait color={c.color}/>
-          <div><strong title={c.name}>{c.name}</strong>
-            <small>{current ? '编写控制器中…' : done?.fallback ? '启用备用脚本' : done ? '已就绪' : '排队待命'}</small>
-          </div>
+          <span><strong title={c.name}>{c.name}</strong>
+            <small>{current ? `思考 ${output.thinking.length} · 回复 ${output.text.length}` : done?.fallback ? '启用备用脚本' : done ? '已就绪' : '排队待命'}</small>
+          </span>
           {done && <CheckCircle2 className="ready-icon"/>}
-        </article>
+        </button>
       })}
     </div>
     <section className="standby-stream">
-      <h3><BrainCircuit/>{active ? active.name + ' · ' + (hint || thoughtTitle) : '战场准备'}</h3>
-      <TextStream key={active?.id} text={active ? visibleThought || live.text : ''}
-        placeholder={active ? '已发送赛前规则简报，等待车手回复…' : '等待首局信号…'}/>
+      <h3><BrainCircuit/><span title={status}>{bot ? bot.name + ' · ' + (stream.status && stream.active ? stream.status : thoughtTitle) : '战场准备'}</span>
+        {focus.pinned && <button onClick={() => focus.select()}>恢复自动跟随</button>}
+      </h3>
+      <TextStream key={bot?.id} text={preview(thought)}
+        placeholder={stream.active ? '已发送赛前规则简报，等待车手回复…' : bot ? status : '等待首局信号…'}/>
     </section>
   </div>
 }
 
-function Overview({ live, hint }: Pick<Props, 'live' | 'hint'>) {
-  const bot = live.competitors.find(c => c.id === live.speakerId)
-  const { visibleThought, thoughtTitle } = liveThought(live)
-  const size = live.thinking.length + live.text.length
+function Overview({ live, focus }: Pick<Props, 'live' | 'focus'>) {
+  const thought = liveThought(live, focus.id)
   return <div className="live-drawer-body">
     <section className="live-drawer-scores">
       <div className="live-subhead"><strong>实时积分榜</strong><small>胜 / 杀　　积分</small></div>
-      <LiveRows live={live}/>
+      <LiveRows live={live} focus={focus}/>
     </section>
     <section className="live-drawer-brain">
-      <div className="focus-heading">
-        <i className="swatch-dot" style={{ background: bot?.color ?? 'var(--signal)' }}/>
-        <h3>{bot?.name ?? '车手信号'}</h3>
-        {live.activeBotId ? <b className="live-light"><i/>思考中</b> : bot && <small>上次输出</small>}
-      </div>
-      <Signal key={bot?.id} running={!!live.activeBotId}
-        signal={live.activeBotId ? .4 + Math.min(.6, Math.log10(1 + size) / 6) : 0}
-        title={thoughtTitle} time={new Date().toTimeString().slice(0, 8)}
-        lines={[livePhaseLabel(live), visibleThought.trim().slice(-90) || '等待公开复盘',
-          `思考 ${visibleThought.length} 字 · 回复 ${live.text.length} 字`,
-          hint || live.speech || (live.activeBotId ? '接收中…' : live.compilation?.fallback ? '脚本回退' : '待命')]}/>
-      <TextStream key={live.round + '/' + live.speakerId} text={visibleThought || live.text || live.speech}
+      <StreamTabs live={live} focus={focus}/>
+      <ModelSignal live={live} thought={thought}/>
+      <TextStream key={thought.stream.round + '/' + focus.id} text={preview(thought)}
         placeholder="等待车手输出复盘与代码…"/>
     </section>
   </div>
@@ -142,7 +139,7 @@ function Lounge({ live }: { live: LiveState }) {
   </div>
 }
 
-export function LiveArena({ live, hint, error, drawer, setDrawer }: Props) {
+export function LiveArena({ live, focus, error, drawer, setDrawer }: Props) {
   const [selected, select] = useState('')
   const [auto, setAuto] = useState(true)
   const [tab, setTab] = useState<'overview' | 'chat' | 'events'>('overview')
@@ -183,7 +180,7 @@ export function LiveArena({ live, hint, error, drawer, setDrawer }: Props) {
         </div>}
       </div>
       {(error || live.error) && <p className="agent-alert" role="alert">{error || live.error}</p>}
-      {!current ? <StandbyGrid live={live} hint={hint}/> : replay.data ? <ReplayScreen
+      {!current ? <StandbyGrid live={live} focus={focus}/> : replay.data ? <ReplayScreen
         data={replay.data} round={current.round} settings={settings}
         live={{ auto, events, next: next && (!auto || replay.nextReady) ? () => select(next) : undefined,
           showEvents: () => { setDrawer(true); setTab('events') } }}/>
@@ -199,7 +196,7 @@ export function LiveArena({ live, hint, error, drawer, setDrawer }: Props) {
         </nav>
         <button className="icon close-mobile" aria-label="收起侧栏" onClick={() => setDrawer(false)}><X/></button>
       </div>
-      {tab === 'overview' && <Overview live={live} hint={hint}/>}
+      {tab === 'overview' && <Overview live={live} focus={focus}/>}
       {tab === 'chat' && <Lounge live={live}/>}
       {tab === 'events' && <div className="live-drawer-events" ref={setEvents}>
         {!replay.data && <p className="empty-feed">等待对局战报…</p>}

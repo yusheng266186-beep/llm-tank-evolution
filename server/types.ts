@@ -30,6 +30,15 @@ export interface ThinkingInfo {
   thinkingSource?: ThinkingSource
   thinkingTokens?: number
 }
+export interface LiveBotStream extends ThinkingInfo {
+  botId: string
+  round: number
+  thinking: string
+  text: string
+  speech: string
+  status: string
+  active: boolean
+}
 export interface DoctorResult extends ThinkingInfo {
   botId: string
   name: string

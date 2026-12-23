@@ -1,6 +1,7 @@
 import type { ServerResponse } from 'node:http'
 import type { Bot, GameMode, RuleChange } from '../src/engine/types'
-import type { BattleChatter, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary, ThinkingInfo } from './types'
+import { applyLiveChunk, emptyStream, outputFields } from '../src/botStream'
+import type { BattleChatter, LiveBotStream, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary, ThinkingInfo } from './types'
 
 export type Compilation = RoundSummary['iterations'][number] & { round: number; matches: number; folder: string }
 type Notice = { round: number } & (
@@ -35,6 +36,8 @@ export interface LiveState extends ThinkingInfo {
   matches: number
   environment?: RoundEnvironment
   activeBotId: string | null
+  activeBotIds: string[]
+  streams: Record<string, LiveBotStream>
   speakerId?: string
   thinking: string
   text: string
@@ -50,8 +53,14 @@ export interface LiveState extends ThinkingInfo {
 
 function initial(): LiveState {
   return { running: false, status: 'idle', seasonId: null, mode: 'ffa', phase: 'idle', round: 0, rounds: 0,
-    matchIndex: 0, matches: 0, activeBotId: null, thinking: '', text: '', speech: '', competitors: [], mock: false,
+    matchIndex: 0, matches: 0, activeBotId: null, activeBotIds: [], streams: {}, thinking: '', text: '', speech: '', competitors: [], mock: false,
     messages: [], standings: [], replays: [] }
+}
+
+function clearActiveBots(state: LiveState) {
+  for (const stream of Object.values(state.streams)) stream.active = false
+  state.activeBotIds = []
+  state.activeBotId = null
 }
 
 const packet = (event: string, data: unknown) => 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'
@@ -87,6 +96,7 @@ export class LiveHub {
   }
 
   acceptSnapshot(state: LiveState) {
+    if (!state.running && state.streams) clearActiveBots(state)
     this.state = state
     this.emit('state', state)
   }
@@ -97,23 +107,24 @@ export class LiveHub {
   }
 
   async start(seasonId: string, mode: GameMode, rounds: number, matches: number,
-    work: (signal: AbortSignal) => Promise<void>) {
+    work: (signal: AbortSignal) => Promise<void>, external?: AbortSignal) {
     if (this.state.running) throw new Error('已有赛季运行中')
     this.controller = new AbortController()
-    const { signal } = this.controller
+    const signal = external ? AbortSignal.any([external, this.controller.signal]) : this.controller.signal
     this.state = initial()
     this.update({ running: true, status: 'running', seasonId, mode, rounds, matches })
+    let status: LiveState['status'] = 'finished'
     try {
       await work(signal)
-      this.update({ status: signal.aborted ? 'stopped' : 'finished', running: false, activeBotId: null })
     } catch (error) {
-      if (signal.aborted) {
-        this.update({ status: 'stopped', running: false, activeBotId: null })
-      } else {
-        this.update({ status: 'failed', error: String(error), running: false, activeBotId: null })
+      if (!signal.aborted) {
+        status = 'failed'
+        this.state.error = String(error)
         throw error
       }
     } finally {
+      clearActiveBots(this.state)
+      this.update({ status: signal.aborted ? 'stopped' : status, running: false })
       this.controller = undefined
       this.onSettled?.()
     }
@@ -125,18 +136,40 @@ export class LiveHub {
     this.controller.abort()
   }
 
-  stream(chunk: LiveStreamChunk) {
-    const { kind, text } = chunk
-    if (chunk.thinkingTokens !== undefined) this.state.thinkingTokens = chunk.thinkingTokens
-    if (chunk.thinkingSource) this.state.thinkingSource = chunk.thinkingSource
-    if (kind === 'thinking' || kind === 'text' || kind === 'speech') {
-      if (chunk.replace && text === this.state[kind]) chunk = { kind: 'status', text: '' }
-      else this.state[kind] = chunk.replace ? text : this.state[kind] + text
+  resetStreams() {
+    this.update({ activeBotId: null, activeBotIds: [], speakerId: undefined, streams: {},
+      ...outputFields(emptyStream('', this.state.round)), compilation: undefined })
+  }
+
+  startBot(botId: string) {
+    const { round, streams, activeBotIds } = this.state
+    const stream = { ...emptyStream(botId, round), active: true }
+    this.update({ streams: { ...streams, [botId]: stream }, activeBotIds: [...activeBotIds.filter(id => id !== botId), botId],
+      activeBotId: botId, speakerId: botId, ...outputFields(stream) })
+  }
+
+  stream(chunk: LiveStreamChunk, botId = this.state.activeBotId) {
+    const next = applyLiveChunk(this.state, chunk, botId)
+    if (next === this.state) return
+    // CLI 最终校准常与已推送的长文本完全相同，此时只补发来源和用量。
+    const previous = botId ? this.state.streams[botId] : this.state
+    const { kind } = chunk
+    if (chunk.replace && (kind === 'text' || kind === 'thinking' || kind === 'speech') && previous[kind] === chunk.text) {
+      chunk = { kind: 'status', text: '' }
     }
-    if (kind === 'text' && this.state.thinkingSource === 'none' && /^##[ \t]+复盘与(思考|策略)/m.test(this.state.text)) {
-      this.state.thinkingSource = 'explicit_reflection'
-    }
-    this.emit('stream', { ...chunk, thinkingSource: this.state.thinkingSource ?? 'none', thinkingTokens: this.state.thinkingTokens, round: this.state.round, botId: this.state.activeBotId })
+    this.state = next
+    const { thinkingSource, thinkingTokens } = botId ? next.streams[botId] : next
+    this.emit('stream', { ...chunk, thinkingSource, thinkingTokens, round: next.round, botId })
+  }
+
+  finishBot(botId: string, compilation: Compilation) {
+    const { streams } = this.state
+    const activeBotIds = this.state.activeBotIds.filter(id => id !== botId)
+    const activeBotId = activeBotIds.at(-1) ?? null
+    // 断点恢复的车手没有本轮实时流，仍发布编译记录。
+    if (Object.hasOwn(streams, botId)) streams[botId].active = false
+    this.update({ compilation, activeBotIds, activeBotId,
+      ...(activeBotId && { speakerId: activeBotId, ...outputFields(streams[activeBotId]) }) })
   }
 
   message(message: LoungeMessage | BattleChatter | Notice, restoreRound?: number) {

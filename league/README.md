@@ -30,6 +30,8 @@ npm run league:export-video -- --season mix
 
 在本地服务打开首页，开赛后自动暂停本地沙盒，进入实况转播大厅。第 0 轮可以看车手准备和实时输出。第一局落盘后按局次连播，能手选局次、跳到最新局或点击战报从事发前 1.5 秒回看。切到本地沙盒或指挥与思潮会暂停转播，切回来续播。
 
+备战卡片和实时积分榜会同时点亮正在输出的车手。点击卡片、榜单行或并行通道按钮可锁定车手，在「实况转播」与「指挥与思潮」间切换时保留选择。点击「恢复自动跟随」可继续跟随活跃车手。
+
 终端开赛时，网页通过赛季目录里的 `live.json` 跟随当前进度，终端按 Ctrl+C 停止。网页开赛可在指挥台停止。重启服务后，历史赛季从进化观测台回看。
 
 ## 广播与剪辑
@@ -49,12 +51,14 @@ npm run league:export-video -- --season mix
 ## 版本和档案
 
 - 第 0 轮将已有 `league/competitors/<id>/bot.js` 预检后作为 v1。没有脚本的选手收到同一份起跑题面。第 0 轮没有比赛。
-- 第 R 轮用 vR 实战，记录 `played.js`，再按配置顺序串行复盘。`rounds/round-XX/agents/<id>/bot.js` 是生效的 v(R+1)。`diff.patch` 相对上一版，首版相对空文件，无变化时补丁为空。
+- 第 R 轮用 vR 实战，记录 `played.js`，再按同一份赛前快照复盘。`rounds/round-XX/agents/<id>/bot.js` 是生效的 v(R+1)。`diff.patch` 相对上一版，首版相对空文件，无变化时补丁为空。
 - 最后在 `verification/` 用最新版补赛，只记录实战成绩、脚本和录像。三轮、每轮四局，共计 16 局。`season.json` 以 `playedVersion` 和 `outputVersion` 区分实战和产出。
 - `--mock` 本地生成脚本和笔记，后续版本只保存在该赛季中。正式赛会同步更新 `league/competitors/<id>/bot.js` 和私有 `notes.md`。缺少控制器、语法或首帧错误时，原选手获一次现场修复机会。修复失败或 CLI 报错时保留上一版，首版回退到沙盒模板。查看选手的 `meta.json` 和 `raw-stream.jsonl` 可定位原因。
 - 每个实战阶段都有 `telemetry.json`、`round-summary.md` 和 `replays/match-XX.json`。录像从第 0 帧到结束逐帧保存，包含履带印记、完整战斗事件 `effects` 和战报。旧版每 3 帧采样的录像可以继续播放，缺失的运动和事件按相邻帧推算。初始砖墙耐久为 3，按时间顺序应用 `tileDiffs`，字段顺序见 `server/types.ts`。
 
 ## 正式赛与独立评测
+
+起跑设计和赛后复盘按 CLI 并行。同一 CLI 内严格按配置顺序执行，含重试和急救。自定义 `command` 按 `cmd` 分组，`--mock` 仍按单队列执行。发言按完成顺序记录，版本记录按阵容顺序展示。
 
 默认阵容包含 13 车。直播间的「核心 4 车」从 Codex、Gemini、Doubao、CodeBuddy 各选首位。
 出生点按已完成的局数跨轮轮换。已有实战积分时，泰坦按累计积分从高到低依次出场。

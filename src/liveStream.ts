@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react'
 import type { LiveReplayRef, LiveState } from '../server/liveHub'
 import type { LiveStreamChunk } from '../server/types'
+import { applyLiveChunk, emptyStream, outputFields } from './botStream'
 import { leagueRequest } from './league'
+
+export type LiveFocus = {
+  id?: string
+  pinned: boolean
+  select: (id?: string) => void
+}
 
 export type LiveFeed = {
   live?: LiveState
   error: string
-  hint: string
+  focus: LiveFocus
 }
 
 export const liveStatuses: Record<LiveState['status'], string> = {
@@ -31,7 +38,8 @@ export function livePhaseLabel(s: LiveState) {
 export function useLiveStream(): LiveFeed {
   const [live, setLive] = useState<LiveState>()
   const [error, setError] = useState('')
-  const [hint, setHint] = useState('')
+  const [pinned, select] = useState<string>()
+  useEffect(() => select(undefined), [live?.seasonId])
 
   useEffect(() => {
     if (location.protocol === 'file:') {
@@ -43,7 +51,13 @@ export function useLiveStream(): LiveFeed {
     const controller = new AbortController()
 
     function normalize(state: LiveState): LiveState {
-      return { ...state, replays: Array.isArray(state.replays) ? state.replays : [] }
+      // 旧终端的单流快照也能在新界面继续观摩。
+      const id = state.activeBotId ?? state.speakerId
+      const streams = state.streams ?? (id ? {
+        [id]: { ...emptyStream(id, state.round), ...outputFields(state), active: !!state.activeBotId },
+      } : {})
+      return { ...state, streams, activeBotIds: state.activeBotIds ?? (state.activeBotId ? [state.activeBotId] : []),
+        replays: Array.isArray(state.replays) ? state.replays : [] }
     }
 
     function connect() {
@@ -54,27 +68,13 @@ export function useLiveStream(): LiveFeed {
         const state = normalize(JSON.parse(e.data) as LiveState)
         setLive(state)
         setError('')
-        setHint('')
       }
       channel.addEventListener('snapshot', receive)
       channel.addEventListener('state', receive)
       channel.addEventListener('stream', e => {
         if (!active()) return
         const chunk: LiveStreamChunk & { botId: string; round: number } = JSON.parse((e as MessageEvent).data)
-        const { kind, text } = chunk
-        if (kind === 'status' || kind === 'error' || kind === 'tool') {
-          if (text) setHint(text)
-        }
-        setLive(s => s && s.activeBotId === chunk.botId && s.round === chunk.round
-          ? {
-            ...s,
-            thinkingSource: chunk.thinkingSource,
-            thinkingTokens: chunk.thinkingTokens,
-            ...((kind === 'thinking' || kind === 'text' || kind === 'speech') && {
-              [kind]: chunk.replace ? text : s[kind] + text,
-            }),
-          }
-          : s)
+        setLive(s => s && s.round === chunk.round ? applyLiveChunk(s, chunk, chunk.botId) : s)
       })
       for (const event of ['chatter', 'lounge', 'notice']) {
         channel.addEventListener(event, e => {
@@ -122,5 +122,6 @@ export function useLiveStream(): LiveFeed {
     }
   }, [])
 
-  return { live, error, hint }
+  const focus = { id: pinned ?? live?.activeBotId ?? live?.speakerId, pinned: !!pinned, select }
+  return { live, error, focus }
 }

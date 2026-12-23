@@ -18,8 +18,6 @@ export async function runCliSeason(options: Options, directory = seasons) {
   // 在释放赛季锁之前发布终态，读端看到解锁时已经能取到完整的末局。
   const hub = new LiveHub(publish)
   const task = runSeason(options, directory, hub)
-  const stop = () => hub.stop()
-  signal?.addEventListener('abort', stop, { once: true })
   const timer = setInterval(publish, 200)
   try {
     publish()
@@ -27,7 +25,6 @@ export async function runCliSeason(options: Options, directory = seasons) {
     signal?.throwIfAborted()
   } finally {
     clearInterval(timer)
-    signal?.removeEventListener('abort', stop)
   }
 }
 

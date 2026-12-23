@@ -147,7 +147,7 @@ kbd { color: var(--muted); font-size: 11px; }
 .lineup svg:last-child { margin-left: auto; }
 .bot-list { min-height: 0; flex: 1; overflow: auto; padding: 6px 12px 10px; display: flex; flex-direction: column; }
 .bot { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; padding: 0 6px; flex: 1 0 55px; max-height: 85px; border-bottom: 1px solid #303a45; }
-.bot.chosen,.live-scores .speaking { outline: 1px solid var(--signal); outline-offset: -1px; background: #0d252e; }
+.bot.chosen { outline: 1px solid var(--signal); outline-offset: -1px; background: #0d252e; }
 .pick-bot { display: grid; grid-template-columns: 21px 6px minmax(0,1fr) auto 32% 38px; gap: 4px 6px; padding: 0 8px 0 0; min-width: 0; color: var(--ink); height: 100%; text-align: left; font-size: 14px; }
 .pick-bot[aria-pressed=true],.pick-bot[aria-pressed=true]:hover { background: transparent; color: var(--ink); }
 .pick-bot strong,.focus-heading h3,.live-scores strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -604,23 +604,52 @@ dialog.director {
 .standby-head svg, .standby-stream svg, .standby-card.active small { color: var(--signal); }
 .standby-head p { color: #9ab0c1; font-size: 13px; }
 .standby-head > strong { color: var(--signal); font: 14px var(--mono); }
-.standby-roster { display: grid; grid-template-columns: repeat(auto-fill,minmax(198px,1fr)); gap: 10px; }
+.standby-roster { overflow-y: auto; min-height: 82px; display: grid; grid-template-columns: repeat(auto-fill,minmax(198px,1fr)); gap: 10px; }
 .standby-card {
-  display: flex; align-items: center; gap: 9px; padding: 10px; min-width: 0;
+  justify-content: flex-start; text-align: left; height: auto; display: flex; align-items: center; gap: 9px; padding: 10px; min-width: 0;
   background: var(--rail); border: 1px solid var(--line); border-top-width: 2px;
 }
 .standby-card.active { background: var(--active); border-color: #237588; }
 .standby-card.ready small, .standby-card .ready-icon { color: var(--ok); }
-.standby-card > div { min-width: 0; }
+.standby-card > span { min-width: 0; }
 .standby-card strong { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.standby-card small { font-size: 11px; }
+.standby-card small { font-size: 11px; display: block; overflow: hidden; text-overflow: ellipsis; }
+.standby-stream h3 span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.standby-stream h3 button { margin-left: auto; font-size: 11px; height: 22px; color: var(--signal); }
+.standby-card[aria-pressed=true], .live-rows button[aria-pressed=true] {
+  outline: 1px solid var(--signal); outline-offset: -1px; box-shadow: inset 3px 0 var(--signal);
+}
 .standby-card .ready-icon { margin-left: auto; }
-.standby-stream { flex: 1; min-height: 150px; display: flex; flex-direction: column; background: #0a0f16; border: 1px solid var(--edge); }
+.standby-stream { flex: 1 0 150px; min-height: 150px; display: flex; flex-direction: column; background: #0a0f16; border: 1px solid var(--edge); }
 .standby-stream h3 {
   display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: 13px; overflow-wrap: anywhere;
   border-bottom: 1px solid var(--line); background: var(--rail);
 }
 .standby-stream .scroll-frame, .live-drawer-brain .scroll-frame { flex: 1; color: #a2e2ec; }
+
+/* 并行思考通道 */
+.stream-tabs {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px;
+  flex: none; background: var(--frame); font-size: 12px;
+}
+.brain { container-type: inline-size; }
+.brain .stream-tabs { padding: 7px 12px; }
+@container (min-width: 690px) {
+  .brain .stream-tabs { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+.stream-tabs > div, .stream-tabs strong { display: flex; align-items: center; gap: 6px; }
+.stream-tabs > div { grid-column: 1/-1; justify-content: space-between; }
+.stream-tabs strong { color: var(--signal); font-weight: 500; }
+.stream-tabs svg { width: 14px; }
+.stream-tabs button { font-size: 11px; height: 22px; padding: 0 7px; }
+.stream-tabs > button { min-width: 0; height: 26px; border-radius: 14px; border-color: var(--edge); background: var(--rail); }
+.stream-tabs > button[aria-pressed=true] { border-color: var(--signal); background: var(--active); }
+.stream-tabs .swatch-dot { width: 6px; height: 6px; border-radius: 50%; }
+.stream-tabs span { overflow: hidden; text-overflow: ellipsis; }
+.stream-tabs small { margin-left: auto; font: 10px var(--mono); color: inherit; }
+.live-rows button { height: auto; justify-content: flex-start; text-align: left; }
+.live-rows button.speaking { background: var(--active); color: var(--signal); }
+.live-rows .speaking .swatch-dot { box-shadow: 0 0 6px #22d3ee80; }
 
 /* 实况侧栏 */
 .live-drawer { overflow: hidden; }
@@ -629,26 +658,30 @@ dialog.director {
 .live-drawer-tabs button { flex: 1; height: 30px; font-size: 12px; gap: 4px; padding-inline: 5px; }
 .live-drawer-tabs svg { width: 14px; }
 .live-drawer-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
-.live-drawer-scores { flex: 0 0 auto; display: flex; flex-direction: column; max-height: 59%; border-bottom: 1px solid var(--edge); }
+.live-drawer-scores {
+  flex: 0 0 auto; display: flex; flex-direction: column; border-bottom: 1px solid var(--edge);
+  max-height: min(59%,max(145px,100% - 305px));
+}
+.live-drawer-body:has(.stream-tabs) .live-drawer-scores { max-height: min(59%,max(145px,100% - 385px)); }
 .live-subhead { display: flex; align-items: center; justify-content: space-between; padding: 11px 15px 8px; }
 .live-drawer .live-rows { flex: auto; }
-.live-drawer .live-rows article {
+.live-drawer .live-rows button {
   display: grid; grid-template-columns: 2ch 7px minmax(0,1fr) 15% 5ch minmax(5ch,auto);
   align-items: center; gap: 7px; padding: 0 4px; flex: 0 0 clamp(26px,3.35vh,36px); border-bottom: 1px solid var(--line);
 }
-.live-rows .speaking { background: var(--active); }
 .live-drawer .live-rows strong { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .live-drawer .live-rows .led { height: 5px; }
 .live-drawer .live-rows .led i { background: var(--signal); }
 .live-drawer .live-rows small, .live-drawer .live-rows b { text-align: right; font: 12px var(--mono); }
-.live-drawer-brain { flex: 1; min-height: 238px; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; }
+.live-drawer-brain { flex: 1; min-height: 305px; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; }
 .live-drawer-brain .focus-heading { height: 25px; gap: 8px; }
 .live-drawer-brain .focus-heading h3 { font-size: 15px; }
 .live-drawer-brain .focus-heading :last-child { margin-left: auto; white-space: nowrap; }
 .live-drawer-brain .waveform { height: clamp(38px,6vh,76px); }
 .live-drawer-brain .terminal h4 { font-size: 11px; letter-spacing: .5px; padding: 6px 0; }
 .live-drawer-brain .log-line { font-size: 11px; line-height: 18px; }
-.live-drawer-brain .scroll-frame { background: #080c12; border: 1px solid var(--line); }
+.live-drawer-brain .scroll-frame { min-height: 64px; background: #080c12; border: 1px solid var(--line); }
+.live-drawer-brain:has(.stream-tabs) { min-height: 385px; }
 .live-drawer-brain .stream-scroll { padding: 8px; }
 .live-drawer-brain .stream-scroll pre { font-size: 12px; line-height: 1.6; }
 .live-drawer-feed, .live-drawer-events { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; }
@@ -687,6 +720,17 @@ dialog.director {
 }
 @media (max-width: 840px) {
   .topbar:has(.mode-switch button:nth-child(4)) h1, .mode-switch .live-light { display: none; }
+}
+@media (max-width: 840px) and (orientation: portrait) {
+  .live-standby .standby-head { padding-bottom: 6px; gap: 4px; }
+  .live-standby .standby-head h2 { margin: 0; font-size: 15px; }
+  .standby-head .settlement-kicker, .standby-head p { display: none; }
+  .live-standby .standby-stream { flex-basis: 120px; min-height: 120px; }
+  .live-drawer-brain .signal { display: none; }
+  .live-drawer-body .live-drawer-scores, .live-drawer-body:has(.stream-tabs) .live-drawer-scores {
+    max-height: max(96px,100% - 212px);
+  }
+  .live-drawer-body .live-drawer-brain { padding-block: 5px; min-height: 212px; }
 }
 @media (max-width: 430px) {
   .topbar .mode-switch button { letter-spacing: 0; font-size: 11px; }
