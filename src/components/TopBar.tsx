@@ -24,47 +24,55 @@ interface BarProps {
   toggle: TogglePopup
   copy: Copy
   copied: string
+  observing: boolean
+  switchMode: (observing: boolean) => void
   drawer: boolean
   onDrawer: () => void
 }
-export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onDrawer }: BarProps) {
+export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onDrawer, observing, switchMode }: BarProps) {
   const speeds = [0.5, 1, 2, 4, 8]
   const pauseLabel = game.paused ? '播放' : '暂停'
   const drawerLabel = drawer ? '收起车库' : '展开车库'
-  return <header className="topbar">
+  return <header className={observing ? 'topbar observing' : 'topbar'}>
     <h1><Logo/><span>大模型坦克沙盒</span></h1>
-    <div className="control-set">
-      <button className="primary pause" title={pauseLabel + '（空格）'} aria-label={pauseLabel} onClick={() => { game.pause(); refresh() }}>
-        {game.paused ? <Play fill="currentColor"/> : <Pause fill="currentColor"/>}<span>{pauseLabel}</span>
-      </button>
-      <button className="icon step" title="单步（.）" aria-label="单步" onClick={() => { game.singleStep(); refresh() }}><StepForward/></button>
-    </div>
-    <div className="speed-group" data-popup>
-      <button className="speed-mini" onClick={() => toggle('speed')}>{game.speed}× <ChevronDown/></button>
-      <div className={'speeds' + (popup === 'speed' ? ' open' : '')}>
-        {speeds.map(n => <button key={n} aria-pressed={n === game.speed} disabled={game.batch}
-          onClick={() => { game.speed = n; toggle(null) }}>{n}×</button>)}
+    <nav className="mode-switch" aria-label="工作模式">
+      <button aria-pressed={!observing} onClick={() => switchMode(false)}>自由沙盒</button>
+      <button aria-pressed={observing} onClick={() => switchMode(true)}>进化观测台</button>
+    </nav>
+    {!observing && <>
+      <div className="control-set">
+        <button className="primary pause" title={pauseLabel + '（空格）'} aria-label={pauseLabel} onClick={() => { game.pause(); refresh() }}>
+          {game.paused ? <Play fill="currentColor"/> : <Pause fill="currentColor"/>}<span>{pauseLabel}</span>
+        </button>
+        <button className="icon step" title="单步（.）" aria-label="单步" onClick={() => { game.singleStep(); refresh() }}><StepForward/></button>
       </div>
-    </div>
-    <div className="control-set middle-tools">
-      <button title="重开本局" aria-label="重开本局" onClick={() => { game.restart(); refresh() }}><RotateCcw/><span>重开</span></button>
-      <button className={game.batch ? 'highlight' : ''} title="轮换出生点，快速测分" aria-label={game.batch ? '停止连跑' : '连跑 5 局'}
-        onClick={() => { if (game.batch) game.stopSeries(); else game.startSeries(); refresh() }}>
-        <Trophy/><span>{game.batch ? '停止连跑' : '连跑 5 局'}</span>
-      </button>
-    </div>
-    <div className="control-set end-tools">
-      <button className="copy-prompt" title="复制给大模型的 Prompt" aria-label="复制 Prompt" onClick={() => copy(prompt, 'prompt')}>
-        {copied === 'prompt' ? <Check/> : <ClipboardCopy/>}<span>{copied === 'prompt' ? '已复制' : '复制 Prompt'}</span>
-      </button>
-      <button data-popup title="对战规则" aria-label="规则" aria-expanded={popup === 'rules'} onClick={() => toggle('rules')}>
-        <SlidersHorizontal/><span>规则</span></button>
-      <button data-popup title="调试图层" aria-label="图层" aria-expanded={popup === 'layers'} onClick={() => toggle('layers')}>
-        <Layers/><span>图层</span></button>
-      <button className="icon drawer-toggle" title={drawerLabel} aria-label={drawerLabel} onClick={onDrawer}>
-        {drawer ? <PanelRightClose/> : <PanelRightOpen/>}
-      </button>
-    </div>
+      <div className="speed-group" data-popup>
+        <button className="speed-mini" onClick={() => toggle('speed')}>{game.speed}× <ChevronDown/></button>
+        <div className={'speeds' + (popup === 'speed' ? ' open' : '')}>
+          {speeds.map(n => <button key={n} aria-pressed={n === game.speed} disabled={game.batch}
+            onClick={() => { game.speed = n; toggle(null) }}>{n}×</button>)}
+        </div>
+      </div>
+      <div className="control-set middle-tools">
+        <button title="重开本局" aria-label="重开本局" onClick={() => { game.restart(); refresh() }}><RotateCcw/><span>重开</span></button>
+        <button className={game.batch ? 'highlight' : ''} title="轮换出生点，快速测分" aria-label={game.batch ? '停止连跑' : '连跑 5 局'}
+          onClick={() => { if (game.batch) game.stopSeries(); else game.startSeries(); refresh() }}>
+          <Trophy/><span>{game.batch ? '停止连跑' : '连跑 5 局'}</span>
+        </button>
+      </div>
+      <div className="control-set end-tools">
+        <button className="copy-prompt" title="复制给大模型的 Prompt" aria-label="复制 Prompt" onClick={() => copy(prompt, 'prompt')}>
+          {copied === 'prompt' ? <Check/> : <ClipboardCopy/>}<span>{copied === 'prompt' ? '已复制' : '复制 Prompt'}</span>
+        </button>
+        <button data-popup title="对战规则" aria-label="规则" aria-expanded={popup === 'rules'} onClick={() => toggle('rules')}>
+          <SlidersHorizontal/><span>规则</span></button>
+        <button data-popup title="调试图层" aria-label="图层" aria-expanded={popup === 'layers'} onClick={() => toggle('layers')}>
+          <Layers/><span>图层</span></button>
+        <button className="icon drawer-toggle" title={drawerLabel} aria-label={drawerLabel} onClick={onDrawer}>
+          {drawer ? <PanelRightClose/> : <PanelRightOpen/>}
+        </button>
+      </div>
+    </>}
   </header>
 }
 

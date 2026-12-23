@@ -136,3 +136,34 @@ export interface Season {
   config: LeagueConfig
   rounds: RoundSummary[]
 }
+
+export interface SeasonSummary extends Pick<Season, 'id' | 'createdAt'> {
+  finishedAt: string | null
+  roundsCount: number
+  matchesCount: number
+  competitors: Competitor[]
+  isMock: boolean
+}
+
+export interface AgentArchive {
+  meta: (Omit<AdapterResult, 'rawStream' | 'responseText' | 'thinkingText'> & {
+    botId: string
+    adapter: Competitor['adapter']
+    model?: string
+    round: number
+    outputVersion: number
+    source: 'import' | 'adapter'
+    compiled: boolean
+    validation?: string
+    changed: boolean
+    fallback: boolean
+  }) | null
+  prompt: string
+  reflection: string
+  response: string
+  notes: string
+  botCode: string
+  playedCode: string
+  diff: string
+  rawStream: string
+}

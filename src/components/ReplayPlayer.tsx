@@ -1,0 +1,124 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Activity, Crosshair, Grid2X2, MessageCircle, Pause, Play, StepBack, StepForward, Trophy } from 'lucide-react'
+import type { ReplayData, RoundSummary, Season } from '../../server/types'
+import { DT, type Layers } from '../engine/types'
+import { clock } from '../game'
+import { archivePath, useArchive } from '../league'
+import { createBattleRenderer, viewHeight, viewWidth } from '../renderer/canvas'
+import { frameAt, replayWorld } from '../renderer/replay'
+
+const overlays = [['speech', '喊话', MessageCircle], ['grid', '网格', Grid2X2], ['aim', '瞄准线', Crosshair]] as const
+const time = (tick: number) => clock(tick) + '.' + String(Math.floor(tick % 60 * 100 / 60)).padStart(2, '0')
+
+function Playback({ data }: { data: ReplayData }) {
+  const { frames, durationTicks, reports } = data
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [index, setIndex] = useState(0)
+  const [layers, setLayers] = useState<Layers>({ speech: true, grid: true, aim: false, vision: false })
+  const position = useRef(0)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const draw = useRef<(index: number, layers: Layers) => void>(null)
+  const last = frames.length - 1
+  const tick = frames[index].tick
+
+  useLayoutEffect(() => {
+    const render = createBattleRenderer(canvas.current!)
+    const readFrame = replayWorld(data)
+    let redraw: () => void
+    draw.current = (index, layers) => {
+      const w = readFrame(index)
+      redraw = () => render(w, w.tanks.filter(t => t.hp > 0), layers, data.rules.vision)
+      redraw()
+    }
+    const observer = new ResizeObserver(() => redraw())
+    observer.observe(canvas.current!)
+    return () => observer.disconnect()
+  }, [data])
+
+  useLayoutEffect(() => {
+    draw.current!(index, layers)
+  }, [index, layers, data])
+
+  useLayoutEffect(() => {
+    if (!playing) return
+    let raf: number, previous = performance.now()
+    function update(now: number) {
+      position.current += (now - previous) * speed / (1000 * DT)
+      previous = now
+      setIndex(frameAt(frames, position.current))
+      if (position.current >= durationTicks) setPlaying(false)
+      else raf = requestAnimationFrame(update)
+    }
+    raf = requestAnimationFrame(update)
+    return () => cancelAnimationFrame(raf)
+  }, [playing, speed, durationTicks, frames])
+
+  function seek(target: number) {
+    position.current = frames[target].tick
+    setIndex(target)
+    setPlaying(false)
+  }
+  function toggle() {
+    if (index === last) seek(0)
+    setPlaying(!playing)
+  }
+
+  return <div className="replay-layout">
+    <section className="replay-screen">
+      <div className="replay-board">
+        <canvas ref={canvas} width={viewWidth} height={viewHeight} aria-label="战局录像" onClick={toggle}/>
+      </div>
+      <div className="transport">
+        <div className="transport-row">
+          <time>{time(tick)}</time>
+          <input type="range" aria-label="录像进度" min={0} max={last} value={index}
+            onChange={e => seek(+e.target.value)}/>
+          <time>{time(durationTicks)}</time>
+        </div>
+        <div className="transport-row replay-tools">
+          <button className="icon" title="上一帧" disabled={!index} onClick={() => seek(index - 1)}><StepBack/></button>
+          <button className="primary icon" title={playing ? '暂停录像' : '播放录像'} onClick={toggle}>
+            {playing ? <Pause fill="currentColor"/> : <Play fill="currentColor"/>}
+          </button>
+          <button className="icon" title="下一帧" disabled={index === last} onClick={() => seek(index + 1)}><StepForward/></button>
+          <small>帧 {index} / {last}</small>
+          <div className="obs-options">
+            {[.5, 1, 2, 4].map(n => <button key={n} aria-pressed={n === speed} onClick={() => setSpeed(n)}>{n}×</button>)}
+          </div>
+          <div className="overlay-toggles">{overlays.map(([key, text, Icon]) =>
+            <button key={key} aria-label={text} title={text} aria-pressed={layers[key]}
+              onClick={() => setLayers({ ...layers, [key]: !layers[key] })}><Icon/><span>{text}</span></button>)}
+          </div>
+        </div>
+      </div>
+    </section>
+    <aside className="match-events">
+      <h3><Activity/>本局战报 <small>{reports.length} 条</small></h3>
+      <small>点击事件，回看发生前 1.5 秒</small>
+      <div>{reports.map((event, i) =>
+        <button key={i} className={event.tick <= tick ? 'past' : ''}
+          onClick={() => seek(frameAt(frames, event.tick - 1.5 / DT))}>
+          <time>{clock(event.tick)}</time><i className="swatch-dot" style={{ background: event.color }}/>
+          <span>{event.text}</span>
+        </button>)}</div>
+    </aside>
+  </div>
+}
+
+export function ReplayPlayer({ season, round }: { season: Season; round: RoundSummary }) {
+  const [match, setMatch] = useState(round.matches[0].matchIndex)
+  const { data, error } = useArchive<ReplayData>(archivePath(season.id, round.folder, 'replay', { match: String(match) }))
+  return <>
+    <nav className="matches" aria-label="本轮局次">
+      {round.matches.map(m => {
+        const winner = season.config.competitors.find(c => c.id === m.winnerBotId)
+        return <button key={m.matchIndex} aria-pressed={m.matchIndex === match} onClick={() => setMatch(m.matchIndex)}>
+          <strong>第 {m.matchIndex} 局 · {m.mapName}</strong>
+          <small><Trophy/>{winner ? winner.name + ' 获胜' : '平局'}</small>
+        </button>
+      })}
+    </nav>
+    {data ? <Playback key={match} data={data}/> : <p className="obs-message">{error || '正在读取录像…'}</p>}
+  </>
+}

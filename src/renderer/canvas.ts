@@ -1,4 +1,4 @@
-import { COLS, HEIGHT, ROWS, TILE, WIDTH, type Point, type Tank, type World } from '../engine/types'
+import { COLS, HEIGHT, ROWS, TILE, WIDTH, type Layers, type Point, type Tank, type Zone, type World } from '../engine/types'
 import { clamp, distance } from '../engine/world'
 import type { Game } from '../game'
 import { pickup, tankPiece, terrain } from './pieces'
@@ -91,9 +91,8 @@ function drawMap(ctx: Context, w: World, grid: boolean) {
   }
 }
 
-function drawLayers(ctx: Context, game: Game, tanks: Tank[]) {
+function drawLayers(ctx: Context, zone: Zone, tanks: Tank[], layers: Layers, vision: number) {
   ctx.save()
-  const zone = game.world.zone
   if (zone.active) {
     circle(ctx, zone, zone.radius)
     ctx.rect(0, 0, WIDTH, HEIGHT)
@@ -106,8 +105,8 @@ function drawLayers(ctx: Context, game: Game, tanks: Tank[]) {
     ctx.stroke()
   }
   for (const t of tanks) {
-    if (game.layers.vision && game.rules.vision) {
-      circle(ctx, t, game.rules.vision)
+    if (layers.vision && vision) {
+      circle(ctx, t, vision)
       ctx.fillStyle = t.color + '0a'
       ctx.strokeStyle = t.color + '90'
       ctx.setLineDash([8, 5])
@@ -115,7 +114,7 @@ function drawLayers(ctx: Context, game: Game, tanks: Tank[]) {
       ctx.fill()
       ctx.stroke()
     }
-    if (game.layers.aim) {
+    if (layers.aim) {
       ctx.beginPath()
       ctx.moveTo(t.x, t.y)
       ctx.lineTo(t.x + Math.cos(t.turretAngle) * 1600, t.y + Math.sin(t.turretAngle) * 1600)
@@ -204,11 +203,15 @@ function preview(ctx: Context, game: Game) {
 }
 
 export function createRenderer(canvas: HTMLCanvasElement) {
+  const render = createBattleRenderer(canvas)
+  return (game: Game) => render(game.world, game.alive, game.layers, game.rules.vision, game)
+}
+
+export function createBattleRenderer(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!
   const base = document.createElement('canvas')
   let cachedWorld: World | undefined, revision = -1, grid = false
-  return (game: Game) => {
-    const w = game.world, alive = game.alive
+  return (w: World, alive: Tank[], layers: Layers, vision: number, editor?: Game) => {
     const scale = canvas.clientWidth / viewWidth
     const dpr = window.devicePixelRatio
     const width = Math.round(canvas.clientWidth * dpr), height = Math.round(canvas.clientHeight * dpr)
@@ -219,15 +222,15 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       cachedWorld = undefined
     }
     const sx = width / viewWidth, sy = height / viewHeight
-    if (cachedWorld !== w || w.revision !== revision || game.layers.grid !== grid) {
+    if (cachedWorld !== w || w.revision !== revision || layers.grid !== grid) {
       base.width = width
       base.height = height
       const bg = base.getContext('2d')!
       bg.setTransform(sx, 0, 0, sy, PAD * sx, PAD * sy)
-      drawMap(bg, w, game.layers.grid)
+      drawMap(bg, w, layers.grid)
       cachedWorld = w
       revision = w.revision
-      grid = game.layers.grid
+      grid = layers.grid
     }
     ctx.clearRect(0, 0, width, height)
     ctx.drawImage(base, 0, 0)
@@ -245,7 +248,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       ctx.fillRect(-2, 11, 4, 6)
       ctx.restore()
     }
-    drawLayers(ctx, game, alive)
+    drawLayers(ctx, w.zone, alive, layers, vision)
     for (const p of w.pickups) {
       ctx.save()
       ctx.translate(p.x, p.y)
@@ -272,7 +275,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       ctx.stroke()
     }
     for (const t of alive) {
-      if (t.shield || t.rapid || game.dragging === t.id || (game.tool === 'select' && game.hover && distance(game.hover, t) < 23)) {
+      if (t.shield || t.rapid || editor?.dragging === t.id || (editor?.tool === 'select' && editor.hover && distance(editor.hover, t) < 23)) {
         circle(ctx, t, 28)
         const color = t.shield ? '#189eec' : t.rapid ? '#f89212' : t.color
         ctx.fillStyle = color + '22'
@@ -292,8 +295,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size)
     }
     ctx.globalAlpha = 1
-    for (const t of alive) label(ctx, t, game.layers.speech, scale)
-    preview(ctx, game)
+    for (const t of alive) label(ctx, t, layers.speech, scale)
+    if (editor) preview(ctx, editor)
     ctx.restore()
   }
 }

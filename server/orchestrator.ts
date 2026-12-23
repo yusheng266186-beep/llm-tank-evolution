@@ -23,8 +23,10 @@ function replace(path: string, text: string) {
   renameSync(staging, path)
 }
 
+export const leagueId = /^[\p{L}\d_-][\p{L}\d_.-]*$/u
+
 function checkId(id: string) {
-  if (!/^[\p{L}\d_-][\p{L}\d_.-]*$/u.test(id)) throw new Error(`不合法的赛季或选手 ID：${id}`)
+  if (!leagueId.test(id)) throw new Error(`不合法的赛季或选手 ID：${id}`)
 }
 
 export function initLeague() {

@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { makeMap, spawns } from '../src/engine/maps'
 import { defaults } from '../src/engine/types'
 import { getState, makeWorld, spawn } from '../src/engine/world'
+import { frameAt, replayTerrain } from '../src/renderer/replay'
 import { template } from '../src/sandbox/prompt'
 import { commandFor, readDispatch } from './adapters'
 import { parseStream } from './adapters/stream'
+import { leagueMiddleware } from './apiPlugin'
 import { unifiedDiff } from './diff'
 import { extractResponse, iterate } from './iteration'
-import type { AdapterInput, Competitor, LeagueConfig } from './types'
+import type { AdapterInput, Competitor, LeagueConfig, ReplayFrame, SeasonSummary } from './types'
 import { validateBotCode, WorkerRunner } from './workerPool'
 
 const config: LeagueConfig = JSON.parse(readFileSync(new URL('../league/config.example.json', import.meta.url), 'utf8'))
@@ -109,4 +112,105 @@ test('解析完整消息、增量事件和调度日志，保留原始事件及�
   assert.equal(result.responseText, '结论')
   assert.equal(result.thinkingText, '复盘')
   assert.deepEqual(result.tokenUsage, { input_tokens: 5 })
+})
+
+function testApi(root: string) {
+  const handler = leagueMiddleware(root)
+  return <T = unknown>(path: string, status = 200, method = 'GET') => new Promise<T>((resolve, reject) => {
+    const req = { method, url: '/api/league/' + path } as IncomingMessage
+    const res = {
+      writeHead(code: number, headers: Record<string, string>) {
+        assert.equal(code, status, path)
+        assert.match(headers['Content-Type'], /^application\/json/)
+      },
+      end(body: string) {
+        const data = JSON.parse(body)
+        if (status !== 200) assert.match(data.error, /[\p{Script=Han}]/u)
+        resolve(data)
+      },
+    } as ServerResponse
+    Promise.resolve(handler(req, res, reject)).catch(reject)
+  })
+}
+
+test('档案接口按创建时间倒序，准确返回赛季、战报、录像和选手资料', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-api-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const get = testApi(root)
+  assert.deepEqual(await get('seasons'), [])
+  const dir = join(root, '春季.1')
+  const round = join(dir, 'rounds/round-00')
+  const bot = join(round, 'agents/codex')
+  mkdirSync(bot, { recursive: true })
+  mkdirSync(join(dir, 'verification/replays'), { recursive: true })
+  mkdirSync(join(root, 'old'))
+  mkdirSync(join(root, '无档案'))
+  const competitors = [{ ...config.competitors[0], adapter: 'mock' }]
+  const season = { id: '春季.1', createdAt: '2026-05-01', config: { competitors },
+    rounds: [{ matches: [] }, { matches: [{ matchIndex: 1 }] }] }
+  writeFileSync(join(dir, 'season.json'), JSON.stringify(season))
+  writeFileSync(join(root, 'old/season.json'), JSON.stringify({ ...season, id: 'old', createdAt: '2026-04-30', config }))
+  writeFileSync(join(dir, 'observer-chronicle.md'), '# 实录')
+  writeFileSync(join(round, 'telemetry.json'), '{"round":0}')
+  writeFileSync(join(round, 'round-summary.md'), '起跑')
+  writeFileSync(join(dir, 'verification/replays/match-01.json'), '{"matchIndex":1}')
+  writeFileSync(join(bot, 'bot.js'), '()=>({})')
+  writeFileSync(join(bot, 'meta.json'), '{"compiled":true}')
+  writeFileSync(join(bot, 'raw-stream.jsonl'), '{"type":"import"}\n')
+  const list = await get<SeasonSummary[]>('seasons')
+  assert.equal(list.length, 2)
+  assert.deepEqual(list[0], { id: season.id, createdAt: season.createdAt, finishedAt: null,
+    competitors, isMock: true, roundsCount: 2, matchesCount: 1 })
+  assert.equal(list[1].isMock, false)
+  const url = 'seasons/' + encodeURIComponent(season.id)
+  assert.deepEqual(await get(url), { season, chronicle: '# 实录' })
+  assert.deepEqual(await get(url + '/round?folder=rounds%2Fround-00'), { telemetry: { round: 0 }, summary: '起跑' })
+  assert.deepEqual(await get(url + '/replay?folder=verification&match=1'), { matchIndex: 1 })
+  assert.deepEqual(await get(url + '/agent?folder=rounds/round-00&agent=codex'), {
+    meta: { compiled: true }, prompt: '', reflection: '', response: '', notes: '', botCode: '()=>({})',
+    playedCode: '', diff: '', rawStream: '{"type":"import"}\n',
+  })
+  await get(url + '/agent?folder=verification&agent=absent', 404)
+})
+
+test('档案接口拒绝目录穿越、软链接、非法局次和错误方法', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-path-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const get = testApi(root)
+  await get('seasons/absent', 404)
+  await get('mock-demo', 405)
+  await get('seasons', 405, 'POST')
+  for (const id of ['..', '%2e%2e%2fsecret', 'a%5Cb', '%00', '%ZZ']) {
+    await get('seasons/' + id, 400)
+    await get('seasons/s/agent?folder=verification&agent=' + id, 400)
+  }
+  for (const folder of ['', '../', '/verification', 'rounds/round-1', 'verification%2f..', 'rounds/round-01/../../other']) {
+    await get('seasons/s/round?folder=' + folder, 400)
+  }
+  for (const match of ['', '0', '-1', '1.2', '1e2', '../1', '9007199254740992']) {
+    await get('seasons/s/replay?folder=verification&match=' + match, 400)
+  }
+  writeFileSync(join(root, 'season.json'), '{}')
+  symlinkSync(root, join(root, 'alias'), 'dir')
+  await get('seasons/alias', 400)
+})
+
+test('录像可反复跨帧恢复砖墙与耐久，静态区间复用底图，结尾按真实时间定位', () => {
+  const frame = (tick: number, tileDiffs: ReplayFrame['tileDiffs'] = []): ReplayFrame =>
+    ({ tick, tileDiffs, zoneRadius: 10, bullets: [], tanks: [], pickups: [] })
+  const frames = [frame(0), frame(3, [[0, 0, 2, 2]]), frame(6), frame(9, [[0, 0, 2, 1], [0, 0, 0, 0]]), frame(10)]
+  const seek = replayTerrain({ initialGrid: [[2]], frames })
+  const read = (index: number) => {
+    const w = seek(index)
+    return [w.grid[0][0], w.durability[0][0]]
+  }
+  assert.deepEqual(read(4), [0, 0])
+  const revision = seek(4).revision
+  assert.equal(seek(3).revision, revision)
+  assert.deepEqual(read(2), [2, 2])
+  assert.deepEqual(read(0), [2, 3])
+  assert.deepEqual(read(3), [0, 0])
+  assert.equal(seek(3).revision, revision)
+  assert.deepEqual(read(1), [2, 2])
+  assert.deepEqual([-90, 0, 5, 9, 9.5, 10, 12].map(tick => frameAt(frames, tick)), [0, 0, 1, 3, 3, 4, 4])
 })

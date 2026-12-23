@@ -1,0 +1,122 @@
+import { useState } from 'react'
+import {
+  Archive, ChartLine, FileCode2, Film, FlaskConical, ListTree, RefreshCw, ServerOff, Trophy,
+} from 'lucide-react'
+import type { Season, SeasonSummary } from '../../server/types'
+import { leagueRequest, roundName, useArchive, versions } from '../league'
+import { AgentInspector, type ArchiveActions } from './AgentInspector'
+import { EvolutionOverview } from './EvolutionOverview'
+import { ReplayPlayer } from './ReplayPlayer'
+
+const views = [['演化总览', ChartLine], ['战局录像剧场', Film], ['思维与代码 Diff 透视', FileCode2]] as const
+
+function Offline({ error }: { error: string }) {
+  return <section className="obs-message paper" role="alert">
+    <ServerOff/><h2>未能连接本地联赛档案</h2>
+    <p>{error}</p>
+    <p>请在项目根目录运行 <code>npm run dev</code>，用浏览器打开终端显示的本地地址。</p>
+    <p>也可运行 <code>npm run league:status</code> 在终端查看赛季。</p>
+  </section>
+}
+
+export function Observatory({ copy, deploy }: ArchiveActions) {
+  const [revision, setRevision] = useState(0)
+  const [selected, setSelected] = useState('')
+  const [folder, choose] = useState('')
+  const [view, setView] = useState<typeof views[number][0]>('演化总览')
+  const [busy, setBusy] = useState(false)
+  const [demoError, setDemoError] = useState('')
+  const refresh = revision ? '?refresh=' + revision : ''
+  const list = useArchive<SeasonSummary[]>('/seasons' + refresh)
+  const summary = list.data?.find(s => s.id === selected) ?? list.data?.[0]
+  const path = summary ? '/seasons/' + encodeURIComponent(summary.id) : ''
+  const detail = useArchive<{ season: Season; chronicle: string }>(path && path + refresh)
+  const season = detail.data?.season
+  const firstMatch = season?.rounds.find(r => r.matches.length)
+  const round = season?.rounds.find(r => r.folder === folder) ?? firstMatch ?? season?.rounds[0]
+
+  function select(id: string) {
+    setSelected(id)
+    choose('')
+    setView('演化总览')
+  }
+  async function generate() {
+    setBusy(true)
+    setDemoError('')
+    try {
+      const { id } = await leagueRequest<{ id: string }>('/mock-demo', { method: 'POST' })
+      select(id)
+      setRevision(n => n + 1)
+    } catch (err) {
+      setDemoError(String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <div className="observatory">
+    <aside className="season-rail">
+      <div className="season-head">
+        <h2><Archive/>赛季档案</h2>
+        <button className="icon" title="刷新赛季" aria-label="刷新赛季" disabled={busy}
+          onClick={() => setRevision(n => n + 1)}><RefreshCw/></button>
+      </div>
+      <select aria-label="选择赛季" value={summary?.id ?? ''} onChange={e => select(e.target.value)} disabled={!summary}>
+        {!summary && <option value="">{list.error ? '档案未连接' : list.data ? '暂无赛季' : '读取中…'}</option>}
+        {list.data?.map(s => <option key={s.id} value={s.id}>{s.id}</option>)}
+      </select>
+      {summary && <div className="season-info">
+        <span className="badge">{summary.isMock ? '模拟赛' : '联赛'}</span>
+        <span>{summary.competitors.length} 车 · {summary.matchesCount} 局</span>
+        <span>{summary.finishedAt ? '已归档' : '进行中'}</span>
+      </div>}
+      <button className="primary wide" onClick={generate} disabled={busy || !list.data}>
+        <FlaskConical/>{busy ? '正在生成赛季…' : '生成 3 轮模拟演示'}
+      </button>
+      {demoError && <p role="alert" className="agent-alert">{demoError}</p>}
+      {season && <nav className="round-rail" aria-label="轮次时间轴">
+        <h3><ListTree/>轮次时间轴</h3>
+        <div>{season.rounds.map(r => {
+          const leaders = r.metrics.filter(m => m.rank === 1).map(m => season.config.competitors.find(c => c.id === m.botId)!.name)
+          const fallback = r.iterations.filter(i => i.fallback)
+          return <button key={r.folder} onClick={() => choose(r.folder)} aria-pressed={r === round}>
+            <span><strong>{roundName(r)}</strong>{versions(r)}</span>
+            <small>{leaders.length ? <><Trophy/>{leaders.join('、')}</> : '首版归档'}
+              {!!fallback.length && <b className="badge warning" title={fallback.map(f => f.botId).join('、')}>
+                回退 {fallback.length}
+              </b>}
+            </small>
+          </button>
+        })}</div>
+      </nav>}
+    </aside>
+    <main className="observatory-main">
+      {list.error ? <Offline error={list.error}/> : !summary || !season || !round ?
+        <section className="obs-message paper">
+          {detail.error ? <p role="alert">{detail.error}</p> : !list.data || (summary && !season) ? '正在读取赛季…' :
+            season ? '赛季尚无已归档的轮次，请稍后刷新。' : <>
+              <FlaskConical/><h2>还没有联赛档案</h2>
+              <p>点击「生成 3 轮模拟演示」，用本地模拟选手体验复盘，无需调用模型 CLI。</p>
+              <p>也可以运行 <code>npm run league:run -- --rounds 3 --mock --matches 4</code> 后刷新。</p>
+            </>}
+        </section> : <>
+        <nav className="obs-views" aria-label="观测视图">
+          {views.map(([title, Icon]) => <button key={title} aria-pressed={view === title}
+            onClick={() => setView(title)}><Icon/>{title}</button>)}
+          <span>{roundName(round)} · {versions(round)}</span>
+        </nav>
+        <div className="obs-scroll" key={season.id + view}>
+          {view === '演化总览' && <EvolutionOverview season={season} round={round} choose={choose}
+            chronicle={detail.data!.chronicle} copy={copy}/>}
+          {view === '战局录像剧场' && (round.matches.length
+            ? <ReplayPlayer key={round.folder} season={season} round={round}/>
+            : <section className="obs-message paper">
+              <Film/><h2>第 0 轮仅生成脚本，没有对局录像</h2>
+              {firstMatch && <button className="primary" onClick={() => choose(firstMatch.folder)}>前往{roundName(firstMatch)}</button>}
+            </section>)}
+          {view === '思维与代码 Diff 透视' && <AgentInspector season={season} round={round} copy={copy} deploy={deploy}/>}
+        </div>
+      </>}
+    </main>
+  </div>
+}

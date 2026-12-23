@@ -416,3 +416,52 @@ legend { margin-bottom: 9px; padding: 0; }
   .map-controls > button { padding-inline: 5px; }
   .tool-rail button:nth-child(n) { width: 8.9vw; }
 }
+
+/* 顶栏模式切换 */
+.mode-switch {
+  display: flex; flex: none; padding: 3px; background: #13171a; border: 1px solid #34393e; border-radius: 6px;
+}
+.mode-switch button { height: 26px; font-size: 12px; color: #b3b9c0; padding: 0 11px; }
+.mode-switch button[aria-pressed="true"] { color: #fff; background: var(--teal); font-weight: 600; }
+@media (max-width: 1360px) {
+  .topbar { gap: 7px; }
+  .end-tools button:not(.copy-prompt) span { display: none; }
+  .end-tools { gap: 1px; }
+}
+@media (max-width: 1200px) and (min-width: 651px) {
+  .speed-mini { display: inline-flex; background: #111518; }
+  .speeds { position: absolute; display: none; top: calc(100% + 4px); left: 0; }
+  .speeds.open { display: flex; }
+  .middle-tools::before { display: none; }
+}
+@media (max-width: 1050px) {
+  .middle-tools span, .end-tools .copy-prompt span { display: none; }
+  .end-tools .copy-prompt { margin-right: 0; padding-inline: 8px; border: none; }
+}
+@media (max-width: 900px) {
+  .topbar:not(.observing) h1 span, .topbar h1::after { display: none; }
+  .mode-switch button { padding-inline: 8px; }
+}
+@media (max-width: 750px) {
+  .topbar:not(.observing) h1, .topbar .pause span { display: none; }
+  .topbar { gap: 3px; }
+  .middle-tools button, .topbar .icon, .end-tools button { width: 28px; padding: 0; }
+  .topbar .pause { padding: 0 8px; }
+  .speed-mini { padding-inline: 4px !important; }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .mode-switch { grid-column: 1 / 3; grid-row: 1; justify-self: start; }
+  .topbar.observing { display: flex; justify-content: space-between; }
+  :root:has(.observing) { --header: 48px; }
+  .topbar:not(.observing) .pause span { display: inline; }
+}
+@media (max-width: 650px) and (orientation: landscape) {
+  .topbar { overflow-x: auto; }
+  .topbar .speed-group:has(.open) { position: static; }
+  .speed-group .speeds.open { position: fixed; top: var(--header); left: 25%; }
+}
+@media (max-width: 370px) {
+  .mode-switch button { padding-inline: 5px; }
+  .end-tools { gap: 0; }
+  .topbar:not(.observing) .pause span, .topbar.observing h1 span { display: none; }
+}
