@@ -1,3 +1,6 @@
+import { StringDecoder } from 'node:string_decoder'
+import type { LiveStreamChunk } from '../types'
+
 type Block = {
   type?: string
   role?: string
@@ -11,7 +14,8 @@ type Block = {
   usage?: Record<string, unknown>
 }
 type Event = Block & {
-  item?: Block
+  item?: Block & { delta?: string }
+  content_block?: Block
   message?: Block
   delta?: Block | string
   result?: string | Block
@@ -23,16 +27,22 @@ type Event = Block & {
 }
 
 // 保留原始 JSON 行；普通命令的文本、调度器日志及标准错误用带来源的事件封装。
-export function parseStream(stdout: string, stderr = '') {
+export function parseStream(stdout: string, stderr = '', emit?: (chunk: LiveStreamChunk, incremental: boolean) => void) {
   const raw: string[] = [], plain: string[] = []
   let structured = false
   let response = '', thinking = '', textDelta = '', thoughtDelta = '', final = '', error: string | undefined
   let tokenUsage: Block['usage']
   function collect(block: Block, incremental = false) {
-    if (block.role === 'user' || block.type === 'tool_result' || block.type === 'tool_use') return
+    if (block.role === 'user') return
+    if (/tool|command_execution|file_change/.test(block.type ?? '')) {
+      emit?.({ kind: 'tool', text: block.type! }, false)
+      return
+    }
     const thought = block.thought || /thinking|reasoning|thought/.test(block.type ?? '')
-    const text = block.text ?? (typeof block.content === 'string' ? block.content : '')
-    const reasoning = block.thinking ?? block.reasoning_content ?? block.reasoning ?? (thought ? text : '')
+    const text = typeof block.text === 'string' ? block.text : typeof block.content === 'string' ? block.content : ''
+    const reasoning = [block.thinking, block.reasoning_content, block.reasoning].find(v => typeof v === 'string') ?? (thought ? text : '')
+    if (reasoning) emit?.({ kind: 'thinking', text: reasoning }, incremental)
+    if (text && !thought) emit?.({ kind: 'text', text }, incremental)
     if (incremental) {
       thoughtDelta += reasoning
       if (!thought) textDelta += text
@@ -42,7 +52,7 @@ export function parseStream(stdout: string, stderr = '') {
     }
     if (block.usage) tokenUsage = block.usage
     const parts = Array.isArray(block.content) ? block.content : block.parts
-    if (parts) for (const part of parts) collect(part, incremental)
+    if (Array.isArray(parts)) for (const part of parts) if (part && typeof part === 'object') collect(part, incremental)
   }
   for (const line of stdout.split(/\r?\n/)) {
     let event: Event
@@ -51,6 +61,7 @@ export function parseStream(stdout: string, stderr = '') {
       if (!event || typeof event !== 'object') throw new Error('普通文本')
     } catch {
       plain.push(line)
+      if (line) emit?.({ kind: 'text', text: line + '\n' }, true)
       if (line) raw.push(JSON.stringify({ type: 'stdout', text: line }))
       continue
     }
@@ -61,20 +72,37 @@ export function parseStream(stdout: string, stderr = '') {
     tokenUsage = event.usage ?? event.token_usage ?? tokenUsage
     if (event.type === 'error' || event.type === 'turn.failed' || event.is_error) {
       error = typeof event.error === 'string' ? event.error : event.error?.message ?? line
+      emit?.({ kind: 'error', text: error }, false)
+      continue
     }
-    if (typeof event.result === 'string') final = event.result
-    else if (event.result) collect(event.result)
-    if (event.type === 'item.completed' && event.item) {
+    if (typeof event.result === 'string') {
+      final = event.result
+      if (final) emit?.({ kind: 'text', text: final }, false)
+    } else if (event.result) collect(event.result)
+    if (event.item && /tool|command_execution|file_change/.test(event.item.type ?? '')) {
+      collect(event.item)
+    } else if (event.content_block) {
+      collect(event.content_block, true)
+    } else if (event.item?.delta) {
+      collect({ type: event.item.type, text: event.item.delta }, true)
+    } else if (event.type === 'item.completed' && event.item) {
       if (event.item.type === 'agent_message' && response) response += '\n\n'
       if (event.item.type === 'agent_message' || event.item.type === 'reasoning') collect(event.item)
+    } else if (event.type === 'item.delta' && event.item && !event.delta) {
+      collect(event.item, true)
+    } else if (event.type === 'item.updated' && event.item && !event.delta) {
+      const { text, type } = event.item
+      if (typeof text === 'string') emit?.({ kind: type === 'reasoning' ? 'thinking' : 'text', text }, false)
     } else if (event.choices?.[0]) {
       const { delta, message } = event.choices[0]
       if (delta) collect(delta, true)
       if (message) collect(message)
     } else if (event.delta) {
-      collect(typeof event.delta === 'string' ? { type: event.type, text: event.delta } : event.delta, true)
+      collect(typeof event.delta === 'string' ? { type: event.item?.type ?? event.type, text: event.delta } : { type: event.type, ...event.delta }, true)
     } else if (event.message && typeof event.message === 'object') collect(event.message)
-    else if (!event.item) collect(event, event.type?.endsWith('delta'))
+    else if (/^(status|system|init|progress|thread\.|turn\.|item\.started|message_start|message_stop)/.test(event.type ?? '')) {
+      emit?.({ kind: 'status', text: event.text ?? (typeof event.message === 'string' ? event.message : event.type!) }, false)
+    } else if (!event.item) collect(event, event.type?.endsWith('delta'))
   }
   if (!structured && stdout) raw.splice(0, raw.length, JSON.stringify({ type: 'stdout', text: stdout }))
   if (stderr) raw.push(JSON.stringify({ type: 'stderr', text: stderr }))
@@ -82,5 +110,36 @@ export function parseStream(stdout: string, stderr = '') {
     rawStream: raw.length ? raw.join('\n') + '\n' : '',
     responseText: final || response || textDelta || plain.join('\n'),
     thinkingText: thinking || thoughtDelta, tokenUsage, error,
+  }
+}
+
+// stdout 和调度器文件共用增量解码，保留跨块汉字与半行，跳过已播出的整段回显。
+export function lineStream(emit: (chunk: LiveStreamChunk) => void) {
+  const decoder = new StringDecoder('utf8')
+  let pending = ''
+  const sent = { thinking: '', text: '' }
+  function line(value: string) {
+    if (!value) return
+    parseStream(value, '', ({ kind, text }, incremental) => {
+      if (kind === 'thinking' || kind === 'text') {
+        if (!incremental) {
+          if (sent[kind].endsWith(text)) return
+          if (text.startsWith(sent[kind])) text = text.slice(sent[kind].length)
+        }
+        sent[kind] += text
+      }
+      if (text) emit({ kind, text })
+    })
+  }
+  return {
+    write(bytes: Buffer) {
+      const lines = (pending + decoder.write(bytes)).split(/\r?\n/)
+      pending = lines.pop()!
+      for (const value of lines) line(value)
+    },
+    end() {
+      line(pending + decoder.end())
+      pending = ''
+    },
   }
 }

@@ -1,4 +1,4 @@
-import { COLS, HEIGHT, ROWS, TILE, WIDTH, type Layers, type Point, type Tank, type Zone, type World } from '../engine/types'
+import { COLS, HEIGHT, RADIUS, ROWS, TILE, WIDTH, type Layers, type Point, type Tank, type Zone, type World } from '../engine/types'
 import { clamp, distance } from '../engine/world'
 import type { Game } from '../game'
 import { pickup, tankPiece, terrain } from './pieces'
@@ -248,6 +248,14 @@ export function createBattleRenderer(canvas: HTMLCanvasElement) {
       ctx.fillRect(-2, 11, 4, 6)
       ctx.restore()
     }
+    if (w.hill.active) {
+      circle(ctx, w.hill, w.hill.radius)
+      ctx.strokeStyle = w.hill.contested ? '#b45309' : alive.find(t => t.botId === w.hill.ownerBotId)?.color ?? '#0891B2'
+      ctx.fillStyle = ctx.strokeStyle + '22'
+      ctx.lineWidth = 2
+      ctx.fill()
+      ctx.stroke()
+    }
     drawLayers(ctx, w.zone, alive, layers, vision)
     for (const p of w.pickups) {
       ctx.save()
@@ -275,8 +283,8 @@ export function createBattleRenderer(canvas: HTMLCanvasElement) {
       ctx.stroke()
     }
     for (const t of alive) {
-      if (t.shield || t.rapid || editor?.dragging === t.id || (editor?.tool === 'select' && editor.hover && distance(editor.hover, t) < 23)) {
-        circle(ctx, t, 28)
+      if (t.shield || t.rapid || editor?.dragging === t.id || (editor?.tool === 'select' && editor.hover && distance(editor.hover, t) < t.radius + 5)) {
+        circle(ctx, t, t.radius + 10)
         const color = t.shield ? '#189eec' : t.rapid ? '#f89212' : t.color
         ctx.fillStyle = color + '22'
         ctx.fill()
@@ -286,6 +294,7 @@ export function createBattleRenderer(canvas: HTMLCanvasElement) {
       }
       ctx.save()
       ctx.translate(t.x, t.y)
+      ctx.scale(t.radius / RADIUS, t.radius / RADIUS)
       tankPiece(ctx, t.hit > .07 ? '#ffbf85' : t.color, t.angle, t.turretAngle, t.flash / .14)
       ctx.restore()
     }

@@ -112,10 +112,10 @@ export function ReplayPlayer({ season, round }: { season: Season; round: RoundSu
   return <>
     <nav className="matches" aria-label="本轮局次">
       {round.matches.map(m => {
-        const winner = season.config.competitors.find(c => c.id === m.winnerBotId)
+        const winner = m.winnerBotIds?.length > 1 ? '联军' : season.config.competitors.find(c => c.id === m.winnerBotId)?.name
         return <button key={m.matchIndex} aria-pressed={m.matchIndex === match} onClick={() => setMatch(m.matchIndex)}>
           <strong>第 {m.matchIndex} 局 · {m.mapName}</strong>
-          <small><Trophy/>{winner ? winner.name + ' 获胜' : '平局'}</small>
+          <small><Trophy/>{winner ? winner + ' 获胜' : '平局'}</small>
         </button>
       })}
     </nav>

@@ -4,7 +4,7 @@ import {
   Dices, Eraser, Grid2X2, Layers, Map as MapIcon, MessageCircle, MousePointer2,
   PackageOpen, ScanLine, Trash2, Trophy, X,
 } from 'lucide-react'
-import { presets } from '../engine/maps'
+import { emptyMap, presets, randomMap } from '../engine/maps'
 import { TILE, type Point, type Tool } from '../engine/types'
 import { distance, dropItem, landing, paint } from '../engine/world'
 import { clock, type Game } from '../game'
@@ -73,10 +73,10 @@ function MapBar({ game, popup, toggle, refresh }: Props & { popup: Popup; toggle
       <button aria-label="切换地图" aria-expanded={popup === 'maps'} onClick={() => toggle('maps')}>
         <MapIcon/>{presets[game.mapIndex]}<ChevronDown/>
       </button>
-      <button aria-label="随机对称地图" title="随机对称地图" onClick={() => select(4)}><Dices/></button>
-      <button aria-label="清空场地" title="清空场地" onClick={() => select(5)}><Trash2/></button>
+      <button aria-label="随机对称地图" title="随机对称地图" onClick={() => select(randomMap)}><Dices/></button>
+      <button aria-label="清空场地" title="清空场地" onClick={() => select(emptyMap)}><Trash2/></button>
       {popup === 'maps' && <div className="map-menu popover">
-        {presets.slice(0, 4).map((name, i) => <button key={name} onClick={() => select(i)}>{name}{game.mapIndex === i && <Check/>}</button>)}
+        {presets.slice(0, randomMap).map((name, i) => <button key={name} onClick={() => select(i)}>{name}{game.mapIndex === i && <Check/>}</button>)}
       </div>}
     </div>
     <div className="status">
@@ -159,7 +159,7 @@ function Board({ game, refresh }: Props) {
       if (e.button !== 0) return
       e.currentTarget.setPointerCapture(e.pointerId)
       if (tool === 'select') {
-        const tank = game.alive.find(t => distance(t, p) <= 23)
+        const tank = game.alive.find(t => distance(t, p) <= t.radius + 5)
         if (tank && (!game.player.enabled || tank.botId === game.player.id || e.shiftKey)) {
           game.dragging = tank.id
           offset.current = { x: tank.x - p.x, y: tank.y - p.y }

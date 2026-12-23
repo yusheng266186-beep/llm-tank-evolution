@@ -35,6 +35,56 @@ export const defaults: SandboxRules = {
   damage: 14, bounces: 1, shrinking: false, vision: 0,
   autoPickups: true, friendlyFire: false, timeout: 16,
 }
+export type GameMode = 'ffa' | 'boss' | 'koth' | 'ricochet' | 'mutator'
+export const tiles = {
+  empty: 0, steel: 1, brick: 2, mud: 3, boost: 4, brickMaxHp: 3, mudSpeedScale: .55, boostSpeedScale: 1.45,
+}
+export const physics = {
+  dt: DT, tankRadius: RADIUS, bulletRadius: 3, chassisTurnRate: 3.8, turretTurnRate: 6.5,
+  bulletLifeSec: 5, pickupRadius: 12, healRatio: .4, rapidDurationSec: 8, rapidCooldownScale: .5,
+  shieldBlocks: 1, zoneMinRadius: 55, pickupIntervalSec: 10, spawnCooldownSec: .35,
+  muzzleInset: 1, bulletStep: 4, recoilSec: .14, separation: .56,
+}
+export const modeDefaults = {
+  bossHpMultiplier: 3.2, bossDamageMultiplier: 1.35, bossRadius: 24, bossShieldRegenSec: 14,
+  hillRadius: 92, hillShiftSec: 18, targetScore: 100, kothPointsPerSec: 10,
+  ricochetDamageBonus: 0, zoneShrinkRate: 6, zoneDamagePerSec: 8, mudSpeedScale: tiles.mudSpeedScale,
+}
+export type ModeConfig = typeof modeDefaults
+export const gameModes: Record<GameMode, {
+  name: string; description: string; modeConfig: ModeConfig; rules: Partial<SandboxRules>
+}> = {
+  ffa: { name: '自由混战', description: '各自为战，留意缩圈，生存至最后。', modeConfig: { ...modeDefaults }, rules: {} },
+  boss: { name: '一对多·泰坦讨伐', description: '泰坦以重甲和周期护盾迎战联军，联军免友伤，共享胜利。',
+    modeConfig: { ...modeDefaults }, rules: { friendlyFire: false } },
+  koth: { name: '山丘之王·据点争夺', description: '独占转移中的据点得分，争夺时停分，达标即胜。',
+    modeConfig: { ...modeDefaults }, rules: {} },
+  ricochet: { name: '弹射暗室·折射狙击', description: '钢墙与边界可连续反弹，每次反弹按基础伤害增伤。',
+    modeConfig: { ...modeDefaults, ricochetDamageBonus: .35 }, rules: { bounces: 3 } },
+  mutator: { name: '规则突变试验场', description: '按轮次切换预设，实时读取当轮物理参数。', modeConfig: { ...modeDefaults }, rules: {} },
+}
+export interface ScenarioInfo {
+  mapIndex: number
+  mapName: string
+  matchIndex: number
+  totalMatches: number
+  maxTicks: number
+  timeLeftSec: number | null
+  mutatorName?: string
+  mutatorSummary?: string
+}
+export type RuleValue = number | boolean | string | number[] | null
+export type RuleChange = { key: string; from: RuleValue; to: RuleValue }
+export interface HillState extends Point {
+  active: boolean
+  radius: number
+  ownerBotId: string | null
+  ownerTeam: string | null
+  contested: boolean
+  scores: Record<string, number>
+  targetScore: number
+  nextShiftTick: number
+}
 export interface Command {
   move?: number
   turn?: number
@@ -44,6 +94,12 @@ export interface Command {
   say?: string
 }
 export interface Tank extends Point {
+  team: string
+  role: 'normal' | 'boss' | 'hunter'
+  radius: number
+  shieldRegen: number
+  hillScore: number
+  recoil: number
   id: number
   botId: string
   name: string
@@ -65,6 +121,9 @@ export interface Tank extends Point {
   trackDistance: number
 }
 export interface Bullet extends Point {
+  team: string
+  damage: number
+  maxBounces: number
   owner: number
   botId: string
   vx: number
@@ -77,23 +136,34 @@ export type Particle = Point & {
 }
 export type Track = Point & { angle: number; life: number }
 export type Zone = Point & { active: boolean; radius: number }
-export interface State {
+export interface Environment {
+  mode: GameMode
+  modeConfig: ModeConfig
+  scenario: ScenarioInfo
+  hill: HillState
+  rulesVersion: number
+  rulesDelta: RuleChange[]
+}
+export interface State extends Environment {
   tick: number
   dt: number
-  arena: { width: number; height: number; tileSize: number; cols: number; rows: number; grid: Grid }
+  constants: typeof physics & ModeConfig
+  arena: { width: number; height: number; tileSize: number; cols: number; rows: number; grid: Grid; durability: number[][]; tiles: typeof tiles }
   zone: Zone
   self: Tank
   enemies: Tank[]
+  allies: Tank[]
   bullets: Bullet[]
   pickups: Pickup[]
   rules: SandboxRules
 }
 export type Report = { tick: number; text: string; color?: string }
-export interface World {
+export interface World extends Environment {
   // 无头联赛按事件采样，回调只在订阅时触发。
   observer?: {
     report(event: Report): void
     shot(tank: Tank, bullet: Bullet): void
+    bounce?(bullet: Bullet, x: number, y: number): void
     hit(tank: Tank, damage: number, bullet?: Bullet): void
     brick(bullet: Bullet, c: number, r: number, hp: number): void
     pickup(tank: Tank, item: Item): void

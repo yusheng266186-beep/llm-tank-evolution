@@ -48,3 +48,43 @@ Codex 默认走本机调度脚本。直连时在该选手配置中加上 `"binar
 npm run typecheck:server && npm run build
 node --import tsx --test server/league.test.ts
 ```
+
+## 模式与环境
+
+```sh
+npm run league:run -- --season titan --mode boss --rounds 2 --matches 4 --mock
+npm run league:run -- --season lab --mode mutator --rounds 2 --matches 2 --mock
+```
+
+| 模式 | 规则 |
+| --- | --- |
+| `ffa` | 自由混战。存活优先，限时比较击杀与生命，阵亡车按存活时间排名。 |
+| `boss` | 每轮按配置顺序逐局轮任泰坦。泰坦初始生命和伤害倍率为 3.2 和 1.35，半径 24，自带护盾并每 14 秒补盾。联军免友伤。每击杀 1 分，泰坦胜利另得参赛人数等值的分数，联军胜利则每人另得 2 分，存活者再加 1 分。限时双方仍在或同时全灭算平局。 |
+| `koth` | 独占半径 92 的据点每秒得 10 分，每 18 秒转移。争夺时停分。先得 100 分或淘汰其他车获胜。限时依次比较据点分、存活、击杀和血量。 |
+| `ricochet` | 默认可反弹 3 次，每次增加基础伤害的 35%。可搭配地图 4「折射密室」。 |
+| `mutator` | 每轮从赛季基线重新计算，按高速折射、重甲近战、迷雾雷达、狂暴连射、急速缩圈、泥潭风暴循环。起跑题面与首轮一致，终局验证进入下一组突变。 |
+
+地图编号从 0 开始。`mapVersion: 2` 中编号 0～3 保持原样，4 为折射密室，5 为随机对称，6 为空白。配置也可用地图名称。未声明版本和模式的旧配置会自动将 4、5 映射到 5、6。旧录像直接读取内嵌底图。
+
+`rules` 提供基线，`modeConfig` 可覆盖模式参数。折射模式会保留基线中区别于默认值 1 的反弹次数。如要强制指定任意反弹次数，包括 1，使用 `ruleOverrides.bounces`。开赛请求里的 `rules` 优先于突变预设，泰坦模式始终免友伤。每轮开始时重新读取环境配置，显式开赛选项保持优先。本赛季选手、CLI 和代码公开策略在开赛时固定。
+
+`season.json` 保留开赛配置和各轮实际参数。每轮的 `telemetry.json` 包含生效规则、`environmentDelta`、分图统计、交手矩阵和场内喊话。每局 `winnerBotIds` 记录完整胜方，旧字段 `winnerBotId` 保留第一位。选手公开发言同时写入 `meta.json`、轮次 `lounge.json` 和遥测，下一轮才进入所有选手的复盘题面。终局验证和独立评测没有模型回复。
+
+## 本地直播接口
+
+所有路径以 `/api/league` 开头。写入请求使用 JSON。仅在受信任的本地环境运行，正式赛季可以启动已登录的 CLI 并覆盖正式脚本。
+
+| 方法与路径 | 行为 |
+| --- | --- |
+| `GET /live/state` | 返回赛季状态、轮次、局次、当前模型、流缓冲、最近 200 条消息与累计成绩。 |
+| `GET /live/stream` | SSE。连接先收到 `snapshot`，随后有 `state`、`match`、`chatter`、`lounge`、`stream` 事件，每 15 秒心跳。流事件携带 round、botId、kind、text，kind 可为 thinking、text、speech、status、tool、error。仅推送适配器实际提供的内容。 |
+| `POST /live/start` | 返回 HTTP 202 和赛季 ID。默认开一轮模拟赛。可传 season、mode、rounds、matches、agents、mock、fastMock、rules、modeConfig。并发开赛返回 409。 |
+| `POST /live/stop` | 请求停止，等待子进程和 Worker 结束后状态变为 stopped，保留已落盘档案。 |
+| `GET /config`、`PUT /config` | 读取或整体替换配置。自定义可执行文件及命令参数在本地配置文件中编辑。 |
+| `PUT /seasons/:seasonId/chronicle` | 传入 `{"chronicle":"# 观察者实录"}` 覆盖本赛季的实录。 |
+
+网页开赛示例
+
+```json
+{"mode":"ricochet","rounds":2,"matches":2,"mock":true,"fastMock":true,"agents":["codex","doubao"],"rules":{"bounces":4},"modeConfig":{"ricochetDamageBonus":0.4}}
+```

@@ -1,11 +1,12 @@
+import { changes, modeSettings } from './engine/modes'
 import { builtins, human } from './bots/builtins'
 import { makeMap, presets, spawns } from './engine/maps'
 import {
   defaults, DT, WIDTH, HEIGHT, type Bot, type Command, type Layers, type Point,
-  type SandboxRules, type Tank, type Tool,
+  type GameMode, type ModeConfig, type SandboxRules, type Tank, type Tool,
 } from './engine/types'
 import {
-  addStartingItems, angleDiff, clamp, getState, makeWorld, report, spawn, step, updateZone,
+  addStartingItems, angleDiff, bulletDamage, clamp, getState, hillWon, landing, makeWorld, outcome, report, spawn, step, teamCount, updateZone,
 } from './engine/world'
 import { Runner } from './sandbox/runner'
 
@@ -29,6 +30,11 @@ interface Series { completed: number; scores: Score[] }
 
 export class Game {
   rules = { ...defaults }
+  mode: GameMode = 'ffa'
+  private baseRules = { ...defaults }
+  private modeOverrides: Partial<ModeConfig> = {}
+  private ruleOverrides: Partial<SandboxRules> = {}
+  private roundIndex = 0
   mapIndex = 0
   map = makeMap(0)
   world = makeWorld(this.map)
@@ -80,15 +86,29 @@ export class Game {
 
   round() {
     this.dispose()
-    this.world = makeWorld(this.map)
+    const old = this.world
+    const n = this.batch ? this.series!.completed : this.roundIndex
+    const { mode, rules, modeConfig, mutatorName, mutatorSummary } = modeSettings(this.mode, n + 1,
+      this.baseRules, this.modeOverrides, this.ruleOverrides)
+    const mapIndex = this.mapIndex
+    const maxTicks = this.batch ? 60 / DT : 0
+    const w = this.world = makeWorld(this.map, mode, modeConfig, { mapIndex, mapName: presets[mapIndex],
+      matchIndex: this.batch ? n + 1 : 1, totalMatches: this.batch ? 5 : 1, maxTicks, mutatorName, mutatorSummary })
+    w.rulesDelta = changes(
+      { ...this.rules, ...old.modeConfig, mode: old.mode, mapIndex: old.scenario.mapIndex, maxTicks: old.scenario.maxTicks,
+        totalMatches: old.scenario.totalMatches, mutatorName: old.scenario.mutatorName ?? null },
+      { ...rules, ...modeConfig, mode, mapIndex, maxTicks, totalMatches: w.scenario.totalMatches, mutatorName: mutatorName ?? null })
+    w.rulesVersion = old.rulesVersion + Number(!!w.rulesDelta.length)
+    this.rules = rules
+    this.roundIndex = n + 1
     this.dragging = undefined
     this.result = ''
     this.autoNext = 0
     updateZone(this.world, this.rules)
     if (this.rules.autoPickups) addStartingItems(this.world)
-    this.entrants.forEach((bot, i) => {
+    this.entrants.forEach((bot, i, entrants) => {
       const index = (i + (this.batch ? this.series!.completed : 0)) % spawns.length
-      this.addTank(bot, spawns[index])
+      this.addTank(bot, spawns[index], mode === 'boss' && i === n % entrants.length)
     })
     report(this.world, presets[this.mapIndex] + ' · ' + this.alive.length + ' 辆坦克入场')
     this.checkTeams()
@@ -97,6 +117,14 @@ export class Game {
   restart() {
     this.series = undefined
     this.round()
+  }
+
+  setMode(mode: GameMode, config: Partial<ModeConfig> = {}) {
+    this.mode = mode
+    this.modeOverrides = config
+    this.ruleOverrides = {}
+    this.roundIndex = 0
+    this.restart()
   }
 
   setMap(index: number) {
@@ -112,6 +140,13 @@ export class Game {
   }
 
   stopSeries() {
+    const w = this.world
+    if (this.batch) {
+      w.rulesDelta = changes({ maxTicks: w.scenario.maxTicks, totalMatches: w.scenario.totalMatches },
+        { maxTicks: 0, totalMatches: 1 })
+      w.rulesVersion++
+      Object.assign(w.scenario, { maxTicks: 0, timeLeftSec: null, matchIndex: 1, totalMatches: 1 })
+    }
     this.series = undefined
     this.paused = true
     this.invalidate()
@@ -119,11 +154,11 @@ export class Game {
 
   private checkTeams() {
     const live = this.alive
-    this.world.contested = live.length > 1 && (this.rules.friendlyFire || new Set(live.map(t => t.botId)).size > 1)
+    this.world.contested = teamCount(this.world, this.rules, live) > 1
   }
 
-  private addTank(bot: Bot, point: Point) {
-    const t = spawn(this.world, bot, this.rules, point)
+  private addTank(bot: Bot, point: Point, boss?: boolean) {
+    const t = spawn(this.world, bot, this.rules, point, boss)
     if (t && bot.id !== human.id) this.runners.set(t.id, new Runner(bot.code))
     if (t && this.batch && !this.series!.scores.some(s => s.bot.id === bot.id))
       this.series!.scores.push({ bot, wins: 0, kills: 0 })
@@ -201,20 +236,47 @@ export class Game {
     this.persist()
   }
 
-  changeRules(next: SandboxRules) {
+  changeRules(next: SandboxRules, config: Partial<ModeConfig> = {}) {
     const w = this.world
+    if (w.mode === 'boss') next = { ...next, friendlyFire: false }
+    const modeConfig = { ...w.modeConfig, ...config }
+    const delta = changes({ ...this.rules, ...w.modeConfig }, { ...next, ...modeConfig })
+    if (!delta.length) return
     for (const t of w.tanks) {
-      t.hp *= next.maxHp / t.maxHp
-      t.maxHp = next.maxHp
+      if (t.role === 'boss' && t.radius !== modeConfig.bossRadius && t.hp > 0) {
+        const pos = landing(w, t, t, modeConfig.bossRadius)
+        if (!pos) return report(w, '场地无法容纳新尺寸的泰坦')
+        Object.assign(t, pos, { radius: modeConfig.bossRadius })
+      }
+    }
+    for (const t of w.tanks) {
+      const maxHp = next.maxHp * (t.role === 'boss' ? modeConfig.bossHpMultiplier : 1)
+      t.hp *= maxHp / t.maxHp
+      t.maxHp = maxHp
+      t.shieldRegen *= modeConfig.bossShieldRegenSec / w.modeConfig.bossShieldRegenSec
       t.cooldown *= next.cooldown / this.rules.cooldown
     }
+    if (modeConfig.hillShiftSec !== w.modeConfig.hillShiftSec) w.hill.nextShiftTick = w.tick + Math.ceil(modeConfig.hillShiftSec / DT)
+    w.hill.radius = modeConfig.hillRadius
+    w.hill.targetScore = modeConfig.targetScore
+    w.modeConfig = modeConfig
+    w.rulesDelta = delta
+    w.rulesVersion++
     for (const b of w.bullets) {
       b.vx *= next.bulletSpeed / this.rules.bulletSpeed
       b.vy *= next.bulletSpeed / this.rules.bulletSpeed
+      b.maxBounces = next.bounces
+      b.damage = bulletDamage(w, next, b.team, b.bounces)
     }
+    for (const key of Object.keys(next) as (keyof SandboxRules)[]) {
+      if (next[key] !== this.rules[key]) Object.assign(this.ruleOverrides, { [key]: next[key] })
+    }
+    if (w.mode === 'ffa') this.baseRules = next
+    Object.assign(this.modeOverrides, config)
     this.rules = next
     updateZone(w, next)
     this.checkTeams()
+    this.invalidate()
   }
 
   private controls(t: Tank): Command {
@@ -275,9 +337,9 @@ export class Game {
         step(w, this.rules, commands, this.dragging)
         for (const t of actors) if (t.hp <= 0) this.runners.get(t.id)?.stop()
         const live = this.alive
-        const teams = this.rules.friendlyFire ? live.length : new Set(live.map(t => t.botId)).size
-        if ((w.contested && teams < 2) || (this.batch && (teams < 2 || w.tick * DT >= 60))) {
-          this.finishRound(live)
+        const teams = teamCount(w, this.rules, live)
+        if (hillWon(w) || (w.contested && teams < 2) || (this.batch && (teams < 2 || w.tick >= w.scenario.maxTicks))) {
+          this.finishRound()
           break
         }
         // 快速测分也要为绘制和输入留出时间。
@@ -288,21 +350,17 @@ export class Game {
     }
   }
 
-  private finishRound(live: Tank[]) {
-    live.sort((a, b) => b.kills - a.kills || b.hp - a.hp)
-    const first = live[0], second = live[1]
-    const tie = second && first.botId !== second.botId && first.kills === second.kills && first.hp === second.hp
-    const winner = tie ? undefined : this.entrants.find(bot => bot.id === first?.botId)
-    this.result = winner ? winner.name + ' 获胜' : '本局平局'
-    report(this.world, this.result, winner?.color)
-    if (winner) {
-      winner.wins++
-      this.persist()
-    }
+  private finishRound() {
+    const { winners } = outcome(this.world)
+    const won = (bot: Bot) => winners.some(t => t.botId === bot.id)
+    this.result = winners.length ? winners.map(t => t.name).join('、') + ' 获胜' : '本局平局'
+    report(this.world, this.result, winners[0]?.color)
+    for (const bot of this.entrants) if (won(bot)) bot.wins++
+    if (winners.length) this.persist()
     this.autoNext = 2800
     if (this.series && this.batch) {
       for (const score of this.series.scores) {
-        if (winner?.id === score.bot.id) score.wins++
+        if (won(score.bot)) score.wins++
         for (const t of this.world.tanks) if (t.botId === score.bot.id) score.kills += t.kills
       }
       if (++this.series.completed < 5) this.round()

@@ -1,0 +1,123 @@
+import type { ServerResponse } from 'node:http'
+import type { GameMode } from '../src/engine/types'
+import type { BattleChatter, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary } from './types'
+
+type Standing = { botId: string; matches: number; wins: number; points: number; kills: number }
+export interface LiveState {
+  running: boolean
+  status: 'idle' | 'running' | 'stopping' | 'stopped' | 'finished' | 'failed'
+  seasonId: string | null
+  mode: GameMode
+  phase: RoundSummary['phase'] | 'idle'
+  round: number
+  rounds: number
+  matchIndex: number
+  matches: number
+  environment?: RoundEnvironment
+  activeBotId: string | null
+  thinking: string
+  text: string
+  speech: string
+  messages: (LoungeMessage | (BattleChatter & { round: number }))[]
+  standings: Standing[]
+  error?: string
+}
+
+function initial(): LiveState {
+  return { running: false, status: 'idle', seasonId: null, mode: 'ffa', phase: 'idle', round: 0, rounds: 0,
+    matchIndex: 0, matches: 0, activeBotId: null, thinking: '', text: '', speech: '', messages: [], standings: [] }
+}
+
+const packet = (event: string, data: unknown) => 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'
+
+export class LiveHub {
+  state = initial()
+  private clients = new Set<ServerResponse>()
+  private controller?: AbortController
+
+  subscribe(res: ServerResponse) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })
+    res.write(packet('snapshot', this.state))
+    this.clients.add(res)
+    const heartbeat = setInterval(() => res.write(': heartbeat\n\n'), 15000)
+    res.once('close', () => {
+      clearInterval(heartbeat)
+      this.clients.delete(res)
+    })
+  }
+
+  private emit(event: string, data: unknown) {
+    if (!this.clients.size) return
+    const chunk = packet(event, data)
+    for (const client of this.clients) {
+      if (client.writableLength > 2 ** 20) client.destroy()
+      else client.write(chunk)
+    }
+  }
+
+  update(patch: Partial<LiveState>) {
+    Object.assign(this.state, patch)
+    this.emit('state', this.state)
+  }
+
+  async start(seasonId: string, mode: GameMode, rounds: number, matches: number,
+    work: (signal: AbortSignal) => Promise<void>) {
+    if (this.state.running) throw new Error('已有赛季运行中')
+    this.controller = new AbortController()
+    const { signal } = this.controller
+    this.state = initial()
+    this.update({ running: true, status: 'running', seasonId, mode, rounds, matches })
+    try {
+      await work(signal)
+      this.update({ status: signal.aborted ? 'stopped' : 'finished', running: false, activeBotId: null })
+    } catch (error) {
+      if (signal.aborted) {
+        this.update({ status: 'stopped', running: false, activeBotId: null })
+      } else {
+        this.update({ status: 'failed', error: String(error), running: false, activeBotId: null })
+        throw error
+      }
+    } finally {
+      this.controller = undefined
+    }
+  }
+
+  stop() {
+    if (!this.controller) return
+    this.update({ status: 'stopping' })
+    this.controller.abort()
+  }
+
+  stream(chunk: LiveStreamChunk) {
+    const { kind, text } = chunk
+    if (kind === 'thinking' || kind === 'text' || kind === 'speech') this.state[kind] += text
+    this.emit('stream', { ...chunk, round: this.state.round, botId: this.state.activeBotId })
+  }
+
+  message(message: LoungeMessage | BattleChatter) {
+    const entry = { ...message, round: this.state.round }
+    this.state.messages.push(entry)
+    if (this.state.messages.length > 200) this.state.messages.shift()
+    this.emit('tick' in message ? 'chatter' : 'lounge', entry)
+  }
+
+  result(match: MatchSummary) {
+    const { standings } = this.state
+    for (const row of match.standings) {
+      let total = standings.find(t => t.botId === row.botId)
+      if (!total) {
+        total = { botId: row.botId, matches: 0, points: 0, wins: 0, kills: 0 }
+        standings.push(total)
+      }
+      total.matches++
+      total.points += row.points
+      total.kills += row.kills
+      total.wins += Number(match.winnerBotIds.includes(row.botId))
+    }
+    standings.sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)
+    this.emit('match', { round: this.state.round, match, standings })
+  }
+}
+
+export const liveHub = new LiveHub()

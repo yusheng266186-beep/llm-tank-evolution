@@ -1,20 +1,29 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { EventEmitter } from 'node:events'
+import { Readable } from 'node:stream'
+import { setTimeout as delay } from 'node:timers/promises'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { makeMap, spawns } from '../src/engine/maps'
-import { defaults } from '../src/engine/types'
-import { getState, makeWorld, spawn } from '../src/engine/world'
-import { frameAt, replayTerrain } from '../src/renderer/replay'
+import { emptyMap, makeMap, mapIndex, presets, randomMap, spawns } from '../src/engine/maps'
+import { defaults, gameModes, tiles, type Bot, type Command } from '../src/engine/types'
+import { getState, hillWon, makeWorld, outcome, paint, spawn, step, updateZone, walls } from '../src/engine/world'
+import { frameAt, replayTerrain, replayWorld } from '../src/renderer/replay'
 import { template } from '../src/sandbox/prompt'
-import { commandFor, readDispatch } from './adapters'
-import { parseStream } from './adapters/stream'
+import { commandFor, dispatchReader, readDispatch } from './adapters'
+import { lineStream, parseStream } from './adapters/stream'
 import { leagueMiddleware } from './apiPlugin'
+import { modeSettings } from '../src/engine/modes'
+import { Game } from '../src/game'
+import { runRoundMatches, standings } from './headless'
+import { LiveHub } from './liveHub'
+import { buildFeedbackPrompt, roundEnvironment, Telemetry } from './telemetry'
+import { validateConfig } from './config'
 import { unifiedDiff } from './diff'
 import { extractResponse, iterate } from './iteration'
-import type { AdapterInput, Competitor, LeagueConfig, ReplayFrame, SeasonSummary } from './types'
+import type { AdapterInput, Competitor, LeagueConfig, LiveStreamChunk, ReplayData, ReplayFrame, RoundSummary, SeasonSummary } from './types'
 import { validateBotCode, WorkerRunner } from './workerPool'
 
 const config: LeagueConfig = JSON.parse(readFileSync(new URL('../league/config.example.json', import.meta.url), 'utf8'))
@@ -213,4 +222,377 @@ test('录像可反复跨帧恢复砖墙与耐久，静态区间复用底图，�
   assert.equal(seek(3).revision, revision)
   assert.deepEqual(read(1), [2, 2])
   assert.deepEqual([-90, 0, 5, 9, 9.5, 10, 12].map(tick => frameAt(frames, tick)), [0, 0, 1, 3, 3, 4, 4])
+})
+
+const bots: Bot[] = config.competitors.map(c => ({ ...c, wins: 0, code: '()=>({say:"准备战斗"})' }))
+const blank = () => makeMap(emptyMap)
+
+test('地图编号迁移、自由混战缩圈淘汰与实时砖墙耐久', () => {
+  assert.deepEqual(presets.slice(0, 5), ['十字要塞', '砖墙迷宫', '空旷狙击场', '四象限据点', '折射密室'])
+  assert.deepEqual(makeMap('折射密室'), makeMap(4))
+  assert.equal(mapIndex('随机对称地图'), randomMap)
+  assert.equal(mapIndex('空白地图'), emptyMap)
+  const old = { ...config, mode: undefined, mapVersion: undefined, mapIndices: [0, 4, 5] }
+  assert.deepEqual(validateConfig(old).mapIndices, [0, 5, 6])
+  assert.ok(makeMap(4).flat().filter(t => t === 1).length > makeMap(0).flat().filter(t => t === 1).length)
+  const w = makeWorld(blank())
+  const rules = { ...defaults, shrinking: true, autoPickups: false }
+  const a = spawn(w, bots[0], rules, { x: 560, y: 360 })!
+  const b = spawn(w, bots[1], rules, spawns[1])!
+  updateZone(w, rules)
+  w.zone.radius = 120
+  b.hp = .1
+  paint(w, 15, 9, 2)
+  a.cooldown = a.turretAngle = 0
+  assert.equal(w.durability[9][15], 3)
+  step(w, rules, new Map([[a.id, { fire: true }]]))
+  assert.equal(w.zone.radius, 119.9)
+  assert.equal(b.hp, 0)
+  assert.deepEqual(outcome(w).winners, [a])
+  for (let n = 0; n < 4; n++) step(w, rules, new Map())
+  assert.equal(getState(w, a, rules).arena.durability[9][15], 2)
+  paint(w, 15, 9, 0)
+  assert.equal(w.durability[9][15], 0)
+})
+
+test('泰坦护盾周期、独立碰撞半径、联军免友伤和全量感知', () => {
+  const rules = { ...defaults, friendlyFire: true, autoPickups: false }
+  const w = makeWorld(blank(), 'boss', {}, { mapName: '空白地图', mapIndex: 6, matchIndex: 2, totalMatches: 4, maxTicks: 1200 })
+  const boss = spawn(w, bots[0], rules, { x: 0, y: 100 })!
+  const a = spawn(w, bots[1], rules, { x: 140, y: 100 })!
+  const b = spawn(w, bots[2], rules, { x: 230, y: 100 })!
+  assert.deepEqual([boss.role, boss.team, boss.x, boss.radius, boss.hp, boss.shield], ['boss', 'boss', 24, 24, 320, true])
+  assert.deepEqual([a.role, a.team, a.radius], ['hunter', 'hunters', 18])
+  const s = getState(w, a, { ...rules, vision: 5 })
+  assert.deepEqual(s.allies, [b])
+  assert.deepEqual(s.enemies, [])
+  assert.deepEqual(getState(w, a, rules).enemies, [boss])
+  assert.equal(s.scenario.timeLeftSec, 20)
+  assert.equal(s.mode, 'boss')
+  assert.equal(s.modeConfig.bossHpMultiplier, 3.2)
+  assert.deepEqual(s.arena.tiles, tiles)
+  assert.equal(s.arena.durability.flat().every(n => !n), true)
+  assert.equal(s.hill.active, false)
+  assert.deepEqual([s.rulesVersion, s.rulesDelta], [1, []])
+  for (const key of ['dt','tankRadius','bossRadius','bulletRadius','chassisTurnRate','turretTurnRate','bulletLifeSec',
+    'pickupRadius','healRatio','rapidDurationSec','rapidCooldownScale','shieldBlocks','bossShieldRegenSec',
+    'zoneShrinkRate','zoneDamagePerSec','zoneMinRadius','kothPointsPerSec']) assert.ok(key in s.constants, key)
+  a.turretAngle = a.cooldown = boss.turretAngle = boss.cooldown = 0
+  step(w, rules, new Map([[a.id, { fire: true }], [boss.id, { fire: true }]]))
+  assert.equal(w.bullets[0].damage, 14 * 1.35)
+  assert.equal(boss.recoil, 1)
+  boss.shield = false
+  while (w.tick < 839) step(w, rules, new Map())
+  assert.equal(boss.shield, false)
+  step(w, rules, new Map())
+  assert.equal(boss.shield, true)
+  assert.equal(w.scenario.timeLeftSec, 6)
+  assert.equal(b.hp, 100)
+  assert.equal(a.hp, 100 - 14 * 1.35)
+  paint(w, 1, 2, 1)
+  assert.equal(walls(w.grid, boss, boss.radius, false), false)
+  b.hp = 0
+  assert.deepEqual(outcome(w).winners, [])
+  boss.hp = 0
+  assert.deepEqual(outcome(w).winners, [a, b])
+  a.kills = 1
+  assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [4, 2, 0])
+  boss.hp = 1
+  a.hp = 0
+  assert.deepEqual(outcome(w).winners, [boss])
+})
+
+test('四车四局轮任泰坦，录像保留身份且旧格式仍可播放', async () => {
+  const replays: ReplayData[] = []
+  const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 3 }, bots, 1, r => { replays.push(r) })
+  assert.equal(data.battleChatter.length, 4)
+  for (const m of data.metrics) {
+    assert.deepEqual([m.roleStats.bossMatches, m.roleStats.hunterMatches], [1, 3])
+    assert.equal(Object.keys(m.perMap).length, 4)
+    assert.equal(Object.keys(m.headToHead).length, 3)
+  }
+  for (const [i, r] of replays.entries()) {
+    assert.equal(r.mode, 'boss')
+    assert.deepEqual(r.bots.filter(b => b.role === 'boss').map(b => b.id), [bots[i].id])
+    assert.equal(replayWorld(r)(0).tanks[i].maxHp, 320)
+    assert.equal(replayWorld(r)(0).tanks[i].radius, 24)
+  }
+  const old = { ...replays[0], mode: undefined, modeConfig: undefined,
+    bots: replays[0].bots.map(({ id, tankId, name, color }) => ({ id, tankId, name, color })) }
+  const tank = replayWorld(old)(1).tanks[0]
+  assert.deepEqual([tank.team, tank.radius, tank.role], [tank.botId, 18, 'normal'])
+})
+
+test('山丘独占、争夺停分、转移、限时排序和达标提前结算', async () => {
+  const w = makeWorld(blank(), 'koth', { hillShiftSec: 2 }, { maxTicks: 120 })
+  const a = spawn(w, bots[0], defaults, w.hill)!
+  const b = spawn(w, bots[1], defaults, spawns[0])!
+  while (w.tick < 60) step(w, defaults, new Map())
+  assert.equal(w.hill.ownerBotId, a.botId)
+  assert.ok(Math.abs(a.hillScore - 10) < 1e-8)
+  const score = a.hillScore
+  b.x = a.x + 50
+  b.y = a.y
+  while (w.tick < 119) step(w, defaults, new Map())
+  assert.equal(w.hill.contested, true)
+  assert.equal(w.hill.ownerTeam, null)
+  assert.equal(a.hillScore, score)
+  assert.equal(b.hillScore, 0)
+  step(w, defaults, new Map())
+  assert.notEqual(w.hill.x, a.x)
+  assert.equal(w.hill.nextShiftTick, 240)
+  a.hp = 0
+  b.kills = 3
+  assert.deepEqual(outcome(w).winners, [a])
+  b.hillScore = a.hillScore
+  assert.deepEqual(outcome(w).winners, [b])
+  const data = await runRoundMatches({ ...config, mode: 'koth', matches: 1, maxTicks: 700,
+    modeConfig: { hillRadius: 600 } }, bots.slice(0, 1), 1, replay => {
+    const seek = replayWorld(replay)
+    assert.equal(hillWon(seek(replay.frames.length - 1)), true)
+    assert.equal(seek(0).hill.scores[bots[0].id], 0)
+  })
+  assert.equal(data.matches[0].durationTicks, 600)
+  assert.deepEqual([data.metrics[0].hillScore, data.metrics[0].hillSec, data.metrics[0].wins], [100, 10, 1])
+})
+
+test('折射击杀按反弹次数线性增伤，同步交手矩阵与事件', () => {
+  const { rules } = modeSettings('ricochet', 1)
+  assert.equal(rules.bounces, 3)
+  assert.equal(modeSettings('ricochet', 1, { ...defaults, bounces: 5 }).rules.bounces, 5)
+  const w = makeWorld(blank(), 'ricochet')
+  const a = spawn(w, bots[0], rules, { x: 60, y: 100 })!
+  const b = spawn(w, bots[1], rules, { x: 170, y: 100 })!
+  a.turretAngle = Math.PI
+  a.cooldown = 0
+  b.hp = 18
+  const telemetry = new Telemetry(bots.slice(0, 2))
+  const commands = new Map<number, Command>([[a.id, { fire: true }], [b.id, {}]])
+  const { events, afterStep } = telemetry.track(w, 1, commands)
+  const amounts: number[] = []
+  w.observer = { ...events, report() {}, bounce(b) { amounts.push(b.damage) } }
+  for (let n = 0; n < 40; n++) {
+    step(w, rules, commands)
+    afterStep()
+  }
+  assert.deepEqual(amounts, [14 * 1.35])
+  assert.deepEqual(outcome(w).winners, [a])
+  const [m, victim] = telemetry.summarize(1).metrics
+  assert.deepEqual([m.ricochetHits, m.ricochetDamage, m.headToHead[b.botId].kills], [1, 18, 1])
+  assert.equal(victim.headToHead[a.botId].damageTaken, 18)
+  assert.equal(victim.headToHead[a.botId].deaths, 1)
+  paint(w, 4, 2, 1)
+  a.cooldown = 0
+  step(w, rules, commands)
+  while (amounts.length < 4 && w.tick < 200) step(w, rules, new Map())
+  assert.deepEqual(amounts.slice(1), [1, 2, 3].map(n => 14 * (1 + n * .35)))
+})
+
+test('沙盒切换模式与实时改参同步到车、炮弹和版本差异', t => {
+  const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => '[]' } })
+  t.after(() => {
+    if (storage) Object.defineProperty(globalThis, 'localStorage', storage)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  const game = new Game()
+  game.setMode('boss')
+  const w = game.world
+  assert.ok(w.rulesDelta.some(d => d.key === 'mode' && d.from === 'ffa' && d.to === 'boss'))
+  const boss = spawn(w, bots[0], game.rules, spawns[0])!
+  boss.cooldown = 0
+  step(w, game.rules, new Map([[boss.id, { fire: true }]]))
+  const version = w.rulesVersion
+  const next = { ...game.rules, maxHp: 200, damage: 20, bounces: 4 }
+  game.changeRules(next, { bossDamageMultiplier: 2 })
+  game.changeRules(next)
+  const state = getState(w, boss, game.rules)
+  assert.equal(state.rulesVersion, version + 1)
+  assert.deepEqual(state.rulesDelta.find(d => d.key === 'damage'), { key: 'damage', from: 14, to: 20 })
+  assert.ok(state.rulesDelta.some(d => d.key === 'bossDamageMultiplier'))
+  assert.deepEqual([boss.hp, state.bullets[0].damage, state.bullets[0].maxBounces], [640, 40, 4])
+  game.setMode('ricochet')
+  assert.equal(game.rules.bounces, 3)
+  game.setMode('mutator')
+  const mutation = game.world.scenario.mutatorName
+  game.round()
+  assert.notEqual(game.world.scenario.mutatorName, mutation)
+  game.dispose()
+})
+
+test('跨轮突变、地图与模式差异通过真实 Worker 传递，复盘含上轮发言与矩阵', async () => {
+  const base: LeagueConfig = { ...config, mode: 'mutator', maxTicks: 3, matches: 1 }
+  const first = roundEnvironment(base, 1)
+  const scripts = bots.slice(0, 2).map(bot => ({ ...bot, code: `s => {
+    if (s.scenario.mutatorName!=="重甲近战" || s.rulesVersion!==2 || !s.rulesDelta.some(d=>d.key==="bulletSpeed" && d.from===610 && d.to===360)) throw Error("差异丢失")
+    return {say:"重甲出击"}
+  }` }))
+  const data = await runRoundMatches({ ...base, mapIndices: [4] }, scripts, 2, replay => {
+    assert.equal(replay.rulesVersion, 2)
+    assert.equal(replay.mutatorName, '重甲近战')
+  }, first)
+  assert.equal(data.rules.maxHp, 210)
+  assert.equal(data.modeConfig.ricochetDamageBonus, 0)
+  assert.equal(data.battleChatter.length, 2)
+  assert.ok(data.metrics.every(m => !m.errors.length))
+  assert.ok(data.environmentDelta.some(d => d.key === 'mapIndices'))
+  const next = roundEnvironment({ ...base, mode: 'ffa', modeConfig: { zoneShrinkRate: 5 } }, 3, data)
+  assert.ok(next.environmentDelta.some(d => d.key === 'zoneShrinkRate'))
+  assert.ok(next.environmentDelta.some(d => d.key === 'mode'))
+  assert.equal(roundEnvironment(base, 7).mutatorName, first.mutatorName)
+  assert.equal(roundEnvironment(base, 5).modeConfig.zoneShrinkRate, 18)
+  assert.equal(roundEnvironment(base, 6).modeConfig.mudSpeedScale, .22)
+  const history: RoundSummary = { ...first, phase: 'evolution', round: 1, folder: '', matches: [], metrics: [],
+    lounge: [{ ...bots[1], botId: bots[1].id, round: 1, text: '下次我来截击' }],
+    iterations: [], playedVersion: 1, outputVersion: 2, battleChatter: [] }
+  const prompt = buildFeedbackPrompt(base, bots[0], '', [history], data)
+  for (const term of ['分地图战绩', '两两交手矩阵', '环境与参数变更告警', 'bulletSpeed 610 → 360', '重甲近战',
+    '下次我来截击', '## 赛后发言', '致命瞬间', '折射密室', 'arena.tiles', 'rapidDurationSec', 'zoneMinRadius']) {
+    assert.ok(prompt.includes(term), term)
+  }
+  assert.equal(extractResponse('## 复盘与思考\n绕行\n## 赛后发言\n你好！\n```js\n()=>({})\n```').speech, '你好！')
+})
+
+test('多协议逐行回调，调度日志按新增字节读取，跨汉字和重试不重复', t => {
+  const chunks: LiveStreamChunk[] = []
+  const stream = lineStream(event => chunks.push(event))
+  const lines = [
+    { type: 'thread.started' },
+    { event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: '研判' } } },
+    { choices: [{ delta: { content: '方案' } }] },
+    { type: 'item.started', item: { type: 'command_execution' } },
+    { type: 'error', error: { message: '测试异常' } },
+    { type: 'result', result: '方案' },
+  ].map(e => JSON.stringify(e)).join('\r\n')
+  for (const byte of Buffer.from(lines)) stream.write(Buffer.from([byte]))
+  stream.end()
+  assert.deepEqual(chunks.map(e => e.kind), ['status', 'thinking', 'text', 'tool', 'error'])
+  assert.equal(chunks[1].text, '研判')
+  const root = mkdtempSync(join(tmpdir(), 'league-tail-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const tail = dispatchReader(root, event => chunks.push(event))
+  tail()
+  const run = join(root, '20261223-121212-42')
+  mkdirSync(run)
+  const file = join(run, 'attempt-1.events.jsonl')
+  const bytes = Buffer.from('{"type":"item.completed","item":{"type":"reasoning","text":"换位"}}\n')
+  writeFileSync(file, bytes.subarray(0, -6))
+  tail()
+  assert.equal(chunks.length, 5)
+  appendFileSync(file, bytes.subarray(-6))
+  tail()
+  tail()
+  assert.deepEqual(chunks[5], { kind: 'thinking', text: '换位' })
+  writeFileSync(join(run, 'attempt-2.events.jsonl'), '{"type":"item.completed","item":{"type":"agent_message","text":"完成"}}')
+  tail(true)
+  assert.equal(chunks.length, 7)
+  assert.equal(readDispatch(root, '', '').responseText, '完成')
+})
+
+test('五模式演练流完整可编译，发言与输出一致', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'league-modes-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  for (const mode of Object.keys(gameModes) as (keyof typeof gameModes)[]) {
+    const chunks: LiveStreamChunk[] = []
+    const settings = { ...config, mode }
+    const prompt = buildFeedbackPrompt(settings, bots[0], '', [])
+    const result = await iterate(settings, { ...config.competitors[0], adapter: 'mock' }, join(dir, mode), 0,
+      prompt, '', '', { fastMock: true, onStream: e => chunks.push(e) })
+    assert.equal(result.iteration.fallback, false, result.iteration.error)
+    const text = chunks.filter(e => e.kind === 'text').map(e => e.text).join('')
+    assert.ok(chunks.filter(e => e.kind === 'thinking').length > 1)
+    assert.equal(extractResponse(text).code, result.code)
+    assert.equal(chunks.at(-1)?.text, result.speech)
+    assert.equal(chunks.at(-1)?.kind, 'speech')
+    assert.ok(result.speech.includes(mode === 'mutator' ? '高速折射' : gameModes[mode].name))
+  }
+})
+
+test('直播 API 与 SSE 串行开赛、快照重连、归档、实录写入及中途停止', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-live-'))
+  const directory = join(root, 'seasons')
+  const hub = new LiveHub()
+  const handler = leagueMiddleware(directory, hub)
+  const streams: ServerResponse[] = []
+  t.after(() => {
+    hub.stop()
+    for (const stream of streams) stream.emit('close')
+    rmSync(root, { recursive: true })
+  })
+  async function request(path: string, method = 'GET', input?: unknown, expected = 200) {
+    const req = Object.assign(Readable.from(input ? [JSON.stringify(input)] : []),
+      { method, url: '/api/league/' + path, headers: {} }) as IncomingMessage
+    const packets: string[] = []
+    let status = 0, body = ''
+    const res = Object.assign(new EventEmitter(), {
+      writeHead(code: number, headers: Record<string, string>) {
+        status = code
+        if (path === 'live/stream') assert.match(headers['Content-Type'], /text\/event-stream/)
+      },
+      write(chunk: string) { packets.push(chunk) },
+      end(text: string) { body = text },
+    }) as ServerResponse
+    await handler(req, res, () => assert.fail(path))
+    assert.equal(status, expected, body)
+    if (path === 'live/stream') {
+      streams.push(res)
+      return packets
+    }
+    return JSON.parse(body)
+  }
+  async function settled() {
+    for (let i = 0; i < 500 && hub.state.running; i++) await delay(10)
+    assert.equal(hub.state.running, false)
+    return request('live/state')
+  }
+  const original = await request('config')
+  await request('config', 'PUT', { ...original, matches: -1 }, 400)
+  await request('config', 'PUT', { ...original, competitors: [{ ...original.competitors[0], binary: '/tmp/x' }] }, 400)
+  await request('config', 'PUT', { ...original, maxTicks: 6, matches: 1 })
+  assert.equal((await request('config')).maxTicks, 6)
+  assert.equal((await request('live/state')).status, 'idle')
+  const events: string[] = await request('live/stream')
+  assert.match(events[0], /^event: snapshot/)
+  await request('live/start', 'POST', { mode: 'unknown' }, 400)
+  await request('live/start', 'POST', { rules: { cooldown: 0 } }, 400)
+  const options = { season: '比赛', mode: 'ricochet', agents: ['codex', 'doubao'], mock: true, fastMock: true,
+    rounds: 1, matches: 1, rules: { damage: 16, bounces: 5 } }
+  await request('live/start', 'POST', options, 202)
+  await request('live/start', 'POST', options, 409)
+  const active = await request('live/state')
+  assert.equal(active.running, true)
+  assert.equal(active.activeBotId, 'codex')
+  const reconnect: string[] = await request('live/stream')
+  assert.ok(reconnect[0].includes('"activeBotId":"codex"'))
+  await request('config', 'PUT', { ...original, maxTicks: 6, matches: 1, rules: { ...original.rules, tankSpeed: 131 } })
+  const final = await settled()
+  assert.equal(final.status, 'finished')
+  assert.equal(final.standings.length, 2)
+  assert.equal(final.standings[0].matches, 2)
+  for (const tag of ['event: match', 'event: chatter', 'event: lounge', '"kind":"thinking"', '"kind":"text"', '"kind":"speech"']) {
+    assert.ok(events.some(s => s.includes(tag)), tag)
+  }
+  const messages = events.filter(s => s.startsWith('event: stream')).map(s => JSON.parse(s.split('data: ')[1]))
+  const order = messages.map(e => e.botId).filter((id, i) => !i || messages[i - 1].botId !== id)
+  assert.deepEqual(order, ['codex', 'doubao', 'codex', 'doubao'])
+  const path = 'seasons/比赛'
+  const { season } = await request(path)
+  assert.equal(season.rounds[1].rules.damage, 16)
+  assert.ok(season.rounds[1].environmentDelta.some((d: {key: string}) => d.key === 'tankSpeed'))
+  assert.equal(season.rounds[1].rules.tankSpeed, 131)
+  assert.equal(season.rounds[1].rules.bounces, 5)
+  assert.equal(season.rounds[1].lounge.length, 2)
+  const agent = await request(path + '/agent?folder=rounds/round-01&agent=codex')
+  assert.equal(agent.meta.speech, season.rounds[1].lounge[0].text)
+  assert.ok(agent.prompt.includes(season.rounds[0].lounge[1].text))
+  assert.equal(agent.meta.fallback, false)
+  assert.notEqual(agent.botCode, agent.playedCode)
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, '比赛/rounds/round-01/lounge.json'), 'utf8')), season.rounds[1].lounge)
+  await request(path + '/chronicle', 'PUT', { chronicle: '# 新实录' })
+  assert.equal((await request(path)).chronicle, '# 新实录')
+  await request('seasons/%2e%2e/chronicle', 'PUT', { chronicle: '越界' }, 400)
+  await request('live/start', 'POST', { ...options, season: '中断', fastMock: false }, 202)
+  await request('live/stop', 'POST')
+  assert.equal((await settled()).status, 'stopped')
+  assert.ok((await request('seasons/中断')).season.stoppedAt)
 })

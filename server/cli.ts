@@ -1,12 +1,14 @@
 import { parseArgs } from 'node:util'
-import { initLeague, positive, printStatus, runSeason } from './orchestrator'
+import type { GameMode } from '../src/engine/types'
+import { initLeague, positive } from './config'
+import { printStatus, runSeason } from './orchestrator'
 
 async function main() {
   const [command, ...args] = process.argv.slice(2)
   const { values } = parseArgs({
     args, options: {
       season: { type: 'string' }, rounds: { type: 'string' }, matches: { type: 'string' },
-      agents: { type: 'string' }, mock: { type: 'boolean' },
+      agents: { type: 'string' }, mode: { type: 'string' }, mock: { type: 'boolean' },
     },
   })
   switch (command) {
@@ -22,6 +24,7 @@ async function main() {
     case 'run':
       await runSeason({
         season: values.season ?? command + '-' + Date.now(),
+        mode: values.mode as GameMode | undefined,
         rounds: positive(Number(values.rounds ?? 1), 'rounds'),
         matches: values.matches === undefined ? undefined : Number(values.matches),
         agents: values.agents?.split(',').map(s => s.trim()),

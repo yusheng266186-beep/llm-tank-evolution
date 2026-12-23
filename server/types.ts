@@ -1,4 +1,4 @@
-import type { Bot, Command, Grid, Item, Report, SandboxRules, Tile } from '../src/engine/types'
+import type { Bot, Command, GameMode, Grid, Item, ModeConfig, Report, RuleChange, SandboxRules, Tank, Tile } from '../src/engine/types'
 
 export interface Competitor extends Pick<Bot, 'id' | 'name' | 'color' | 'enabled'> {
   adapter: 'codex' | 'agy' | 'doubao' | 'codebuddy' | 'command' | 'mock'
@@ -10,6 +10,10 @@ export interface Competitor extends Pick<Bot, 'id' | 'name' | 'color' | 'enabled
 }
 
 export interface LeagueConfig {
+  mode?: GameMode
+  modeConfig?: Partial<ModeConfig>
+  mapVersion?: 2
+  ruleOverrides?: Partial<SandboxRules>
   matches: number
   mapIndices: number[]
   maxTicks: number
@@ -20,7 +24,13 @@ export interface LeagueConfig {
   competitors: Competitor[]
 }
 
-export interface AdapterInput {
+export type LiveStreamChunk = { kind: 'thinking' | 'text' | 'speech' | 'status' | 'tool' | 'error'; text: string }
+export interface StreamOptions {
+  onStream?: (event: LiveStreamChunk) => void
+  signal?: AbortSignal
+  fastMock?: boolean
+}
+export interface AdapterInput extends StreamOptions {
   competitor: Competitor
   prompt: string
   promptFile: string
@@ -43,6 +53,7 @@ export type TileDiff = [c: number, r: number, tile: Tile, durability: number]
 export interface ReplayFrame {
   tick: number
   zoneRadius: number
+  hill?: [x: number, y: number, radius: number, ownerBotId: string | null, contested: boolean, scores: Record<string, number>]
   tanks: [id: number, x: number, y: number, angle: number, turretAngle: number, hp: number,
     shield: number, rapid: number, cooldown: number, kills: number, flash: number, hit: number, say: string][]
   bullets: [owner: number, x: number, y: number, vx: number, vy: number, bounces: number][]
@@ -55,14 +66,26 @@ export interface MatchSummary {
   mapIndex: number
   mapName: string
   winnerBotId: string | null
+  winnerBotIds: string[]
   durationTicks: number
-  standings: { botId: string; rank: number; points: number; kills: number; hp: number; survivalTicks: number }[]
+  standings: { botId: string; rank: number; points: number; kills: number; hp: number; survivalTicks: number; hillScore: number; role: Tank['role']; team: string }[]
 }
 
-export interface ReplayData extends MatchSummary {
+export interface ReplayData extends Omit<MatchSummary, 'standings' | 'winnerBotIds'> {
+  winnerBotIds?: string[]
+  standings: (Omit<MatchSummary['standings'][number], 'role' | 'team' | 'hillScore'> &
+    Partial<Pick<Tank, 'role' | 'team' | 'hillScore'>>)[]
+  mode?: GameMode
+  modeConfig?: ModeConfig
+  mutatorName?: string
+  mutatorSummary?: string
+  rulesVersion?: number
+  rulesDelta?: RuleChange[]
+  maxTicks?: number
+  totalMatches?: number
   rules: SandboxRules
   initialGrid: Grid
-  bots: (Pick<Bot, 'id' | 'name' | 'color'> & { tankId: number })[]
+  bots: (Pick<Bot, 'id' | 'name' | 'color'> & { tankId: number } & Partial<Pick<Tank, 'role' | 'team' | 'radius'>>)[]
   reports: Report[]
   frames: ReplayFrame[]
 }
@@ -75,7 +98,7 @@ export interface Snapshot {
   speed: number
   nearWall: boolean
   nearest: { botId: string; distance: number; angle: number; speed: number } | null
-  incoming: { botId: string; x: number; y: number; vx: number; vy: number }[]
+  incoming: { bounces: number; damage: number; botId: string; x: number; y: number; vx: number; vy: number }[]
   command: Command
 }
 
@@ -87,6 +110,13 @@ export interface DeathMoment {
 }
 
 export interface Metrics {
+  ricochetHits: number
+  ricochetDamage: number
+  hillScore: number
+  hillSec: number
+  perMap: Record<string, { matches: number; wins: number; avgPoints: number; kills: number; hitRate: number; stuckRatio: number }>
+  headToHead: Record<string, { kills: number; deaths: number; damageDealt: number; damageTaken: number }>
+  roleStats: { bossMatches: number; bossWins: number; bossKills: number; hunterMatches: number; hunterWins: number; hunterKills: number }
   botId: string
   rank: number
   wins: number
@@ -114,7 +144,24 @@ export interface Metrics {
   say: string[]
 }
 
-export interface RoundTelemetry {
+export type Message = Pick<Bot, 'name' | 'color'> & { botId: string; text: string }
+export type LoungeMessage = Message & { round: number }
+export type BattleChatter = Message & { matchIndex: number; tick: number }
+export interface RoundEnvironment {
+  mode: GameMode
+  modeConfig: ModeConfig
+  rules: SandboxRules
+  mutatorName?: string
+  mutatorSummary?: string
+  mapIndices: number[]
+  maxTicks: number
+  totalMatches: number
+  environmentDelta: RuleChange[]
+  rulesVersion: number
+}
+export interface RoundTelemetry extends RoundEnvironment {
+  battleChatter: BattleChatter[]
+  lounge: LoungeMessage[]
   round: number
   matches: MatchSummary[]
   metrics: Metrics[]
@@ -133,12 +180,14 @@ export interface Season {
   id: string
   createdAt: string
   finishedAt?: string
+  stoppedAt?: string
   config: LeagueConfig
   rounds: RoundSummary[]
 }
 
 export interface SeasonSummary extends Pick<Season, 'id' | 'createdAt'> {
   finishedAt: string | null
+  stoppedAt?: string
   roundsCount: number
   matchesCount: number
   competitors: Competitor[]
@@ -153,6 +202,7 @@ export interface AgentArchive {
     round: number
     outputVersion: number
     source: 'import' | 'adapter'
+    speech?: string
     compiled: boolean
     validation?: string
     changed: boolean

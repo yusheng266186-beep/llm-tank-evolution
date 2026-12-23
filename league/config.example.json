@@ -1,4 +1,7 @@
 {
+  "mode": "ffa",
+  "mapVersion": 2,
+  "modeConfig": {},
   "matches": 4,
   "mapIndices": [0, 1, 2, 3],
   "maxTicks": 4500,

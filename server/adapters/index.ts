@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, readdirSync, realpathSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { AdapterInput, AdapterResult } from '../types'
+import type { AdapterInput, AdapterResult, LiveStreamChunk } from '../types'
 import { mock } from './mock'
-import { parseStream } from './stream'
+import { lineStream, parseStream } from './stream'
 
 const dispatch = '/Users/yusheng/.gemini/config/skills/codex-commander/scripts/dispatch-codex.sh'
 const localBin = '/Users/yusheng/.local/bin'
@@ -57,31 +57,101 @@ function isolatedCommand(command: string[], workspace: string, out: string) {
   throw new Error('外部 CLI 需要 macOS sandbox-exec 或 Linux bubblewrap')
 }
 
+function dispatchFiles(dir: string) {
+  const run = readdirSync(dir, { withFileTypes: true }).find(e => e.isDirectory() && /^\d{8}-\d{6}-\d+$/.test(e.name))
+  if (!run) return
+  const folder = join(dir, run.name)
+  const attempts = readdirSync(folder, { withFileTypes: true })
+    .filter(e => e.isFile() && /^attempt-\d+\.events\.jsonl$/.test(e.name)).map(e => e.name)
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  return { folder, attempts }
+}
+
+export function dispatchReader(dir: string, emit: (event: LiveStreamChunk) => void) {
+  const files = new Map<string, { pos: number; stream: ReturnType<typeof lineStream> }>()
+  const bytes = Buffer.alloc(65536)
+  return (end = false) => {
+    const run = dispatchFiles(dir)
+    if (!run) return
+    for (const file of run.attempts) {
+      const entry = files.get(file) ?? { pos: 0, stream: lineStream(emit) }
+      files.set(file, entry)
+      const fd = openSync(join(run.folder, file), 'r')
+      try {
+        const size = fstatSync(fd).size
+        while (entry.pos < size) {
+          const count = readSync(fd, bytes, 0, Math.min(bytes.length, size - entry.pos), entry.pos)
+          if (!count) break
+          entry.stream.write(bytes.subarray(0, count))
+          entry.pos += count
+        }
+        if (end) entry.stream.end()
+      } finally {
+        closeSync(fd)
+      }
+    }
+  }
+}
+
 function execute(input: AdapterInput, command: string[], out: string) {
-  const { workspaceDir, timeoutMs, prompt } = input
+  const { workspaceDir, timeoutMs, prompt, onStream, signal } = input
+  signal?.throwIfAborted()
   const [file, ...args] = isolatedCommand(command, workspaceDir, out)
   const env = { ...process.env, PWD: workspaceDir, INIT_CWD: workspaceDir, CODEX_LOG_ROOT: out, TMPDIR: out }
   const child = spawn(file, args, { cwd: workspaceDir, env, detached: true })
+  const dispatched = command[0] === dispatch
+  const stream = onStream && !dispatched ? lineStream(onStream) : undefined
+  const poll = onStream && dispatched ? dispatchReader(out, onStream) : undefined
   return new Promise<{ stdout: string; stderr: string; exitCode: number; error?: string }>(resolve => {
-    let stdout = '', stderr = '', error: string | undefined
-    child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk })
-    child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk })
+    const output: Buffer[] = []
+    let stderr = '', error: string | undefined
+    function readEvents(end = false) {
+      try { poll?.(end) }
+      catch (err) {
+        clearInterval(interval)
+        onStream?.({ kind: 'error', text: '读取实时日志失败：' + String(err) })
+      }
+    }
+    const interval = poll ? setInterval(readEvents, 250) : undefined
+    child.stdout.on('data', (chunk: Buffer) => {
+      output.push(chunk)
+      stream?.write(chunk)
+      if (dispatched) onStream?.({ kind: 'status', text: '调度器更新了执行状态' })
+    })
+    child.stderr.setEncoding('utf8').on('data', chunk => {
+      stderr += chunk
+      onStream?.({ kind: 'error', text: chunk })
+    })
     child.once('error', err => { error = err.message })
     child.stdin.on('error', err => { error ??= err.message })
-    child.stdin.end(command[0] === dispatch ? '' : prompt)
-    const timer = setTimeout(() => {
-      error = `CLI 调用超时（${timeoutMs} ms）`
-      // 终止整个独立进程组，等管道关闭后才允许调度下一位。
-      if (child.pid) {
-        try { process.kill(-child.pid, 'SIGKILL') }
-        catch (err) { error += '，结束进程失败：' + String(err) }
-      }
-    }, timeoutMs)
-    child.once('close', (code, signal) => {
+    child.stdin.end(dispatched ? '' : prompt)
+    let force: NodeJS.Timeout | undefined
+    function kill(sig: NodeJS.Signals) {
+      if (!child.pid) return
+      try { process.kill(-child.pid, sig) }
+      catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ESRCH') error += '，结束进程失败：' + String(err) }
+    }
+    function cancel() {
+      if (force) return
+      error = signal?.aborted ? '赛季已停止' : `CLI 调用超时（${timeoutMs} ms）`
+      // 给调度器的退出钩子留出释放锁的时间，关闭管道后才允许下一次调用。
+      kill('SIGTERM')
+      force = setTimeout(() => kill('SIGKILL'), 1500)
+    }
+    const timer = setTimeout(cancel, timeoutMs)
+    signal?.addEventListener('abort', cancel, { once: true })
+    child.once('close', (code, sig) => {
+      if (force) kill('SIGKILL')
       clearTimeout(timer)
+      clearTimeout(force)
+      clearInterval(interval)
+      signal?.removeEventListener('abort', cancel)
+      readEvents(true)
+      stream?.end()
       const exitCode = code ?? -1
-      if (exitCode !== 0) error ??= `CLI 异常退出（${signal ?? code}）${stderr.trim()}`
-      resolve({ stdout, stderr, exitCode, error })
+      if (exitCode !== 0) error ??= `CLI 异常退出（${sig ?? code}）${stderr.trim()}`
+      if (error) onStream?.({ kind: 'error', text: error })
+      resolve({ stdout: Buffer.concat(output).toString(), stderr, exitCode, error })
     })
   })
 }
@@ -93,11 +163,9 @@ function readOutput(dir: string, file: string) {
 
 export function readDispatch(dir: string, stdout: string, stderr: string) {
   // 调度器每次创建唯一运行目录。只从本次指定的日志根读取，不信任 stdout 给出的任意路径。
-  const run = readdirSync(dir).find(name => /^\d{8}-\d{6}-\d+$/.test(name))
+  const run = dispatchFiles(dir)
   if (!run) return parseStream(stdout, stderr)
-  const folder = join(dir, run)
-  const attempts = readdirSync(folder).filter(f => /^attempt-\d+\.events\.jsonl$/.test(f))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  const { folder, attempts } = run
   const parts = attempts.map(f => parseStream(readOutput(folder, f), readOutput(folder, f.replace('events.jsonl', 'stderr.log'))))
   const final = parts.at(-1) ?? parseStream(readOutput(folder, 'events.jsonl'), readOutput(folder, 'stderr.log'))
   const last = readOutput(folder, 'last-message.md')
@@ -109,12 +177,14 @@ export function readDispatch(dir: string, stdout: string, stderr: string) {
 }
 
 export async function runAdapter(input: AdapterInput): Promise<AdapterResult> {
+  input.signal?.throwIfAborted()
   if (input.competitor.adapter === 'mock') return mock(input)
   const start = Date.now()
   const dir = await mkdtemp(join(realpathSync(tmpdir()), 'tank-output-'))
   try {
     const command = commandFor(input, dir)
     const { stdout, stderr, exitCode, error } = await execute(input, command, dir)
+    input.signal?.throwIfAborted()
     const parsed = command[0] === dispatch ? readDispatch(dir, stdout, stderr) : parseStream(stdout, stderr)
     if (input.competitor.adapter === 'codex' && input.competitor.binary) {
       parsed.responseText = readOutput(dir, 'last-message.md') || parsed.responseText

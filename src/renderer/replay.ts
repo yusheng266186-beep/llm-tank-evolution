@@ -1,9 +1,10 @@
 import type { ReplayData, ReplayFrame, TileDiff } from '../../server/types'
-import { makeWorld } from '../engine/world'
+import { DT, physics, RADIUS } from '../engine/types'
+import { bulletDamage, makeWorld } from '../engine/world'
 
 // 只在跨过变更帧时更新底图。倒放时按相反顺序恢复，同帧多次命中同一块砖也能还原。
-export function replayTerrain({ initialGrid, frames }: Pick<ReplayData, 'initialGrid' | 'frames'>) {
-  const world = makeWorld(initialGrid)
+export function replayTerrain({ initialGrid, frames, mode, modeConfig }: Pick<ReplayData, 'initialGrid' | 'frames' | 'mode' | 'modeConfig'>) {
+  const world = makeWorld(initialGrid, mode, modeConfig)
   const undo: TileDiff[] = []
   let cursor = -1
   function apply([c, r, tile, hp]: TileDiff) {
@@ -44,17 +45,34 @@ export function replayWorld(data: ReplayData) {
     const w = terrain(index)
     const frame = data.frames[index]
     w.tick = frame.tick
+    w.rulesVersion = data.rulesVersion ?? 1
+    w.rulesDelta = data.rulesDelta ?? []
+    w.scenario = { mapIndex: data.mapIndex, mapName: data.mapName, matchIndex: data.matchIndex,
+      totalMatches: data.totalMatches ?? data.matchIndex, maxTicks: data.maxTicks ?? 0,
+      timeLeftSec: data.maxTicks ? (data.maxTicks - frame.tick) * DT : null,
+      mutatorName: data.mutatorName, mutatorSummary: data.mutatorSummary }
+    if (frame.hill) {
+      const [x, y, radius, ownerBotId, contested, scores] = frame.hill
+      const interval = Math.ceil(w.modeConfig.hillShiftSec / DT)
+      Object.assign(w.hill, { active: true, x, y, radius, ownerBotId, ownerTeam: ownerBotId, contested, scores,
+        nextShiftTick: (Math.floor(frame.tick / interval) + 1) * interval })
+    }
     w.zone.active = data.rules.shrinking
     w.zone.radius = frame.zoneRadius
     w.pickups = frame.pickups.map(([type, x, y]) => ({ type, x, y }))
-    w.bullets = frame.bullets.map(([owner, x, y, vx, vy, bounces]) => ({
-      owner, x, y, vx, vy, bounces, botId: bots.get(owner)!.id, life: 0,
-    }))
+    w.bullets = frame.bullets.map(([owner, x, y, vx, vy, bounces]) => {
+      const { id: botId, team = botId } = bots.get(owner)!
+      return { owner, x, y, vx, vy, bounces, botId, team, life: 0, maxBounces: data.rules.bounces,
+        damage: bulletDamage(w, data.rules, team, bounces) }
+    })
     w.tanks = frame.tanks.map(([id, x, y, angle, turretAngle, hp, shield, rapid, cooldown, kills, flash, hit, say]) => {
-      const { id: botId, name, color } = bots.get(id)!
+      const { id: botId, name, color, role = 'normal', team = botId, radius = RADIUS } = bots.get(id)!
+      const maxHp = data.rules.maxHp * (role === 'boss' ? w.modeConfig.bossHpMultiplier : 1)
       return {
-        id, botId, name, color, x, y, angle, turretAngle, hp, shield: !!shield, rapid, cooldown,
-        kills, flash, hit, say, speechTime: say ? 1 : 0, maxHp: data.rules.maxHp, vx: 0, vy: 0, trackDistance: 0,
+        id, botId, name, color, role, team, radius, hillScore: w.hill.scores[botId] ?? 0,
+        shieldRegen: role === 'boss' ? w.modeConfig.bossShieldRegenSec - frame.tick * DT % w.modeConfig.bossShieldRegenSec : 0,
+        recoil: flash / physics.recoilSec, x, y, angle, turretAngle, hp, shield: !!shield, rapid, cooldown,
+        kills, flash, hit, say, speechTime: say ? 1 : 0, maxHp, vx: 0, vy: 0, trackDistance: 0,
       }
     })
     return w

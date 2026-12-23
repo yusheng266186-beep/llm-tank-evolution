@@ -1,8 +1,11 @@
 import { readdir, readFile, realpath } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import type { IncomingMessage } from 'node:http'
+import { dirname, join, resolve } from 'node:path'
 import type { Connect, Plugin } from 'vite'
-import { leagueId, runSeason } from './orchestrator'
-import type { AgentArchive, Season, SeasonSummary } from './types'
+import { initLeague, leagueId, replace, validateConfig, type Options } from './config'
+import { liveHub } from './liveHub'
+import { runSeason } from './orchestrator'
+import type { AgentArchive, LeagueConfig, Season, SeasonSummary } from './types'
 
 const missing = (err: unknown) => (err as NodeJS.ErrnoException).code === 'ENOENT'
 
@@ -23,9 +26,9 @@ async function listSeasons(root: string) {
     if (!entry.isDirectory() || !leagueId.test(entry.name)) continue
     const text = await read(join(root, entry.name, 'season.json'), true)
     if (!text) continue
-    const { id, createdAt, finishedAt, config, rounds }: Season = JSON.parse(text)
+    const { id, createdAt, finishedAt, stoppedAt, config, rounds }: Season = JSON.parse(text)
     summaries.push({
-      id, createdAt, finishedAt: finishedAt ?? null, roundsCount: rounds.length,
+      id, createdAt, finishedAt: finishedAt ?? null, ...(stoppedAt && { stoppedAt }), roundsCount: rounds.length,
       matchesCount: rounds.reduce((sum, r) => sum + r.matches.length, 0),
       competitors: config.competitors, isMock: config.competitors.every(c => c.adapter === 'mock'),
     })
@@ -41,8 +44,35 @@ async function agentFiles(dir: string): Promise<AgentArchive> {
   return { meta: meta ? JSON.parse(meta) : null, prompt, reflection, response, notes, botCode, playedCode, diff, rawStream }
 }
 
-export function leagueMiddleware(directory = resolve('league/seasons')): Connect.NextHandleFunction {
-  let running = false
+async function body(req: IncomingMessage) {
+  let raw = ''
+  req.setEncoding('utf8')
+  for await (const chunk of req) {
+    raw += chunk
+    if (raw.length > 2 ** 20) throw new RangeError('请求内容过长')
+  }
+  let data
+  try { data = JSON.parse(raw) }
+  catch { throw new RangeError('请求需要有效的 JSON') }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new RangeError('需要 JSON 对象')
+  return data
+}
+
+// 网页可以调整联赛配置，外部可执行文件和自定义命令只允许由本地配置指定。
+function checkCommands(current: LeagueConfig, next: LeagueConfig) {
+  for (const c of next.competitors) {
+    const old = current.competitors.find(item => item.id === c.id)
+    if (c.cmd !== old?.cmd || c.binary !== old?.binary || JSON.stringify(c.args) !== JSON.stringify(old?.args)
+      || (c.adapter === 'command' && old?.adapter !== 'command') || (c.binary && c.adapter !== old?.adapter)) {
+      throw new RangeError('请在本地配置文件中修改 CLI 命令')
+    }
+    if ([c.model, c.effort].some(v => v && (v.startsWith('-') || /[\r\n\0"]/.test(v)))) {
+      throw new RangeError('模型或推理档位不合法')
+    }
+  }
+}
+
+export function leagueMiddleware(directory = resolve('league/seasons'), hub = liveHub): Connect.NextHandleFunction {
   return async (req, res, next) => {
     const [path, query] = req.url!.split(/\?(.*)/s, 2)
     if (!/^\/api\/league(?:\/|$)/.test(path)) return next()
@@ -52,18 +82,56 @@ export function leagueMiddleware(directory = resolve('league/seasons')): Connect
     }
 
     const demo = path === '/api/league/mock-demo'
-    if (req.method !== (demo ? 'POST' : 'GET')) return send({ error: '请求方法不支持' }, 405)
+    const live = path.match(/^\/api\/league\/live\/(stream|state|start|stop)$/)?.[1]
+    const config = path === '/api/league/config'
+    const chronicle = path.match(/^\/api\/league\/seasons\/([^/]+)\/chronicle$/)
+    const methods = config ? ['GET', 'PUT'] : chronicle ? ['PUT'] : demo || live === 'start' || live === 'stop' ? ['POST'] : ['GET']
+    if (!methods.includes(req.method!)) return send({ error: '请求方法不支持' }, 405)
     try {
-      if (demo) {
-        if (running) return send({ error: '演示赛季正在生成，请稍候' }, 409)
-        running = true
-        try {
-          const id = 'demo-' + Date.now()
-          await runSeason({ season: id, rounds: 3, matches: 4, mock: true, evalOnly: false })
+      const origin = req.headers?.origin
+      if (req.method !== 'GET' && origin && origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host) {
+        return send({ error: '仅允许同源写入' }, 403)
+      }
+      if (live === 'stream') return hub.subscribe(res)
+      if (live === 'state') return send(hub.state)
+      if (live === 'stop') {
+        hub.stop()
+        return send(hub.state)
+      }
+      if (demo || live === 'start') {
+        const input = demo ? { rounds: 3, matches: 4, mock: true, fastMock: true } : await body(req)
+        if (hub.state.running) return send({ error: '已有赛季运行中' }, 409)
+        const { mode, rounds = 1, matches, mock = true, agents, rules, modeConfig, fastMock = false } = input
+        if (typeof mock !== 'boolean' || typeof fastMock !== 'boolean') throw new RangeError('mock 与 fastMock 必须为布尔值')
+        const id = input.season ?? input.seasonId ?? ((demo ? 'demo-' : 'live-') + Date.now())
+        const options: Options = { season: id, mode, rounds, matches, agents, rules, modeConfig, mock, fastMock, evalOnly: false }
+        const task = runSeason(options, directory, hub)
+        if (demo) {
+          await task
           return send({ id })
-        } finally {
-          running = false
         }
+        void task.catch(error => console.error('直播赛季失败', error))
+        return send({ id, seasonId: id }, 202)
+      }
+      if (config) {
+        if (req.method === 'GET') return send(initLeague(directory))
+        const next = validateConfig(await body(req))
+        checkCommands(initLeague(directory), next)
+        replace(join(dirname(directory), 'config.json'), JSON.stringify(next, null, 2) + '\n')
+        return send(next)
+      }
+      if (chronicle) {
+        const id = decodeURIComponent(chronicle[1])
+        if (!leagueId.test(id)) throw new RangeError('赛季 ID 不合法')
+        const data = await body(req)
+        const text = data.chronicle ?? data.content
+        if (typeof text !== 'string') throw new RangeError('实录内容必须为字符串')
+        const dir = join(await realpath(directory), id)
+        await read(join(dir, 'season.json'))
+        const file = join(dir, 'observer-chronicle.md')
+        await read(file, true)
+        replace(file, text)
+        return send({ id, chronicle: text })
       }
 
       const list = path === '/api/league/seasons'
@@ -99,7 +167,8 @@ export function leagueMiddleware(directory = resolve('league/seasons')): Connect
             chronicle: await read(join(season, 'observer-chronicle.md')) })
       }
     } catch (err) {
-      if (err instanceof URIError || err instanceof RangeError) return send({ error: '档案路径不合法' }, 400)
+      if (err instanceof RangeError) return send({ error: err.message }, 400)
+      if (err instanceof URIError) return send({ error: '档案路径不合法' }, 400)
       if (missing(err) && !demo) {
         if (path === '/api/league/seasons') return send([])
         return send({ error: '未找到指定的赛季或档案文件' }, 404)

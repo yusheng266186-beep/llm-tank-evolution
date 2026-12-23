@@ -68,7 +68,7 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
       {summary && <div className="season-info">
         <span className="badge">{summary.isMock ? '模拟赛' : '联赛'}</span>
         <span>{summary.competitors.length} 车 · {summary.matchesCount} 局</span>
-        <span>{summary.finishedAt ? '已归档' : '进行中'}</span>
+        <span>{summary.stoppedAt ? '已停止' : summary.finishedAt ? '已归档' : '进行中'}</span>
       </div>}
       <button className="primary wide" onClick={generate} disabled={busy || !list.data}>
         <FlaskConical/>{busy ? '正在生成赛季…' : '生成 3 轮模拟演示'}

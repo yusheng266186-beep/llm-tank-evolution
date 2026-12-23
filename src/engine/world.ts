@@ -1,5 +1,7 @@
+import { mapSources, presets } from './maps'
 import {
-  COLS, DT, HEIGHT, RADIUS, ROWS, TILE, WIDTH,
+  COLS, DT, HEIGHT, RADIUS, ROWS, TILE, WIDTH, gameModes, physics, tiles,
+  type GameMode, type ModeConfig, type ScenarioInfo,
   type Bot, type Bullet, type Command, type Grid, type Item, type Point,
   type SandboxRules, type State, type Tank, type Tile, type World,
 } from './types'
@@ -16,9 +18,18 @@ export function report(w: World, text: string, color?: string) {
   w.reports.length = Math.min(w.reports.length, 40)
 }
 
-export function makeWorld(map: Grid): World {
+export function makeWorld(map: Grid, mode: GameMode = 'ffa', config: Partial<ModeConfig> = {},
+  info: Partial<ScenarioInfo> = {}): World {
+  const modeConfig = { ...gameModes[mode].modeConfig, ...config }
+  const mapIndex = info.mapIndex ?? mapSources.get(map) ?? -1
+  const scenario: ScenarioInfo = { mapIndex, mapName: presets[mapIndex] ?? '自定义地图', matchIndex: 1, totalMatches: 1,
+    maxTicks: 0, timeLeftSec: info.maxTicks ? info.maxTicks * DT : null, ...info }
   return {
-    tick: 0, grid: map.map(row => row.slice()), durability: map.map(row => row.map(() => 3)),
+    mode, modeConfig, scenario, rulesVersion: 1, rulesDelta: [],
+    hill: { active: mode === 'koth', x: WIDTH / 2, y: HEIGHT / 2, radius: modeConfig.hillRadius,
+      ownerBotId: null, ownerTeam: null, contested: false, scores: Object.create(null),
+      targetScore: modeConfig.targetScore, nextShiftTick: Math.ceil(modeConfig.hillShiftSec / DT) },
+    tick: 0, grid: map.map(row => row.slice()), durability: map.map(row => row.map(tile => tile === tiles.brick ? tiles.brickMaxHp : 0)),
     tanks: [], bullets: [], particles: [], tracks: [], reports: [], nextId: 1, revision: 0, contested: false,
     pickups: [], zone: { active: false, x: WIDTH / 2, y: HEIGHT / 2, radius: Math.hypot(WIDTH, HEIGHT) / 2 },
   }
@@ -51,17 +62,18 @@ export function walls(grid: Grid, p: Point, radius: number, resolve: boolean) {
 }
 
 // 直接落在鼠标位置。墙内或重叠时才找最近的空格。
-export function landing(w: World, point: Point, ignore?: Tank) {
-  const target = { x: clamp(point.x, RADIUS, WIDTH - RADIUS), y: clamp(point.y, RADIUS, HEIGHT - RADIUS) }
-  const free = (p: Point) => !w.tanks.some(t => t !== ignore && t.hp > 0 && distance(p, t) < 2 * RADIUS)
-  if (!walls(w.grid, target, RADIUS, false) && free(target)) return target
+export function landing(w: World, point: Point, ignore?: Tank, radius = ignore?.radius ?? RADIUS) {
+  const target = { x: clamp(point.x, radius, WIDTH - radius), y: clamp(point.y, radius, HEIGHT - radius) }
+  const free = (p: Point) => !w.tanks.some(t => t !== ignore && t.hp > 0 && distance(p, t) < radius + t.radius)
+  if (!walls(w.grid, target, radius, false) && free(target)) return target
   let nearest: Point | undefined, best = Infinity
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if (solid(w.grid[r][c])) continue
       const p = { x: (c + .5) * TILE, y: (r + .5) * TILE }
       const d = distance(p, point)
-      if (d < best && free(p)) {
+      if (d < best && p.x >= radius && p.y >= radius && p.x <= WIDTH - radius && p.y <= HEIGHT - radius
+        && free(p) && !walls(w.grid, p, radius, false)) {
         nearest = p
         best = d
       }
@@ -72,11 +84,11 @@ export function landing(w: World, point: Point, ignore?: Tank) {
 
 export function paint(w: World, c: number, r: number, tile: Tile) {
   const old = w.grid[r][c]
-  if (old === tile && (tile !== 2 || w.durability[r][c] === 3)) return
+  if (old === tile && (tile !== 2 || w.durability[r][c] === tiles.brickMaxHp)) return
   w.grid[r][c] = tile
   if (solid(tile)) {
     for (const t of w.tanks) {
-      if (t.hp <= 0 || !walls(w.grid, t, RADIUS, false)) continue
+      if (t.hp <= 0 || !walls(w.grid, t, t.radius, false)) continue
       const p = landing(w, t, t)
       if (!p) {
         w.grid[r][c] = old
@@ -86,12 +98,16 @@ export function paint(w: World, c: number, r: number, tile: Tile) {
       Object.assign(t, p)
     }
   }
-  w.durability[r][c] = 3
+  w.durability[r][c] = tile === tiles.brick ? tiles.brickMaxHp : 0
   w.revision++
 }
 
-export function spawn(w: World, bot: Bot, rules: SandboxRules, point: Point) {
-  const p = landing(w, point)
+export function spawn(w: World, bot: Bot, rules: SandboxRules, point: Point,
+  boss = w.mode === 'boss' && !w.tanks.some(t => t.role === 'boss' && t.hp > 0)) {
+  const role = boss ? 'boss' : w.mode === 'boss' ? 'hunter' : 'normal'
+  const radius = boss ? w.modeConfig.bossRadius : RADIUS
+  const maxHp = rules.maxHp * (boss ? w.modeConfig.bossHpMultiplier : 1)
+  const p = landing(w, point, undefined, radius)
   if (!p) {
     report(w, '战场已满，空降失败')
     return
@@ -99,18 +115,26 @@ export function spawn(w: World, bot: Bot, rules: SandboxRules, point: Point) {
   const angle = Math.atan2(HEIGHT / 2 - p.y, WIDTH / 2 - p.x)
   const tank: Tank = {
     ...p, id: w.nextId++, botId: bot.id, name: bot.name, color: bot.color,
-    angle, turretAngle: angle, vx: 0, vy: 0, hp: rules.maxHp, maxHp: rules.maxHp,
-    cooldown: .35, rapid: 0, shield: false, kills: 0, flash: 0, hit: 0, say: '', speechTime: 0, trackDistance: 0,
+    angle, turretAngle: angle, vx: 0, vy: 0, hp: maxHp, maxHp,
+    role, radius, team: boss ? 'boss' : role === 'hunter' ? 'hunters' : bot.id,
+    shieldRegen: boss ? w.modeConfig.bossShieldRegenSec : 0, hillScore: 0, recoil: 0,
+    cooldown: physics.spawnCooldownSec, rapid: 0, shield: boss, kills: 0, flash: 0, hit: 0, say: '', speechTime: 0, trackDistance: 0,
   }
+  if (w.hill.active) tank.hillScore = w.hill.scores[bot.id] ??= 0
   w.tanks.push(tank)
   return tank
 }
 
 export function getState(w: World, self: Tank, rules: SandboxRules): State {
+  const ally = (t: Tank) => t.team === self.team && (w.mode === 'boss' || !rules.friendlyFire)
   const visible = (p: Point) => !rules.vision || distance(self, p) <= rules.vision
   return {
-    tick: w.tick, dt: DT, arena: { width: WIDTH, height: HEIGHT, tileSize: TILE, cols: COLS, rows: ROWS, grid: w.grid },
-    zone: w.zone, self, enemies: w.tanks.filter(t => t.hp > 0 && t !== self && (rules.friendlyFire || t.botId !== self.botId) && visible(t)),
+    mode: w.mode, modeConfig: w.modeConfig, scenario: w.scenario, hill: w.hill,
+    rulesVersion: w.rulesVersion, rulesDelta: w.rulesDelta, constants: { ...physics, ...w.modeConfig },
+    tick: w.tick, dt: DT, arena: { width: WIDTH, height: HEIGHT, tileSize: TILE, cols: COLS, rows: ROWS, grid: w.grid,
+      durability: w.durability, tiles: { ...tiles, mudSpeedScale: w.modeConfig.mudSpeedScale } },
+    allies: w.tanks.filter(t => t.hp > 0 && t !== self && ally(t)),
+    zone: w.zone, self, enemies: w.tanks.filter(t => t.hp > 0 && t !== self && !ally(t) && visible(t)),
     bullets: w.bullets.filter(visible), pickups: w.pickups.filter(visible), rules,
   }
 }
@@ -151,16 +175,16 @@ function hurt(w: World, t: Tank, damage: number, bullet?: Bullet) {
 }
 
 function shift(w: World, t: Tank, dx: number, dy: number) {
-  t.x = clamp(t.x + dx, RADIUS, WIDTH - RADIUS)
-  t.y = clamp(t.y + dy, RADIUS, HEIGHT - RADIUS)
-  walls(w.grid, t, RADIUS, true)
+  t.x = clamp(t.x + dx, t.radius, WIDTH - t.radius)
+  t.y = clamp(t.y + dy, t.radius, HEIGHT - t.radius)
+  walls(w.grid, t, t.radius, true)
 }
 
 function drive(w: World, t: Tank, cmd: Command, rules: SandboxRules) {
   const tile = w.grid[Math.floor(t.y / TILE)][Math.floor(t.x / TILE)]
-  const speed = rules.tankSpeed * (tile === 3 ? .55 : tile === 4 ? 1.45 : 1) * (cmd.move ?? 0)
-  t.angle = (t.angle + (cmd.turn ?? 0) * DT * 3.8) % (2 * Math.PI)
-  const max = 6.5 * DT
+  const speed = rules.tankSpeed * (tile === tiles.mud ? w.modeConfig.mudSpeedScale : tile === tiles.boost ? tiles.boostSpeedScale : 1) * (cmd.move ?? 0)
+  t.angle = (t.angle + (cmd.turn ?? 0) * DT * physics.chassisTurnRate) % (2 * Math.PI)
+  const max = physics.turretTurnRate * DT
   t.turretAngle += cmd.aimAngle === undefined ? (cmd.turretTurn ?? 0) * max : clamp(angleDiff(cmd.aimAngle, t.turretAngle), -max, max)
   const { x, y } = t
   shift(w, t, Math.cos(t.angle) * speed * DT, Math.sin(t.angle) * speed * DT)
@@ -172,25 +196,40 @@ function drive(w: World, t: Tank, cmd: Command, rules: SandboxRules) {
     t.trackDistance = 0
   }
   for (const k of ['flash', 'hit', 'cooldown', 'rapid', 'speechTime'] as const) t[k] = Math.max(0, t[k] - DT)
+  t.recoil = Math.max(0, t.recoil - DT / physics.recoilSec)
+  if (t.role === 'boss') {
+    t.shieldRegen -= DT
+    if (t.shieldRegen < 1e-9) {
+      t.shieldRegen = w.modeConfig.bossShieldRegenSec
+      t.shield = true
+    }
+  }
   if (cmd.say) {
     t.say = cmd.say
     t.speechTime = 1.9
   }
   if (cmd.fire && t.cooldown <= 0) {
-    t.flash = .14
-    t.cooldown = rules.cooldown * (t.rapid > 0 ? .5 : 1)
+    t.recoil = 1
+    t.flash = physics.recoilSec
+    t.cooldown = rules.cooldown * (t.rapid > 0 ? physics.rapidCooldownScale : 1)
     const dx = Math.cos(t.turretAngle), dy = Math.sin(t.turretAngle)
     w.bullets.push({
-      x: t.x + dx * (RADIUS - 1), y: t.y + dy * (RADIUS - 1), owner: t.id, botId: t.botId,
-      vx: dx * rules.bulletSpeed, vy: dy * rules.bulletSpeed, bounces: 0, life: 5,
+      x: t.x + dx * (t.radius - physics.muzzleInset), y: t.y + dy * (t.radius - physics.muzzleInset), owner: t.id, botId: t.botId,
+      vx: dx * rules.bulletSpeed, vy: dy * rules.bulletSpeed, bounces: 0, life: physics.bulletLifeSec,
+      team: t.team, damage: bulletDamage(w, rules, t.team, 0), maxBounces: rules.bounces,
     })
     w.observer?.shot(t, w.bullets[w.bullets.length - 1])
   }
 }
 
+export function bulletDamage(w: World, rules: SandboxRules, team: string, bounces: number) {
+  const base = rules.damage * (w.mode === 'boss' && team === 'boss' ? w.modeConfig.bossDamageMultiplier : 1)
+  return base * (1 + bounces * w.modeConfig.ricochetDamageBonus)
+}
+
 function advanceBullet(w: World, b: Bullet, rules: SandboxRules) {
   b.life -= DT
-  const steps = Math.ceil(rules.bulletSpeed * DT / 4)
+  const steps = Math.ceil(rules.bulletSpeed * DT / physics.bulletStep)
   for (let i = 0; i < steps; i++) {
     const x = b.x + b.vx * DT / steps, y = b.y + b.vy * DT / steps
     const c = Math.floor(x / TILE), r = Math.floor(y / TILE)
@@ -206,8 +245,10 @@ function advanceBullet(w: World, b: Bullet, rules: SandboxRules) {
         return false
       }
       burst(w, b, 5, '#e79839', 3)
-      if (b.bounces >= rules.bounces) return false
+      if (b.bounces >= b.maxBounces) return false
       b.bounces++
+      b.damage = bulletDamage(w, rules, b.team, b.bounces)
+      w.observer?.bounce?.(b, x, y)
       const oldC = Math.floor(b.x / TILE), oldR = Math.floor(b.y / TILE)
       const hitX = boundaryX || (oldC !== c && solid(w.grid[oldR][c]))
       const hitY = boundaryY || (oldR !== r && solid(w.grid[r][oldC]))
@@ -215,12 +256,15 @@ function advanceBullet(w: World, b: Bullet, rules: SandboxRules) {
       if (hitY || !hitX) b.vy *= -1
       continue
     }
+    // 将车心投影到本段弹道，擦过圆周时也能命中。
+    const dx = x - b.x, dy = y - b.y
     b.x = x
     b.y = y
     for (const t of w.tanks) {
-      if (!t.hp || t.id === b.owner || (!rules.friendlyFire && t.botId === b.botId)) continue
-      if (distance(t, b) < RADIUS + 3) {
-        hurt(w, t, rules.damage, b)
+      if (!t.hp || t.id === b.owner || ((w.mode === 'boss' || !rules.friendlyFire) && t.team === b.team)) continue
+      const u = clamp(((x - t.x) * dx + (y - t.y) * dy) / (dx * dx + dy * dy), 0, 1)
+      if (Math.hypot(x - u * dx - t.x, y - u * dy - t.y) <= t.radius + physics.bulletRadius) {
+        hurt(w, t, b.damage, b)
         return false
       }
     }
@@ -240,32 +284,34 @@ export function dropItem(w: World, type: Item, p: Point) {
 
 export function step(w: World, rules: SandboxRules, commands: Map<number, Command>, dragging?: number) {
   w.tick++
-  if (w.zone.active) w.zone.radius = Math.max(55, w.zone.radius - DT * 6)
+  if (w.scenario.maxTicks) w.scenario.timeLeftSec = Math.max(0, w.scenario.maxTicks - w.tick) * DT
+  if (w.zone.active) w.zone.radius = Math.max(physics.zoneMinRadius, w.zone.radius - DT * w.modeConfig.zoneShrinkRate)
   const alive = w.tanks.filter(t => t.hp > 0)
   for (const t of alive) drive(w, t, t.id === dragging ? {} : commands.get(t.id) ?? {}, rules)
   for (let i = 0; i < alive.length; i++) {
     const t = alive[i]
     for (let j = 0; j < i; j++) {
       const b = alive[j], d = distance(t, b)
-      if (d >= RADIUS * 2) continue
-      const force = (2 * RADIUS - d) * .56
+      if (d >= t.radius + b.radius) continue
+      const force = (t.radius + b.radius - d) * physics.separation
       const dx = d ? (t.x - b.x) / d * force : force, dy = d ? (t.y - b.y) / d * force : 0
       shift(w, t, dx, dy)
       shift(w, b, -dx, -dy)
     }
     w.pickups = w.pickups.filter(p => {
-      if (distance(t, p) > RADIUS + 12) return true
-      if (p.type === 'heal') t.hp = Math.min(t.maxHp, t.hp + t.maxHp * .4)
-      if (p.type === 'rapid') t.rapid = 8
+      if (distance(t, p) > t.radius + physics.pickupRadius) return true
+      if (p.type === 'heal') t.hp = Math.min(t.maxHp, t.hp + t.maxHp * physics.healRatio)
+      if (p.type === 'rapid') t.rapid = physics.rapidDurationSec
       if (p.type === 'shield') t.shield = true
       w.observer?.pickup(t, p.type)
       report(w, t.name + ' 拾取了' + itemNames[p.type], t.color)
       burst(w, t, 9, t.color, 3)
       return false
     })
-    if (w.zone.active && distance(w.zone, t) > w.zone.radius) hurt(w, t, 8 * DT)
+    if (w.zone.active && distance(w.zone, t) > w.zone.radius) hurt(w, t, w.modeConfig.zoneDamagePerSec * DT)
   }
   w.bullets = w.bullets.filter(b => advanceBullet(w, b, rules))
+  if (w.hill.active) updateHill(w, rules)
   w.tracks = w.tracks.filter(p => (p.life -= DT) > 0)
   w.particles = w.particles.filter(p => {
     p.x += p.vx * DT
@@ -274,8 +320,59 @@ export function step(w: World, rules: SandboxRules, commands: Map<number, Comman
     p.vy *= .94
     return (p.life -= DT) > 0
   })
-  if (rules.autoPickups && w.tick % 600 === 0) {
+  if (rules.autoPickups && w.tick % (physics.pickupIntervalSec / DT) === 0) {
     const p = landing(w, { x: Math.random() * WIDTH, y: Math.random() * HEIGHT })
     if (p) dropItem(w, (['heal', 'rapid', 'shield'] as const)[Math.floor(Math.random() * 3)], p)
   }
+}
+
+function updateHill(w: World, rules: SandboxRules) {
+  const h = w.hill
+  const interval = Math.ceil(w.modeConfig.hillShiftSec / DT)
+  if (w.tick >= h.nextShiftTick) {
+    const locations = [[14, 9], [7, 5], [21, 13], [7, 13], [21, 5]]
+    const [x, y] = locations[Math.floor(w.tick / interval) % locations.length]
+    const p = landing(w, { x: x * TILE, y: y * TILE })
+    if (p) Object.assign(h, p)
+    h.nextShiftTick += interval
+    report(w, '能量据点转移')
+  }
+  const inside = w.tanks.filter(t => t.hp > 0 && distance(t, h) <= h.radius)
+  h.contested = inside.some(t => t !== inside[0] && (rules.friendlyFire || t.team !== inside[0].team))
+  const owner = h.contested ? undefined : inside[0]
+  h.ownerTeam = owner?.team ?? null
+  h.ownerBotId = owner?.botId ?? null
+  if (!owner) return
+  const score = owner.hillScore + w.modeConfig.kothPointsPerSec * DT
+  const exact = Math.abs(score - Math.round(score)) < 1e-9 ? Math.round(score) : score
+  h.scores[owner.botId] = score >= h.targetScore - 1e-9 ? h.targetScore : exact
+  for (const t of w.tanks) if (t.botId === owner.botId) t.hillScore = h.scores[owner.botId]
+}
+
+export function teamCount(w: World, rules: SandboxRules, live: Tank[]) {
+  return w.mode !== 'boss' && rules.friendlyFire ? live.length : new Set(live.map(t => t.team)).size
+}
+
+export function hillWon(w: World) {
+  return w.hill.active && w.tanks.some(t => t.hillScore >= w.hill.targetScore)
+}
+
+// 网页和联赛共用胜负顺序。联军全员共享胜场，限时双方仍在则平局。
+export function outcome(w: World, survival: (t: Tank) => number = () => 0) {
+  const live = w.tanks.filter(t => t.hp > 0)
+  const boss = w.mode === 'boss'
+  const byScore = w.hill.active && (hillWon(w) || (w.scenario.maxTicks > 0 && w.tick >= w.scenario.maxTicks))
+  const winningTeam = boss && new Set(live.map(t => t.team)).size === 1 ? live[0].team : null
+  const compare = (a: Tank, b: Tank) => {
+    if (boss) return Number(b.team === winningTeam) - Number(a.team === winningTeam)
+    const alive = Number(b.hp > 0) - Number(a.hp > 0)
+    const strength = b.kills - a.kills || b.hp - a.hp
+    if (byScore) return b.hillScore - a.hillScore || alive || strength
+    return alive || (a.hp ? strength : survival(b) - survival(a))
+  }
+  const sorted = [...w.tanks].sort(compare)
+  const tie = sorted[1] && sorted[0].botId !== sorted[1].botId && compare(sorted[0], sorted[1]) === 0
+  const winners = boss ? w.tanks.filter(t => t.team === winningTeam)
+    : (byScore || live.length) && !tie ? sorted.slice(0, 1) : []
+  return { winners, sorted, compare }
 }

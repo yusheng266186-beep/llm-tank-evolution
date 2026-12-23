@@ -116,7 +116,7 @@ export function BotDrawer({ game, refresh, copy, copied, close }: Props) {
         const live = tanks.filter(t => t.hp > 0)
         const kills = tanks.reduce((sum, t) => sum + t.kills, 0)
         const hp = Math.ceil(live.reduce((sum, t) => sum + t.hp, 0))
-        const max = game.rules.maxHp * Math.max(1, live.length)
+        const max = live.reduce((sum, t) => sum + t.maxHp, 0) || game.rules.maxHp
         const runners = (live.length ? live : tanks).map(t => game.runners.get(t.id)!)
         const errors = [...new Set(runners.map(r => r.error).filter(Boolean))].join('\n')
         const timeouts = runners.reduce((sum, r) => sum + r.timeouts, 0)

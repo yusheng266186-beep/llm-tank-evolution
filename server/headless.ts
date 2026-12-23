@@ -1,12 +1,14 @@
 import { makeMap, presets, spawns } from '../src/engine/maps'
-import { addStartingItems, getState, makeWorld, report, spawn, step, updateZone } from '../src/engine/world'
+import { addStartingItems, getState, hillWon, makeWorld, outcome, report, spawn, step, teamCount, updateZone } from '../src/engine/world'
 import type { Bot, Command, Report, Tank, World } from '../src/engine/types'
-import { roundTo, Telemetry } from './telemetry'
-import type { LeagueConfig, MatchSummary, ReplayData, ReplayFrame, RoundTelemetry, TileDiff } from './types'
+import { roundEnvironment, roundTo, Telemetry } from './telemetry'
+import type { BattleChatter, LeagueConfig, MatchSummary, ReplayData, ReplayFrame, RoundEnvironment, RoundTelemetry, TileDiff } from './types'
 import { WorkerRunner } from './workerPool'
 
 function frame(w: World, tileDiffs: TileDiff[]): ReplayFrame {
+  const h = w.hill
   return {
+    hill: h.active ? [h.x, h.y, h.radius, h.ownerBotId, h.contested, { ...h.scores }] : undefined,
     tick: w.tick, zoneRadius: roundTo(w.zone.radius), tileDiffs,
     tanks: w.tanks.map(t => [t.id, roundTo(t.x), roundTo(t.y), roundTo(t.angle, 4), roundTo(t.turretAngle, 4),
       roundTo(t.hp), Number(t.shield), roundTo(t.rapid), roundTo(t.cooldown), t.kills,
@@ -16,10 +18,8 @@ function frame(w: World, tileDiffs: TileDiff[]): ReplayFrame {
   }
 }
 
-function standings(tanks: Tank[], survival: (t: Tank) => number) {
-  const compare = (a: Tank, b: Tank) => Number(b.hp > 0) - Number(a.hp > 0)
-    || (a.hp ? b.kills - a.kills || b.hp - a.hp : survival(b) - survival(a))
-  const sorted = [...tanks].sort(compare)
+export function standings(w: World, survival: (t: Tank) => number) {
+  const { sorted, compare, winners } = outcome(w, survival)
   const rows: MatchSummary['standings'] = []
   let i = 0
   while (i < sorted.length) {
@@ -30,31 +30,52 @@ function standings(tanks: Tank[], survival: (t: Tank) => number) {
       end++
     }
     for (const t of sorted.slice(i, end)) {
-      rows.push({ botId: t.botId, rank: i + 1, points: score / (end - i) + t.kills,
+      let points = score / (end - i) + t.kills
+      if (w.mode === 'boss') {
+        points = t.kills
+        if (winners.includes(t)) points += t.role === 'boss' ? sorted.length : 2 + Number(t.hp > 0)
+      }
+      rows.push({ botId: t.botId, rank: i + 1, points, role: t.role, team: t.team, hillScore: roundTo(t.hillScore),
         kills: t.kills, hp: roundTo(t.hp), survivalTicks: survival(t) })
     }
     i = end
   }
-  return rows
+  return { rows, winners }
+}
+
+interface MatchUpdates {
+  signal?: AbortSignal
+  match?: (index: number) => void
+  result?: (summary: MatchSummary) => void
+  chatter?: (msg: BattleChatter) => void
 }
 
 // 各车读取同一物理帧。每局单独交付录像，不在内存中积攒整个赛季。
 export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: number,
-  saveReplay: (data: ReplayData) => Promise<void> | void): Promise<RoundTelemetry> {
-  const { rules, mapIndices, maxTicks } = config
-  const telemetry = new Telemetry(bots)
+  saveReplay: (data: ReplayData) => Promise<void> | void, previous?: RoundEnvironment,
+  liveUpdates: MatchUpdates = {}): Promise<RoundTelemetry> {
+  const environment = roundEnvironment(config, round, previous)
+  const { rules, mode, modeConfig, mapIndices, maxTicks, mutatorName, mutatorSummary, rulesVersion, environmentDelta } = environment
+  const telemetry = new Telemetry(bots, liveUpdates.chatter)
+  const { signal } = liveUpdates
   const matches: MatchSummary[] = []
   for (let n = 0; n < config.matches; n++) {
+    signal?.throwIfAborted()
     const matchIndex = n + 1
+    liveUpdates.match?.(matchIndex)
     const mapIndex = mapIndices[n % mapIndices.length]
     const mapName = presets[mapIndex]
     const initialGrid = makeMap(mapIndex)
-    const w = makeWorld(initialGrid)
+    const scenario = { mapIndex, mapName, matchIndex, totalMatches: config.matches, maxTicks, mutatorName, mutatorSummary }
+    const w = makeWorld(initialGrid, mode, modeConfig, scenario)
+    w.rulesVersion = rulesVersion
+    w.rulesDelta = environmentDelta
     updateZone(w, rules)
     if (rules.autoPickups) addStartingItems(w)
+    const offset = mode === 'boss' ? Math.floor(n / bots.length) : n
     for (const [i, bot] of bots.entries()) {
-      const point = spawns[((i + n) % bots.length) % spawns.length]
-      if (!spawn(w, bot, rules, point)) throw new Error(`${mapName} 无法放置 ${bot.name}`)
+      const point = spawns[((i + offset) % bots.length) % spawns.length]
+      if (!spawn(w, bot, rules, point, mode === 'boss' && i === n % bots.length)) throw new Error(`${mapName} 无法放置 ${bot.name}`)
     }
     const commands = new Map<number, Command>()
     const { events, afterStep, lookup } = telemetry.track(w, matchIndex, commands)
@@ -72,7 +93,8 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
     const runners = new Map(w.tanks.map((t, i) => [t.id, new WorkerRunner(bots[i].code)]))
     try {
       let live = w.tanks
-      while (w.tick < maxTicks && (live.length > 1 || (bots.length === 1 && live.length))) {
+      while (w.tick < maxTicks && !hillWon(w) && (teamCount(w, rules, live) > 1 || (bots.length === 1 && live.length))) {
+        signal?.throwIfAborted()
         await Promise.all(live.map(async t => {
           commands.set(t.id, await runners.get(t.id)!.run(getState(w, t, rules)))
         }))
@@ -85,21 +107,25 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
         }
       }
       if (w.tick % 3) frames.push(frame(w, patches))
-      const rows = standings(w.tanks, t => lookup.get(t.id)!.deathTick || w.tick)
-      const winner = live.length && rows[1]?.rank !== 1 ? live.find(t => t.botId === rows[0].botId) : undefined
-      report(w, winner ? winner.name + ' 获胜' : '本局平局', winner?.color)
+      signal?.throwIfAborted()
+      const { rows, winners } = standings(w, t => lookup.get(t.id)!.deathTick || w.tick)
+      const winnerBotIds = winners.map(t => t.botId)
+      report(w, winners.length ? winners.map(t => t.name).join('、') + ' 获胜' : '本局平局', winners[0]?.color)
       for (const tank of w.tanks) {
         const row = rows.find(r => r.botId === tank.botId)!
-        telemetry.finishTank(tank, runners.get(tank.id)!, row.points, tank === winner)
+        telemetry.finishTank(tank, runners.get(tank.id)!, row.points, winners.includes(tank), mapName)
       }
-      const summary = { matchIndex, mapIndex, mapName, durationTicks: w.tick,
-        winnerBotId: winner?.botId ?? null, standings: rows }
+      const summary = { matchIndex, mapIndex, mapName, durationTicks: w.tick, winnerBotIds,
+        winnerBotId: winnerBotIds[0] ?? null, standings: rows }
       matches.push(summary)
-      await saveReplay({ ...summary, rules, initialGrid, reports, frames,
-        bots: w.tanks.map(t => ({ tankId: t.id, id: t.botId, name: t.name, color: t.color })) })
+      await saveReplay({ ...scenario, ...summary, mode, modeConfig, rules, rulesVersion, rulesDelta: environmentDelta,
+        initialGrid, reports, frames, bots: w.tanks.map(t => ({
+          tankId: t.id, id: t.botId, name: t.name, color: t.color, role: t.role, team: t.team, radius: t.radius,
+        })) })
+      liveUpdates.result?.(summary)
     } finally {
       await Promise.all([...runners.values()].map(runner => runner.stop()))
     }
   }
-  return { round, matches, ...telemetry.summarize(matches.length) }
+  return { ...environment, round, matches, lounge: [], ...telemetry.summarize(matches.length) }
 }

@@ -4,3 +4,4 @@ dist/
 *.log
 league/config.json
 league/competitors/
+league/.league-run.lock

@@ -1,6 +1,7 @@
+import type { RoundEnvironment } from './types'
 import { Worker } from 'node:worker_threads'
 import { defaults, type Command, type State } from '../src/engine/types'
-import { makeMap, spawns } from '../src/engine/maps'
+import { makeMap, presets, spawns } from '../src/engine/maps'
 import { addStartingItems, getState, makeWorld, spawn, updateZone } from '../src/engine/world'
 import { workerCode } from '../src/sandbox/workerCode'
 
@@ -90,8 +91,16 @@ export class WorkerRunner {
   async stop() { await this.worker.terminate() }
 }
 
-export async function validateBotCode(code: string, rules = defaults): Promise<string | undefined> {
-  const world = makeWorld(makeMap(0))
+export async function validateBotCode(code: string, rules = defaults, env?: RoundEnvironment): Promise<string | undefined> {
+  const mapIndex = env?.mapIndices[0] ?? 0
+  const world = makeWorld(makeMap(mapIndex), env?.mode, env?.modeConfig, env && {
+    mapIndex, mapName: presets[mapIndex], maxTicks: env.maxTicks, totalMatches: env.totalMatches,
+    mutatorName: env.mutatorName, mutatorSummary: env.mutatorSummary,
+  })
+  if (env) {
+    world.rulesDelta = env.environmentDelta
+    world.rulesVersion = env.rulesVersion
+  }
   updateZone(world, rules)
   if (rules.autoPickups) addStartingItems(world)
   const bot = { id: 'self', name: '测试车', color: '#2563EB', enabled: true, wins: 0, code }
