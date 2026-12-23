@@ -49,6 +49,7 @@ interface MatchUpdates {
   progress?: MatchProgress
   checkpoint?: (progress: MatchProgress) => void
   completedMatches?: number
+  bossOrder?: number[]
   signal?: AbortSignal
   match?: (index: number) => void
   result?: (summary: MatchSummary) => void
@@ -79,7 +80,9 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
     updateZone(w, rules)
     if (rules.autoPickups) addStartingItems(w)
     const offset = (liveUpdates.completedMatches ?? (round - 1) * config.matches) + n
-    const bossSeat = mode === 'boss' ? offset % bots.length : undefined
+    const bossSeat = mode === 'boss'
+      ? (liveUpdates.bossOrder?.length ? liveUpdates.bossOrder[n % liveUpdates.bossOrder.length] : offset % bots.length)
+      : undefined
     for (const [i, bot] of bots.entries()) {
       const point = startPoint(i, bots.length, offset, bossSeat)
       if (!spawn(w, bot, rules, point, i === bossSeat)) throw new Error(`${mapName} 无法放置 ${bot.name}`)

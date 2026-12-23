@@ -20,7 +20,8 @@ export async function runDoctor(options: DoctorOptions, directory = seasons) {
     for (const c of competitors) {
       signal?.throwIfAborted()
       const start = performance.now()
-      const result = await invoke(c, '只回十字确认连接正常', 45000, competitors.length, { signal, handshake: true })
+      const timeout = c.adapter === 'codex' ? 90000 : 45000
+      const result = await invoke(c, '只回十字确认连接正常', timeout, competitors.length, { signal, handshake: true })
       const snippet = Array.from(result.responseText.trim()).slice(0, 100).join('')
       const error = result.error || (result.exitCode ? 'CLI 退出码 ' + result.exitCode : !snippet ? '空响应' : undefined)
       const row: DoctorResult = { botId: c.id, name: c.name, adapter: c.adapter, model: c.model, ok: !error,

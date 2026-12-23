@@ -164,10 +164,18 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
       let data: RoundTelemetry = archived ?? { ...environment, round, matches: [], metrics: [], deathMoments: {}, lounge: [], battleChatter: [] }
       if (!archived && round) {
         mkdirSync(join(path, 'replays'), { recursive: true })
+        const playedRounds = season.rounds.filter(r => r.metrics.length > 0)
+        const bossOrder = environment.mode === 'boss' && playedRounds.length
+          ? bots.map((b, idx) => ({
+            idx,
+            pts: playedRounds.reduce((s, r) => s + (r.metrics.find(m => m.botId === b.id)?.points ?? 0), 0),
+          })).sort((a, b) => b.pts - a.pts || a.idx - b.idx).map(item => item.idx)
+          : undefined
         data = await runRoundMatches(config, bots, round, replay => {
           replace(pending, JSON.stringify(replay))
         }, previous, {
           progress,
+          bossOrder,
           checkpoint: snapshot => {
             const target = replayPath(snapshot.matches.length)
             if (existsSync(target)) throw new Error('缺少对应遥测断点，已保留现有录像：' + target)
