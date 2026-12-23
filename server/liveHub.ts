@@ -9,7 +9,21 @@ type Notice = { round: number } & (
   | { type: 'compile'; result: Compilation }
 )
 type Standing = { botId: string; matches: number; wins: number; points: number; kills: number }
+export interface LiveReplayRef {
+  seasonId: string
+  round: number
+  folder: string
+  matchIndex: number
+  totalMatches: number
+  mapIndex: number
+  mapName: string
+  mode: GameMode
+  durationTicks: number
+  winnerBotIds: string[]
+  standings: MatchSummary['standings']
+}
 export interface LiveState extends ThinkingInfo {
+  fromCli?: boolean
   running: boolean
   status: 'idle' | 'running' | 'stopping' | 'stopped' | 'finished' | 'failed'
   seasonId: string | null
@@ -30,20 +44,25 @@ export interface LiveState extends ThinkingInfo {
   compilation?: Compilation
   messages: (Notice | LoungeMessage | (BattleChatter & { round: number }))[]
   standings: Standing[]
+  replays: LiveReplayRef[]
   error?: string
 }
 
 function initial(): LiveState {
   return { running: false, status: 'idle', seasonId: null, mode: 'ffa', phase: 'idle', round: 0, rounds: 0,
-    matchIndex: 0, matches: 0, activeBotId: null, thinking: '', text: '', speech: '', competitors: [], mock: false, messages: [], standings: [] }
+    matchIndex: 0, matches: 0, activeBotId: null, thinking: '', text: '', speech: '', competitors: [], mock: false,
+    messages: [], standings: [], replays: [] }
 }
 
 const packet = (event: string, data: unknown) => 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'
 
 export class LiveHub {
   state = initial()
+  revision = 0
   private clients = new Set<ServerResponse>()
   private controller?: AbortController
+
+  constructor(private readonly onSettled?: () => void) {}
 
   subscribe(res: ServerResponse) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform',
@@ -58,12 +77,18 @@ export class LiveHub {
   }
 
   private emit(event: string, data: unknown) {
+    this.revision++
     if (!this.clients.size) return
     const chunk = packet(event, data)
     for (const client of this.clients) {
       if (client.writableLength > 2 ** 20) client.destroy()
       else client.write(chunk)
     }
+  }
+
+  acceptSnapshot(state: LiveState) {
+    this.state = state
+    this.emit('state', state)
   }
 
   update(patch: Partial<LiveState>) {
@@ -90,6 +115,7 @@ export class LiveHub {
       }
     } finally {
       this.controller = undefined
+      this.onSettled?.()
     }
   }
 
@@ -113,15 +139,26 @@ export class LiveHub {
     this.emit('stream', { ...chunk, thinkingSource: this.state.thinkingSource ?? 'none', thinkingTokens: this.state.thinkingTokens, round: this.state.round, botId: this.state.activeBotId })
   }
 
-  message(message: LoungeMessage | BattleChatter | Notice) {
-    const entry = { ...message, round: this.state.round }
+  message(message: LoungeMessage | BattleChatter | Notice, restoreRound?: number) {
+    const entry = { ...message, round: restoreRound ?? this.state.round }
     this.state.messages.push(entry)
     if (this.state.messages.length > 200) this.state.messages.shift()
+    if (restoreRound !== undefined) return
     this.emit('type' in message ? 'notice' : 'tick' in message ? 'chatter' : 'lounge', entry)
   }
 
-  result(match: MatchSummary, restore = false) {
-    const { standings } = this.state
+  result(match: MatchSummary, restore = false, meta?: Partial<Pick<RoundSummary, 'round' | 'folder' | 'mode' | 'totalMatches'>>) {
+    const { standings, replays, seasonId } = this.state
+    const round = meta?.round ?? this.state.round
+    const folder = meta?.folder ?? (this.state.phase === 'verification' ? 'verification' : 'rounds/round-' + String(round).padStart(2, '0'))
+    // 恢复断点和实时推送共用一个局次标识，重复推送不能再次累加积分。
+    if (replays.some(r => r.folder === folder && r.matchIndex === match.matchIndex)) return
+    const replay = seasonId ? {
+      seasonId, round, folder, mode: meta?.mode ?? this.state.mode, totalMatches: meta?.totalMatches ?? this.state.matches,
+      matchIndex: match.matchIndex, mapIndex: match.mapIndex, mapName: match.mapName, durationTicks: match.durationTicks,
+      winnerBotIds: match.winnerBotIds, standings: match.standings,
+    } : undefined
+    if (replay) replays.push(replay)
     for (const row of match.standings) {
       let total = standings.find(t => t.botId === row.botId)
       if (!total) {
@@ -137,7 +174,7 @@ export class LiveHub {
     if (restore) return
     this.message({ type: 'match', round: this.state.round, map: match.mapName,
       matchIndex: match.matchIndex, winners: match.winnerBotIds })
-    this.emit('match', { round: this.state.round, match, standings })
+    this.emit('match', { round, match, standings, replay })
   }
 }
 

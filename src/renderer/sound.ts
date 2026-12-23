@@ -11,7 +11,7 @@ let recording = false
 let whiteNoise: AudioBuffer
 let pinkNoise: AudioBuffer
 let brownNoise: AudioBuffer
-const played = new Map<string, number>()
+let lastSoundTime = 0, density = 0
 
 export const muted = () => localStorage.getItem(key) === '1'
 const jitter = (amount = 0.08) => 1 + (Math.random() * 2 - 1) * amount
@@ -146,6 +146,8 @@ export function releaseAudio(destination: MediaStreamAudioDestinationNode) {
 function route(x: number, wet = 0.22): AudioNode {
   const panValue = clamp((x / WIDTH) * 2 - 1, -1, 1) * 0.65
   const bus = ctx.createGain()
+  // 高频齐射按近期声部密度衰减，保留不同声源的方位和材质。
+  bus.gain.value = 1 / Math.sqrt(Math.max(1, density))
   let target: AudioNode = bus
   if (typeof ctx.createStereoPanner === 'function') {
     const panner = ctx.createStereoPanner()
@@ -367,11 +369,8 @@ function playBanner(x: number, text: string) {
 export function sound(e: BattleEvent, speed: number) {
   if (!ctx || ctx.state !== 'running' || (!recording && muted()) || document.hidden) return
   const now = ctx.currentTime
-  const fast = speed >= 4
-  const channel = fast && e.kind !== 'blast' && e.kind !== 'banner' ? 'fast' : e.kind
-  const minGap = e.kind === 'blast' ? 0.07 : e.kind === 'banner' ? 0.35 : fast ? 0.055 * speed : e.kind === 'hit' || e.kind === 'bounce' ? 0.032 : 0.042
-  if (now - (played.get(channel) ?? -1) < minGap) return
-  played.set(channel, now)
+  density = density * Math.exp((lastSoundTime - now) / .07) + Math.max(1, speed / 2)
+  lastSoundTime = now
 
   switch (e.kind) {
     case 'shot':

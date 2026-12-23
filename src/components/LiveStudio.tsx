@@ -1,94 +1,20 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown, BrainCircuit, ChevronDown, Code2, FileDiff, Film, MessagesSquare, NotebookPen, Radio,
-  Save, SlidersHorizontal, Square, Trophy, X,
+  Save, SlidersHorizontal, Square, Trophy, Tv, X,
 } from 'lucide-react'
 import type { Compilation, LiveState } from '../../server/liveHub'
-import type { AgentArchive, DoctorResult, LeagueConfig, LiveStreamChunk, ReplayData } from '../../server/types'
+import type { AgentArchive, DoctorResult, LeagueConfig, ReplayData } from '../../server/types'
 import { gameModes, type GameMode } from '../engine/types'
 import { clock } from '../game'
 import { archivePath, deltaText, leagueRequest, modeLabels, thinkingLabel, useArchive } from '../league'
+import { livePhaseLabel as phase, liveStatuses as statuses, type LiveFeed } from '../liveStream'
 import { Led, Signal } from './Signal'
 import { Patch } from './ArchiveText'
 import { Portrait } from './BotDrawer'
 import { Chronicle } from './Chronicle'
 import { Offline } from './Observatory'
 import { Playback } from './ReplayPlayer'
-
-type Entry = LiveState['messages'][number]
-const statuses = { idle: '等待开赛', stopping: '正在停止', stopped: '已停止', finished: '赛季已归档', failed: '赛季异常', running: '进行中' }
-
-function phase(s: LiveState) {
-  if (!s.running || s.status === 'stopping') return statuses[s.status]
-  if (s.phase === 'seed') return '第 0 轮 · 起跑'
-  const match = '第 ' + s.matchIndex + ' / ' + s.matches + ' 局'
-  if (s.phase === 'verification') return '终局验证 · ' + match
-  if (s.activeBotId || s.compilation?.round === s.round) return '第 ' + s.round + ' 轮 · 模型复盘迭代'
-  return s.matchIndex ? '第 ' + s.round + ' 轮实战 · ' + match : '正在准备战场'
-}
-
-// 全站只有一个订阅。服务端在重连时先给完整快照，后续增量只能追加到当前发言人。
-function useLive(onRunning: (running: boolean) => void) {
-  const [live, setLive] = useState<LiveState>()
-  const [error, setError] = useState('')
-  const [hint, setHint] = useState('')
-  useEffect(() => {
-    if (location.protocol === 'file:') {
-      setError('离线单文件仅提供自由沙盒。')
-      return
-    }
-    let source: EventSource, retry: number, closed = false
-    function connect() {
-      source = new EventSource('/api/league/live/stream')
-      function receive(e: MessageEvent) {
-        const state: LiveState = JSON.parse(e.data)
-        setLive(state)
-        setError('')
-        setHint('')
-        onRunning(state.running)
-      }
-      source.addEventListener('snapshot', receive)
-      source.addEventListener('state', receive)
-      source.addEventListener('stream', e => {
-        const chunk: LiveStreamChunk & { botId: string; round: number } = JSON.parse(e.data)
-        const { kind, text } = chunk
-        if (kind === 'status' || kind === 'error' || kind === 'tool') {
-          if (text) setHint(text)
-        }
-        setLive(s => s && s.activeBotId === chunk.botId && s.round === chunk.round
-          ? { ...s, thinkingSource: chunk.thinkingSource, thinkingTokens: chunk.thinkingTokens,
-            ...((kind === 'thinking' || kind === 'text' || kind === 'speech') && { [kind]: chunk.replace ? text : s[kind] + text }) } : s)
-      })
-      for (const event of ['chatter', 'lounge', 'notice']) source.addEventListener(event, e => {
-        const entry: Entry = JSON.parse((e as MessageEvent).data)
-        setLive(s => s && { ...s, messages: [...s.messages.slice(-199), entry] })
-      })
-      source.addEventListener('match', e => {
-        const { standings } = JSON.parse(e.data)
-        setLive(s => s && { ...s, standings })
-      })
-      source.onerror = () => {
-        setError('直播信号中断，正在自动重连…')
-        if (source.readyState === EventSource.CLOSED) retry = window.setTimeout(connect, 3000)
-      }
-    }
-    function probe() {
-      leagueRequest<LiveState>('/live/state').then(state => {
-        if (closed) return
-        setLive(state)
-        onRunning(state.running)
-        connect()
-      }, err => {
-        if (closed) return
-        setError(err.message)
-        retry = window.setTimeout(probe, 5000)
-      })
-    }
-    probe()
-    return () => { closed = true; source?.close(); clearTimeout(retry) }
-  }, [onRunning])
-  return { live, error, hint }
-}
 
 const championship: GameMode[] = ['ffa', 'ffa', 'ricochet', 'boss', 'mutator', 'ffa']
 const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAgents }: {
@@ -266,7 +192,7 @@ function Scroller({ children, update }: { children: ReactNode; update: unknown }
 }
 
 // CLI 分块大小不固定。短块逐字呈现，长块加速追上推送进度。
-function TextStream({ text, placeholder }: { text: string; placeholder: string }) {
+export function TextStream({ text, placeholder }: { text: string; placeholder: string }) {
   const [length, setLength] = useState(text.length)
   const target = useRef(text.length)
   useLayoutEffect(() => { target.current = text.length }, [text])
@@ -279,7 +205,7 @@ function TextStream({ text, placeholder }: { text: string; placeholder: string }
     })
     return () => cancelAnimationFrame(raf)
   }, [length, revealing])
-  return <Scroller update={length}>{text ? <pre>{text.slice(0, length)}</pre> : <small>{placeholder}</small>}</Scroller>
+  return <Scroller update={text.slice(0, length)}>{text ? <pre>{text.slice(0, length)}</pre> : <small>{placeholder}</small>}</Scroller>
 }
 
 type Destination = { folder: string; agent?: string; match?: number; matches: number }
@@ -349,22 +275,44 @@ function Detail({ id, target, close }: { id: string; target: Destination; close:
   </dialog>
 }
 
-function Stage({ live: s, hint, error, initial }: { live: LiveState; hint: string; error: string; initial: LeagueConfig }) {
-  const [agents, setAgents] = useState(initial.competitors.filter(c => c.enabled).map(c => c.id))
-  const [target, inspect] = useState<Destination>()
-  useEffect(() => inspect(undefined), [s.seasonId])
-  const speaker = s.speakerId
+export function liveThought(s: LiveState) {
   const reflection = s.text.match(/^##[ \t]+复盘与(?:思考|策略)[^\n]*\n([\s\S]*?)(?=^## |^```|(?![\s\S]))/m)?.[1].trim()
   const visibleThought = s.thinkingSource === 'raw_cot' ? s.thinking : reflection || s.thinking
   const thoughtTitle = s.thinkingSource === 'none' && s.thinking
     ? thinkingLabel(s).replace('未提供思考正文', 'CLI 公开摘要') : thinkingLabel(s)
-  const bot = s.competitors.find(c => c.id === speaker)
-  const seats = s.seasonId ? s.competitors : initial.competitors.filter(c => agents.includes(c.id))
+  return { visibleThought, thoughtTitle }
+}
+
+export function LiveRows({ live: s, seats = s.competitors }: { live: LiveState; seats?: LiveState['competitors'] }) {
   const scores = seats.map(c => ({ ...c, wins: 0, kills: 0, points: 0, ...s.standings.find(row => row.botId === c.id) }))
     .sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)
 
+  return <div className="live-rows">
+    {scores.map((row,i) => <article key={row.id} className={row.id === s.activeBotId ? 'speaking' : ''}>
+      <span className="row-id">{String(i+1).padStart(2,'0')}</span>
+      <i className="swatch-dot" style={{ background: row.color }}/>
+      <strong title={row.name}>{row.name}</strong>
+      <Led value={row.points} max={scores[0].points}/>
+      <small>{row.wins}/{row.kills}</small>
+      <b>{+row.points.toFixed(2)}</b>
+    </article>)}
+  </div>
+}
+
+function Stage({ live: s, hint, error, initial, onOpenArena }: {
+  live: LiveState; hint: string; error: string; initial: LeagueConfig; onOpenArena: () => void
+}) {
+  const [agents, setAgents] = useState(initial.competitors.filter(c => c.enabled).map(c => c.id))
+  const [target, inspect] = useState<Destination>()
+  useEffect(() => inspect(undefined), [s.seasonId])
+  const speaker = s.speakerId
+  const { visibleThought, thoughtTitle } = liveThought(s)
+  const bot = s.competitors.find(c => c.id === speaker)
+  const seats = s.seasonId ? s.competitors : initial.competitors.filter(c => agents.includes(c.id))
   return <>
-    <CommandDesk initial={initial} running={s.running} agents={agents} setAgents={setAgents}/>
+    {s.fromCli && s.running
+      ? <section className="command-desk"><p>正在转播终端赛季。如需停止，请在启动赛季的终端按 Ctrl+C。</p></section>
+      : <CommandDesk initial={initial} running={s.running} agents={agents} setAgents={setAgents}/>}
     <div className="broadcast">
       <div className="on-air">
         <Radio/><strong>{phase(s)}</strong>
@@ -373,22 +321,14 @@ function Stage({ live: s, hint, error, initial }: { live: LiveState; hint: strin
           {s.environment?.mutatorName && <span className="badge" title={s.environment.mutatorSummary}>{s.environment.mutatorName}</span>}
           <span>{s.mock ? '本地演练' : '真实 CLI'} · {s.rounds} 轮</span>
           <code>{s.seasonId}</code>
+          {(s.running || s.replays.length > 0) && <button className="outline studio-arena-btn" onClick={onOpenArena}><Tv/>大屏实况转播</button>}
         </>}
         <small>{error || '直播信号已连接'}</small>
       </div>
       {s.error && <p className="agent-alert" role="alert">{s.error}</p>}
       <aside className="live-scores">
         <h2><Trophy/>{s.seasonId ? '实时积分榜' : '待赛阵容'}<small>胜 / 杀　　积分</small></h2>
-        <div className="live-rows">
-          {scores.map((row,i) => <article key={row.id} className={row.id === s.activeBotId ? 'speaking' : ''}>
-            <span className="row-id">{String(i+1).padStart(2,'0')}</span>
-            <i className="swatch-dot" style={{ background: row.color }}/>
-            <strong title={row.name}>{row.name}</strong>
-            <Led value={row.points} max={scores[0].points}/>
-            <small>{row.wins}/{row.kills}</small>
-            <b>{+row.points.toFixed(2)}</b>
-          </article>)}
-        </div>
+        <LiveRows live={s} seats={seats}/>
         <div className="focused">
           <div className="focus-heading">
             <i className="swatch-dot" style={{ background: bot?.color ?? 'var(--signal)' }}/>
@@ -426,15 +366,15 @@ function Stage({ live: s, hint, error, initial }: { live: LiveState; hint: strin
   </>
 }
 
-export const LiveStudio = memo(function LiveStudio({ visible, onRunning }: {
-  visible: boolean; onRunning: (running: boolean) => void
+export const LiveStudio = memo(function LiveStudio({ visible, feed, onOpenArena }: {
+  visible: boolean; feed: LiveFeed; onOpenArena: () => void
 }) {
-  const { live, error, hint } = useLive(onRunning)
+  const { live, error, hint } = feed
   const config = useArchive<LeagueConfig>(visible && location.protocol !== 'file:' ? '/config' : '')
   if (!visible) return null
   return <main className="observatory studio">
     {config.error || (!live && error) ? <Offline error={config.error || error}/> :
-      live && config.data ? <Stage live={live} error={error} hint={hint} initial={config.data}/> :
+      live && config.data ? <Stage live={live} error={error} hint={hint} initial={config.data} onOpenArena={onOpenArena}/> :
         <div className="obs-message paper">正在连接联赛信号…</div>}
   </main>
 })

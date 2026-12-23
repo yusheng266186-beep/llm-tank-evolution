@@ -1,6 +1,6 @@
 import { makeMap, presets, startPoint } from '../src/engine/maps'
 import { addStartingItems, getState, hillWon, makeWorld, outcome, report, spawn, step, teamCount, updateZone } from '../src/engine/world'
-import type { Bot, Command, Report, Tank, World } from '../src/engine/types'
+import type { Bot, Command, Report, Tank, Track, World } from '../src/engine/types'
 import { roundEnvironment, roundTo, Telemetry, type Checkpoint } from './telemetry'
 import type { BattleChatter, LeagueConfig, MatchSummary, ReplayData, ReplayFrame, RoundEnvironment, RoundTelemetry, TileDiff } from './types'
 import { WorkerRunner } from './workerPool'
@@ -9,12 +9,11 @@ function frame(w: World, tileDiffs: TileDiff[]): ReplayFrame {
   const h = w.hill
   return {
     hill: h.active ? [h.x, h.y, h.radius, h.ownerBotId, h.contested, { ...h.scores }] : undefined,
-    tick: w.tick, zoneRadius: roundTo(w.zone.radius), tileDiffs,
-    tanks: w.tanks.map(t => [t.id, roundTo(t.x), roundTo(t.y), roundTo(t.angle, 4), roundTo(t.turretAngle, 4),
-      roundTo(t.hp), Number(t.shield), roundTo(t.rapid), roundTo(t.cooldown), t.kills,
-      roundTo(t.flash), roundTo(t.hit), t.speechTime > 0 ? t.say : '']),
-    bullets: w.bullets.map(b => [b.owner, roundTo(b.x), roundTo(b.y), roundTo(b.vx), roundTo(b.vy), b.bounces]),
-    pickups: w.pickups.map(p => [p.type, roundTo(p.x), roundTo(p.y)]),
+    tick: w.tick, zoneRadius: w.zone.radius, tileDiffs,
+    tanks: w.tanks.map(t => [t.id, t.x, t.y, t.angle, t.turretAngle, t.hp, Number(t.shield), t.rapid, t.cooldown, t.kills,
+      t.flash, t.hit, t.say, t.vx, t.vy, t.trackDistance, t.shieldRegen, t.recoil, t.speechTime]),
+    bullets: w.bullets.map(b => [b.owner, b.x, b.y, b.vx, b.vy, b.bounces, b.life]),
+    pickups: w.pickups.map(p => [p.type, p.x, p.y]),
   }
 }
 
@@ -91,6 +90,7 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
     const { events, afterStep, lookup } = telemetry.track(w, matchIndex, commands)
     const reports: Report[] = []
     const frames = [frame(w, [])]
+    const tracks: Track[] = []
     let patches: TileDiff[] = []
     w.observer = {
       ...events,
@@ -111,12 +111,13 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
         step(w, rules, commands)
         afterStep()
         live = live.filter(t => t.hp > 0)
-        if (w.tick % 3 === 0) {
-          frames.push(frame(w, patches))
-          patches = []
-        }
+        // 每个物理帧都保留。履带只追加本帧新印记，不重复存储尚未消散的旧印记。
+        frames.push(frame(w, patches))
+        patches = []
+        let first = w.tracks.length
+        while (first && w.tracks[first - 1].tick === w.tick) first--
+        for (let i = first; i < w.tracks.length; i++) tracks.push(w.tracks[i])
       }
-      if (w.tick % 3) frames.push(frame(w, patches))
       signal?.throwIfAborted()
       const { rows, winners } = standings(w, t => lookup.get(t.id)!.deathTick || w.tick)
       const winnerBotIds = winners.map(t => t.botId)
@@ -129,7 +130,7 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
         winnerBotId: winnerBotIds[0] ?? null, standings: rows }
       matches.push(summary)
       await saveReplay({ ...scenario, ...summary, mode, modeConfig, rules, rulesVersion, rulesDelta: environmentDelta,
-        initialGrid, reports, frames, effects: w.effects, bots: w.tanks.map(t => ({
+        initialGrid, reports, frames, tracks, effects: w.effects, bots: w.tanks.map(t => ({
           tankId: t.id, id: t.botId, name: t.name, color: t.color, role: t.role, team: t.team, radius: t.radius,
         })) })
       liveUpdates.checkpoint?.({ matches, counters: telemetry.checkpoint() })

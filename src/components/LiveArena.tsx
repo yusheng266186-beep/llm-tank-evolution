@@ -1,0 +1,209 @@
+import { useEffect, useRef, useState } from 'react'
+import { Activity, BrainCircuit, CheckCircle2, FastForward, MessagesSquare, Radio, Trophy, X } from 'lucide-react'
+import type { LiveReplayRef, LiveState } from '../../server/liveHub'
+import type { ReplayData } from '../../server/types'
+import { clock } from '../game'
+import { archivePath, leagueRequest, modeLabels } from '../league'
+import { livePhaseLabel, liveStatuses } from '../liveStream'
+import { Portrait } from './BotDrawer'
+import { LiveRows, liveThought, TextStream } from './LiveStudio'
+import { ReplayScreen, useReplaySettings } from './ReplayPlayer'
+import { Signal } from './Signal'
+
+const pathOf = (r?: LiveReplayRef) => r ? archivePath(r.seasonId, r.folder, 'replay', { match: String(r.matchIndex) }) : ''
+const roundLabel = (r: LiveReplayRef) => r.folder === 'verification' ? '终局验证' : `第 ${r.round} 轮`
+
+interface Props {
+  live: LiveState
+  hint: string
+  error: string
+  drawer: boolean
+  setDrawer: (open: boolean) => void
+}
+
+// 按地址缓存正在播和紧随其后的一局。快照刷新不会重下，切台即取消无关请求。
+function useLiveReplay(current: string, next: string) {
+  const [cache, setCache] = useState<Record<string, { data?: ReplayData; error?: string }>>({})
+  const pending = useRef(new Map<string, AbortController>())
+  useEffect(() => {
+    const requests = pending.current
+    return () => {
+      for (const request of requests.values()) request.abort()
+      requests.clear()
+    }
+  }, [])
+  useEffect(() => {
+    const paths = [current, next].filter(Boolean)
+    for (const [path, request] of pending.current) {
+      if (paths.includes(path)) continue
+      request.abort()
+      pending.current.delete(path)
+    }
+    if (Object.keys(cache).some(path => !paths.includes(path))) {
+      setCache(c => Object.fromEntries(Object.entries(c).filter(([path]) => paths.includes(path))))
+    }
+    for (const path of paths) {
+      if (cache[path] || pending.current.has(path)) continue
+      const request = new AbortController()
+      pending.current.set(path, request)
+      function done(entry: { data?: ReplayData; error?: string }) {
+        if (request.signal.aborted) return
+        setCache(c => ({ ...c, [path]: entry }))
+      }
+      leagueRequest<ReplayData>(path, { signal: request.signal }).then(data => done({ data }), err => done({ error: err.message }))
+    }
+  }, [current, next, cache])
+  function retry() {
+    pending.current.delete(current)
+    setCache(entries => {
+      const copy = { ...entries }
+      delete copy[current]
+      return copy
+    })
+  }
+  return { ...cache[current], nextReady: !!cache[next], retry }
+}
+
+function StandbyGrid({ live, hint }: Pick<Props, 'live' | 'hint'>) {
+  const compiled = new Map(live.messages.flatMap(m => 'type' in m && m.type === 'compile' && m.round === 0
+    ? [[m.result.botId, m.result] as const] : []))
+  const active = live.competitors.find(c => c.id === live.activeBotId)
+  const { visibleThought, thoughtTitle } = liveThought(live)
+  return <div className="live-standby">
+    <div className="standby-head">
+      <div>
+        <span className="settlement-kicker">备战格纳库　/　{live.mock ? '本地演练' : '正式联赛'}</span>
+        <h2><Radio/>{live.phase === 'seed' ? '第 0 轮 · 车手备战' : '首局进行中'}</h2>
+        <p>共 {live.competitors.length} 辆战车 · 首局结束后自动切入战场</p>
+      </div>
+      <strong>{compiled.size} / {live.competitors.length} 已就绪</strong>
+    </div>
+    <div className="standby-roster">
+      {live.competitors.map(c => {
+        const current = c.id === live.activeBotId
+        const done = compiled.get(c.id)
+        return <article key={c.id} className={'standby-card' + (current ? ' active' : done ? ' ready' : '')}
+          style={{ borderTopColor: c.color }}>
+          <Portrait color={c.color}/>
+          <div><strong title={c.name}>{c.name}</strong>
+            <small>{current ? '编写控制器中…' : done?.fallback ? '启用备用脚本' : done ? '已就绪' : '排队待命'}</small>
+          </div>
+          {done && <CheckCircle2 className="ready-icon"/>}
+        </article>
+      })}
+    </div>
+    <section className="standby-stream">
+      <h3><BrainCircuit/>{active ? active.name + ' · ' + (hint || thoughtTitle) : '战场准备'}</h3>
+      <TextStream key={active?.id} text={active ? visibleThought || live.text : ''}
+        placeholder={active ? '已发送赛前规则简报，等待车手回复…' : '等待首局信号…'}/>
+    </section>
+  </div>
+}
+
+function Overview({ live, hint }: Pick<Props, 'live' | 'hint'>) {
+  const bot = live.competitors.find(c => c.id === live.speakerId)
+  const { visibleThought, thoughtTitle } = liveThought(live)
+  const size = live.thinking.length + live.text.length
+  return <div className="live-drawer-body">
+    <section className="live-drawer-scores">
+      <div className="live-subhead"><strong>实时积分榜</strong><small>胜 / 杀　　积分</small></div>
+      <LiveRows live={live}/>
+    </section>
+    <section className="live-drawer-brain">
+      <div className="focus-heading">
+        <i className="swatch-dot" style={{ background: bot?.color ?? 'var(--signal)' }}/>
+        <h3>{bot?.name ?? '车手信号'}</h3>
+        {live.activeBotId ? <b className="live-light"><i/>思考中</b> : bot && <small>上次输出</small>}
+      </div>
+      <Signal key={bot?.id} running={!!live.activeBotId}
+        signal={live.activeBotId ? .4 + Math.min(.6, Math.log10(1 + size) / 6) : 0}
+        title={thoughtTitle} time={new Date().toTimeString().slice(0, 8)}
+        lines={[livePhaseLabel(live), visibleThought.trim().slice(-90) || '等待公开复盘',
+          `思考 ${visibleThought.length} 字 · 回复 ${live.text.length} 字`,
+          hint || live.speech || (live.activeBotId ? '接收中…' : live.compilation?.fallback ? '脚本回退' : '待命')]}/>
+      <TextStream key={live.round + '/' + live.speakerId} text={visibleThought || live.text || live.speech}
+        placeholder="等待车手输出复盘与代码…"/>
+    </section>
+  </div>
+}
+
+function Lounge({ live }: { live: LiveState }) {
+  const messages = live.messages.flatMap(m => 'type' in m ? [] : [m])
+  return <div className="live-drawer-feed">
+    {!messages.length && <p className="empty-feed">车手发言和战场无线电会显示在这里。</p>}
+    {messages.reverse().map((entry, i) => <article className="chat" key={i}>
+      <Portrait color={entry.color}/>
+      <div>
+        <strong style={{ color: entry.color }}>{entry.name}</strong>
+        <time>第 {entry.round} 轮 · {'tick' in entry ? `第 ${entry.matchIndex} 局 · 无线电 ${clock(entry.tick)}` : '休息室'}</time>
+        <p>{entry.text}</p>
+      </div>
+    </article>)}
+  </div>
+}
+
+export function LiveArena({ live, hint, error, drawer, setDrawer }: Props) {
+  const [selected, select] = useState('')
+  const [auto, setAuto] = useState(true)
+  const [tab, setTab] = useState<'overview' | 'chat' | 'events'>('overview')
+  const [events, setEvents] = useState<HTMLDivElement | null>(null)
+  const settings = useReplaySettings()
+  const queue = live.replays
+  // 首次快照可能一次带来整轮。保持当前局不变，只有自然播完或手动选局才移动游标。
+  const index = Math.max(0, queue.findIndex(r => pathOf(r) === selected))
+  const current = queue[index]
+  const path = pathOf(current)
+  const next = pathOf(queue[index + 1])
+  const replay = useLiveReplay(path, auto ? next : '')
+  const waiting = queue.length - index - 1
+
+  return <div className="workspace live-arena-workspace">
+    <main className="arena live-arena-stage">
+      <div className="map-bar live-arena-bar">
+        <div className="live-bar-title">
+          <b className={'live-pill' + (live.running ? ' on' : '')} title={live.seasonId ?? ''}>
+            <i/>{live.running ? '实况转播' : liveStatuses[live.status]}
+          </b>
+          {current ? <>
+            <strong>{roundLabel(current)} · 正在转播 {current.matchIndex}/{current.totalMatches} 局</strong>
+            <span className="live-waiting">队列待播 {waiting} 局</span>
+          </> : <strong>{livePhaseLabel(live)}</strong>}
+          <span className="badge">{replay.data?.mutatorName || modeLabels[current?.mode ?? live.mode]}</span>
+        </div>
+        {current && <div className="live-bar-controls">
+          <select aria-label="选择实况局次" value={path} onChange={e => select(e.target.value)}>
+            {queue.map(r => <option key={pathOf(r)} value={pathOf(r)}>
+              {roundLabel(r)} · {r.matchIndex} · {r.mapName}
+            </option>)}
+          </select>
+          <button aria-pressed={auto} onClick={() => setAuto(a => !a)}>自动连播</button>
+          <button className="outline" disabled={!waiting} onClick={() => select(pathOf(queue.at(-1)))}>
+            <FastForward/>跳到最新局
+          </button>
+        </div>}
+      </div>
+      {(error || live.error) && <p className="agent-alert" role="alert">{error || live.error}</p>}
+      {!current ? <StandbyGrid live={live} hint={hint}/> : replay.data ? <ReplayScreen
+        data={replay.data} round={current.round} settings={settings}
+        live={{ auto, events, next: next && (!auto || replay.nextReady) ? () => select(next) : undefined,
+          showEvents: () => { setDrawer(true); setTab('events') } }}/>
+        : <div className="live-loading">{replay.error ? <div role="alert">{replay.error}
+          <button className="outline" onClick={replay.retry}>重试</button></div> : '正在读取战场数据…'}</div>}
+    </main>
+    {drawer && <aside className="drawer live-drawer">
+      <div className="drawer-title">
+        <nav className="live-drawer-tabs" aria-label="实况侧栏">
+          <button aria-pressed={tab === 'overview'} onClick={() => setTab('overview')}><Trophy/>积分与思潮</button>
+          <button aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}><MessagesSquare/>休息室</button>
+          <button aria-pressed={tab === 'events'} onClick={() => setTab('events')}><Activity/>局内战报</button>
+        </nav>
+        <button className="icon close-mobile" aria-label="收起侧栏" onClick={() => setDrawer(false)}><X/></button>
+      </div>
+      {tab === 'overview' && <Overview live={live} hint={hint}/>}
+      {tab === 'chat' && <Lounge live={live}/>}
+      {tab === 'events' && <div className="live-drawer-events" ref={setEvents}>
+        {!replay.data && <p className="empty-feed">等待对局战报…</p>}
+      </div>}
+    </aside>}
+  </div>
+}

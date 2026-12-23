@@ -1,14 +1,18 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Circle, Maximize, Pause, Play, Square, X } from 'lucide-react'
-import type { ReplayData } from '../../server/types'
-import { DT } from '../engine/types'
 import type { Game } from '../game'
 import { createBroadcast, videoHeight, videoWidth } from '../renderer/broadcast'
-import { frameAt, replayWorld } from '../renderer/replay'
-import { recordingAudio, releaseAudio } from '../renderer/sound'
+import { enableAudio, recordingAudio, releaseAudio } from '../renderer/sound'
 
-type Source = { game: Game; data?: never; round?: never; start?: never }
-  | { data: ReplayData; game?: never; round: number; start: number }
+type Source = { game: Game; replay?: never } | { game?: never; replay: {
+  renderer: RefObject<ReturnType<typeof createBroadcast> | null>
+  paused: boolean
+  ended: boolean
+  toggle: () => void
+  speed: number
+  setSpeed: (value: number) => void
+  redraw: () => void
+} }
 
 function record(canvas: HTMLCanvasElement, ended: (message: string) => void) {
   if (!canvas.captureStream || !window.MediaRecorder || !window.AudioContext) throw new Error('当前浏览器不支持合轨录屏')
@@ -48,19 +52,19 @@ function record(canvas: HTMLCanvasElement, ended: (message: string) => void) {
   }
 }
 
-export function BroadcastView({ game, data, round, start, close }: Source & { close: (tick: number) => void }) {
+export function BroadcastView({ game, replay, close }: Source & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const screen = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const renderer = useRef<ReturnType<typeof createBroadcast>>(null)
+  const sandboxRenderer = useRef<ReturnType<typeof createBroadcast>>(null)
+  const renderer = replay?.renderer ?? sandboxRenderer
   const recorder = useRef<MediaRecorder | null>(null)
   const [recording, setRecording] = useState(false)
   const [error, setError] = useState('')
   const [visible, setVisible] = useState(true)
-  const [speed, setSpeed] = useState(game?.speed === .5 ? .5 : 1)
-  const [paused, pause] = useState(game?.paused ?? true)
-  const tick = useRef(start ?? 0)
-  const playback = useRef({ speed, paused })
+  const [sandboxSpeed, setSandboxSpeed] = useState(game?.speed ?? 1)
+  const [sandboxPaused, pause] = useState(game?.paused ?? true)
+  const { paused, speed, setSpeed } = replay ?? { paused: sandboxPaused, speed: sandboxSpeed, setSpeed: setSandboxSpeed }
   const hide = useRef(0)
   function reveal() {
     setVisible(true)
@@ -71,9 +75,11 @@ export function BroadcastView({ game, data, round, start, close }: Source & { cl
     if (recorder.current?.state === 'recording') recorder.current.stop()
   }
   function toggle() {
-    if (game) game.pause()
-    if (data && tick.current >= data.durationTicks) tick.current = 0
-    pause(p => !p)
+    enableAudio()
+    if (game) {
+      game.pause()
+      pause(game.paused)
+    } else replay.toggle()
     reveal()
   }
   function capture() {
@@ -94,52 +100,46 @@ export function BroadcastView({ game, data, round, start, close }: Source & { cl
   }
 
   useLayoutEffect(() => {
-    playback.current = { speed, paused }
     if (game) game.speed = speed
-  }, [speed, paused, game])
+  }, [speed, game])
+
+  useLayoutEffect(() => {
+    if (replay?.ended) {
+      stop()
+      reveal()
+    }
+  }, [replay?.ended])
 
   useLayoutEffect(() => {
     const modal = dialog.current!
     modal.showModal()
     reveal()
     const render = renderer.current = createBroadcast(canvas.current!)
-    const read = data && replayWorld(data)
-    let previous = performance.now(), raf = 0, ended = 0
-    function update(now: number) {
-      const { speed, paused } = playback.current
-      if (game) {
+    let raf = 0, ended = 0
+    // 录像和转播复用主画布的播放时钟，只有本地沙盒需要在这里驱动物理。
+    if (game) {
+      const update = (now: number) => {
         game.animate(now)
-        if (game.paused !== paused) pause(game.paused)
+        pause(game.paused)
         if (!game.result) ended = 0
         else if (!ended) ended = now
-        render.draw(game.world, game.rules, game.paused ? 0 : speed, game.roundNumber, ended ? (now - ended) / 1000 : 0)
-      } else if (read) {
-        if (!paused) tick.current += (now - previous) * speed / (1000 * DT)
-        const frame = Math.min(tick.current, data.durationTicks)
-        const world = read(frameAt(data.frames, frame), frame)
-        const extra = (tick.current - frame) * DT
-        render.draw(world, data.rules, paused ? 0 : speed, round, extra)
-        if (!paused && extra >= 1.45) {
-          pause(true)
-          stop()
-          reveal()
-        }
+        render.draw(game.world, game.rules, game.paused ? 0 : game.speed, game.roundNumber, ended ? (now - ended) / 1000 : 0)
+        raf = requestAnimationFrame(update)
       }
-      previous = now
-      raf = requestAnimationFrame(update)
+      update(performance.now())
     }
-    update(previous)
     return () => {
       cancelAnimationFrame(raf)
+      renderer.current = null
       clearTimeout(hide.current)
       stop()
       modal.close()
     }
-  }, [game, data, round])
+  }, [game, renderer])
 
   function exit() {
     stop()
-    close(tick.current)
+    close()
   }
   async function full() {
     try {
@@ -160,10 +160,11 @@ export function BroadcastView({ game, data, round, start, close }: Source & { cl
         onClick={e => {
           const r = e.currentTarget.getBoundingClientRect()
           renderer.current?.select((e.clientX - r.left) / r.width * videoWidth, (e.clientY - r.top) / r.height * videoHeight)
+          if (replay?.paused) replay.redraw()
         }}/>
       <nav aria-label="导播控制" onFocus={reveal}>
         <button onClick={toggle}>{paused ? <Play/> : <Pause/>}{paused ? '播放' : '暂停'}</button>
-        {[1, .5].map(n => <button key={n} aria-pressed={n === speed} onClick={() => setSpeed(n)}>{n}×</button>)}
+        {[.5, 1, 2, 4, 8].map(n => <button key={n} aria-pressed={n === speed} onClick={() => setSpeed(n)}>{n}×</button>)}
         <button className="record" aria-pressed={recording} onClick={capture}>
           {recording ? <Square fill="currentColor"/> : <Circle fill="currentColor"/>}{recording ? '停止并下载' : '合轨录屏'}
         </button>

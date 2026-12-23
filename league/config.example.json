@@ -5,7 +5,7 @@
   "matches": 4,
   "mapIndices": [0, 1, 2, 3],
   "maxTicks": 4500,
-  "timeoutMs": 600000,
+  "timeoutMs": 0,
   "sessionMode": "fresh",
   "revealOpponentCode": false,
   "rules": {

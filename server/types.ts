@@ -1,4 +1,4 @@
-import type { BattleEvent, Bot, Command, GameMode, Grid, Item, ModeConfig, Report, RuleChange, SandboxRules, Tank, Tile } from '../src/engine/types'
+import type { BattleEvent, Bot, Command, GameMode, Grid, Item, ModeConfig, Report, RuleChange, SandboxRules, Tank, Tile, Track } from '../src/engine/types'
 
 export interface Competitor extends Pick<Bot, 'id' | 'name' | 'color' | 'enabled'> {
   adapter: 'codex' | 'agy' | 'doubao' | 'codebuddy' | 'command' | 'mock'
@@ -72,8 +72,9 @@ export interface ReplayFrame {
   zoneRadius: number
   hill?: [x: number, y: number, radius: number, ownerBotId: string | null, contested: boolean, scores: Record<string, number>]
   tanks: [id: number, x: number, y: number, angle: number, turretAngle: number, hp: number,
-    shield: number, rapid: number, cooldown: number, kills: number, flash: number, hit: number, say: string][]
-  bullets: [owner: number, x: number, y: number, vx: number, vy: number, bounces: number][]
+    shield: number, rapid: number, cooldown: number, kills: number, flash: number, hit: number, say: string,
+    vx?: number, vy?: number, trackDistance?: number, shieldRegen?: number, recoil?: number, speechTime?: number][]
+  bullets: [owner: number, x: number, y: number, vx: number, vy: number, bounces: number, life?: number][]
   pickups: [type: Item, x: number, y: number][]
   tileDiffs: TileDiff[]
 }
@@ -105,6 +106,7 @@ export interface ReplayData extends Omit<MatchSummary, 'standings' | 'winnerBotI
   bots: (Pick<Bot, 'id' | 'name' | 'color'> & { tankId: number } & Partial<Pick<Tank, 'role' | 'team' | 'radius'>>)[]
   reports: Report[]
   effects?: BattleEvent[]
+  tracks?: Track[]
   frames: ReplayFrame[]
 }
 
@@ -241,6 +243,7 @@ export interface AgentArchive {
     speech?: string
     fixAttempted?: boolean
     fixSucceeded?: boolean
+    effortFallback?: string
     compiled: boolean
     validation?: string
     changed: boolean

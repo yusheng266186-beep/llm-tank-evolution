@@ -26,11 +26,17 @@ npm run league:export-video -- --season mix
 
 思考来源按 CLI 实际交付的内容标记。明确的原生思考块记为 raw_cot，公开战术手记记为 explicit_reflection，不提供正文记为 none。内部 token 数仅在 CLI 给出数值时显示。模拟赛使用本地生成的战术说明。
 
+## 实况转播
+
+在本地服务打开首页，开赛后自动暂停本地沙盒，进入实况转播大厅。第 0 轮可以看车手准备和实时输出。第一局落盘后按局次连播，能手选局次、跳到最新局或点击战报从事发前 1.5 秒回看。切到本地沙盒或指挥与思潮会暂停转播，切回来续播。
+
+终端开赛时，网页通过赛季目录里的 `live.json` 跟随当前进度，终端按 Ctrl+C 停止。网页开赛可在指挥台停止。重启服务后，历史赛季从进化观测台回看。
+
 ## 广播与剪辑
 
-从沙盒底栏或录像播放工具栏进入「16:9 广播模式」。点车或榜单切换追踪，空格暂停，Esc 退出。战术波形反映车辆运动、开火、受击与喊话。录屏按 1920×1080 合成画面与战斗音轨，支持原速和半速，监听静音仍会录制。停止后下载 WebM，录像播完会自动收尾。请保持页面在前台。
+从沙盒底栏或录像播放工具栏进入「16:9 广播模式」。点车或榜单切换追踪，空格暂停，Esc 退出。战术波形反映车辆运动、开火、受击与喊话。录屏按 1920×1080 合成画面与战斗音轨，支持 0.5×～8×，监听静音仍会录制。停止后下载 WebM，录像播完会自动收尾。请保持页面在前台。
 
-导出目录为 `league/seasons/<id>/video-kit/`。先查 edit-manifest.md 中的时间线和高光依据。highlights.json 给出局内原速秒数，半速素材对应时间乘二。subtitles.srt 按整季原速编排，为起跑与赛后发言预留时间。cards/ 下四张 SVG 可作为 1080p 贴片。未命中的高光类别保持为零。
+只有手动录屏才生成视频。`league:export-video` 只导出结构化剪辑清单、字幕和贴片。导出目录为 `league/seasons/<id>/video-kit/`。先查 edit-manifest.md 中的时间线和高光依据。highlights.json 给出局内原速秒数，半速素材对应时间乘二。subtitles.srt 按整季原速编排，为起跑与赛后发言预留时间。cards/ 下四张 SVG 可作为 1080p 贴片。未命中的高光类别保持为零。
 
 ## 进化观测台
 
@@ -46,12 +52,12 @@ npm run league:export-video -- --season mix
 - 第 R 轮用 vR 实战，记录 `played.js`，再按配置顺序串行复盘。`rounds/round-XX/agents/<id>/bot.js` 是生效的 v(R+1)。`diff.patch` 相对上一版，首版相对空文件，无变化时补丁为空。
 - 最后在 `verification/` 用最新版补赛，只记录实战成绩、脚本和录像。三轮、每轮四局，共计 16 局。`season.json` 以 `playedVersion` 和 `outputVersion` 区分实战和产出。
 - `--mock` 本地生成脚本和笔记，后续版本只保存在该赛季中。正式赛会同步更新 `league/competitors/<id>/bot.js` 和私有 `notes.md`。缺少控制器、语法或首帧错误时，原选手获一次现场修复机会。修复失败或 CLI 报错时保留上一版，首版回退到沙盒模板。查看选手的 `meta.json` 和 `raw-stream.jsonl` 可定位原因。
-- 每个实战阶段都有 `telemetry.json`、`round-summary.md` 和 `replays/match-XX.json`。录像从第 0 帧开始，每 3 个物理帧采样，并保留结束帧。初始砖墙耐久为 3，按时间顺序应用 `tileDiffs`，字段顺序见 `server/types.ts`。
+- 每个实战阶段都有 `telemetry.json`、`round-summary.md` 和 `replays/match-XX.json`。录像从第 0 帧到结束逐帧保存，包含履带印记、完整战斗事件 `effects` 和战报。旧版每 3 帧采样的录像可以继续播放，缺失的运动和事件按相邻帧推算。初始砖墙耐久为 3，按时间顺序应用 `tileDiffs`，字段顺序见 `server/types.ts`。
 
 ## 正式赛与独立评测
 
-默认阵容包含 12 车。直播间的「核心 4 车」从 Codex、Gemini、Doubao、CodeBuddy 各选首位。
-出生点按已完成的局数跨轮轮换。12 车自动轮任泰坦时，每 12 局每位选手在场心担任一次泰坦，在 11 个不同的外围点担任联军，每个外围点恰好空出一次。
+默认阵容包含 13 车。直播间的「核心 4 车」从 Codex、Gemini、Doubao、CodeBuddy 各选首位。
+出生点按已完成的局数跨轮轮换。已有实战积分时，泰坦按累计积分从高到低依次出场。
 
 先在 `league/config.json` 确认已启用的选手、模型名和推理档位。正式赛会调用本机已登录的 CLI，可能产生费用。`--agents` 从已启用选手中过滤，顺序仍按配置。独立评测只读取正式选手目录中已有的 `bot.js`。
 
@@ -61,7 +67,9 @@ npm run league:eval -- --season eval-01 --agents gpt-6-3-astra,doubao-2-2-turbo
 npm run league:status
 ```
 
-每次调用新建只读临时工作区，写入本轮题面和同一份委任状的 AGENTS.md、CLAUDE.md。默认 `revealOpponentCode: false`。外部 CLI 使用 macOS 的 `sandbox-exec` 或 Linux 的 `bwrap` 隔离仓库，若当前环境不允许启动隔离进程，会记录失败并回退。`--mock` 和 `eval` 无需这两个命令。
+正式赛默认 `timeoutMs: 0`，本地不给模型调用设截止时间，仍可手动停止。`rules.timeout` 单独限制战车控制器每帧的运行时间。两席 Codex 和四席 Doubao 默认均用 `high`。Doubao 长请求达到 360 秒后若返回残稿或超时，现场急救会降一档，仅重试一次。Kimi K3.2 Flash 用 `low`，其余当前豆包选手用 `medium`。降档记录见 `raw-stream.jsonl` 与 `meta.json` 的 `effortFallback`，下一轮仍从原档位起跑。
+
+每次调用新建只读临时工作区，写入本轮题面和载有同一份《车手须知》的 AGENTS.md、CLAUDE.md。默认 `revealOpponentCode: false`。外部 CLI 使用 macOS 的 `sandbox-exec` 或 Linux 的 `bwrap` 隔离仓库，若当前环境不允许启动隔离进程，会记录失败并回退。`--mock` 和 `eval` 无需这两个命令。
 
 Codex 默认走本机调度脚本。直连时在该选手配置中加上 `"binary": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"`。其他三家也可用 `binary` 指定安装位置。自定义 `command` 选手配置 `cmd` 和字符串数组 `args`，支持 `{{promptFile}}`、`{{workspace}}`、`{{model}}` 和 `{{effort}}`。题面同步写入标准输入。
 
@@ -84,7 +92,7 @@ npm run league:run -- --season lab --mode mutator --rounds 2 --matches 2 --mock
 | 模式 | 规则 |
 | --- | --- |
 | `ffa` | 自由混战。存活优先，限时比较击杀与生命，阵亡车按存活时间排名。 |
-| `boss` | 泰坦从场心出发，选手按配置顺序跨轮轮任。泰坦初始生命和伤害倍率为 3.2 和 1.35，半径 24，自带护盾并每 14 秒补盾。联军免友伤。每击杀 1 分，泰坦胜利另得参赛人数等值的分数，联军胜利则每人另得 2 分，存活者再加 1 分。限时双方仍在或同时全灭算平局。 |
+| `boss` | 泰坦从场心出发。默认生命和伤害倍率为 3.2 和 1.35，半径 24，自带护盾并每 14 秒补盾。联军免友伤。每击杀 1 分，泰坦胜利另得参赛人数等值的分数，联军胜利则每人另得 2 分，存活者再加 1 分。限时双方仍在或同时全灭算平局。 |
 | `koth` | 独占半径 92 的据点每秒得 10 分，每 18 秒转移。争夺时停分。先得 100 分或淘汰其他车获胜。限时依次比较据点分、存活、击杀和血量。 |
 | `ricochet` | 默认可反弹 3 次，每次增加基础伤害的 35%。可搭配地图 4「折射密室」。 |
 | `mutator` | 每轮从赛季基线重新计算，按高速折射、重甲近战、迷雾雷达、狂暴连射、急速缩圈、泥潭风暴循环。起跑题面与首轮一致，终局验证进入下一组突变。 |
@@ -101,8 +109,8 @@ npm run league:run -- --season lab --mode mutator --rounds 2 --matches 2 --mock
 
 | 方法与路径 | 行为 |
 | --- | --- |
-| `GET /live/state` | 返回赛季状态、轮次、局次、当前模型、流缓冲、最近 200 条消息与累计成绩。 |
-| `GET /live/stream` | SSE。连接先收到 `snapshot`，随后有 `state`、`match`、`chatter`、`lounge`、`stream` 事件，每 15 秒心跳。流事件携带 round、botId、kind、text，kind 可为 thinking、text、speech、status、tool、error。流携带 thinkingSource 和可选的 thinkingTokens，replace 为 true 时使用本条完整内容替换对应缓冲。 |
+| `GET /live/state` | 返回赛季状态、轮次、局次、当前模型、流缓冲、最近 200 条消息、累计成绩与已落盘的 `replays` 队列。 |
+| `GET /live/stream` | SSE。连接先收到 `snapshot`，随后有 `state`、`match`、`notice`、`chatter`、`lounge`、`stream` 事件，每 15 秒心跳。流事件携带 round、botId、kind、text，kind 可为 thinking、text、speech、status、tool、error。流携带 thinkingSource 和可选的 thinkingTokens，replace 为 true 时使用本条完整内容替换对应缓冲。 |
 | `POST /live/start` | 返回 HTTP 202 和赛季 ID。默认开一轮模拟赛。可传 season、mode、schedule、rounds、matches、agents、mock、fastMock、rules、modeConfig。并发开赛返回 409。 |
 | `POST /doctor` | 传 agents 与 mock，返回 results。指定 Accept 为 application/x-ndjson 可逐车接收，断开请求取消。默认调用真实 CLI。 |
 | `POST /live/resume` | 传 season，按存档恢复，返回 HTTP 202。正式赛继续使用原有 CLI 额度。 |

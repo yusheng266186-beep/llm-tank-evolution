@@ -3,7 +3,8 @@ import type { GameMode } from '../src/engine/types'
 import { runDoctor } from './doctor'
 import { exportVideoKit } from './videoKit'
 import { initLeague, positive } from './config'
-import { printStatus, runSeason } from './orchestrator'
+import { printStatus } from './orchestrator'
+import { runCliSeason } from './cliLive'
 
 async function main() {
   const [command, ...args] = process.argv.slice(2)
@@ -40,7 +41,7 @@ async function main() {
       break
     case 'eval':
     case 'run':
-      await runSeason({
+      await runCliSeason({
         season: values.season ?? command + '-' + Date.now(),
         mode: values.mode as GameMode | undefined,
         rounds: positive(Number(values.rounds ?? Math.max(1, (schedule?.length ?? 0) - 1)), 'rounds'),

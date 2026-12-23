@@ -552,3 +552,143 @@ dialog.director {
   .mvp-panel { border-right: 0; border-bottom: 1px solid #1f2936; }
   .podium-stage { gap: 8px; padding: 12px; }
 }
+
+/* 实况转播大厅 */
+.studio-arena-btn { height: 28px; font-size: 12px; }
+.live-arena-stage, .live-screen { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.live-arena-bar { flex: none; justify-content: space-between; flex-wrap: wrap; padding: 6px 12px; gap: 8px; }
+.live-bar-title, .live-bar-controls { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.live-bar-title { flex-wrap: wrap; white-space: nowrap; }
+.live-bar-title .badge, .live-waiting { font-size: 12px; color: #a2b3c3; }
+.live-bar-title .badge { border-left: 1px solid var(--edge); padding-left: 9px; color: var(--signal); }
+.live-pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 8px;
+  font-weight: 600; font-size: 12px; background: var(--panel); border: 1px solid var(--edge); color: #a6b3c5;
+}
+.live-pill i { width: 6px; height: 6px; background: currentColor; box-shadow: 0 0 7px currentColor; }
+.live-pill.on { background: #0e242c; border-color: #237588; color: var(--signal); }
+.live-bar-controls { gap: 5px; }
+.live-bar-controls select {
+  min-width: 0; width: 188px; height: 30px; padding: 0 6px; font-size: 12px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--edge);
+}
+.live-bar-controls button { height: 30px; padding-inline: 8px; font-size: 12px; gap: 5px; }
+.live-loading { flex: 1; display: grid; place-items: center; color: #9fb2c5; }
+.live-screen .replay-board { position: relative; padding: 8px; }
+.live-screen .transport { padding: 7px 12px; background: var(--rail); border-top: 1px solid var(--line); }
+.live-screen .replay-tools { margin-top: 5px; }
+.live-screen .replay-tools small { min-width: 20ch; font: 11px var(--mono); }
+.live-finish-banner {
+  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); max-width: 98%;
+  display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px;
+  background: #090e14f5; border: 1px solid #237588; box-shadow: var(--shadow); font-size: 13px;
+}
+.live-finish-banner strong { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.live-finish-banner strong svg { color: var(--amber); }
+.live-finish-banner button { height: 28px; font-size: 12px; }
+.live-arena-footer { justify-content: flex-start; padding-block: 3px; }
+.live-arena-footer button { font-size: 12px; }
+.live-arena-footer svg { color: var(--signal); }
+.live-arena-footer .event span { text-overflow: ellipsis; overflow: hidden; }
+
+/* 备战格纳库 */
+.live-standby {
+  flex: 1; overflow: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 16px;
+  background: url("./contours.svg") center, var(--frame);
+}
+.standby-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 14px; border-bottom: 1px solid var(--edge);
+}
+.standby-head h2 { display: flex; align-items: center; gap: 8px; font-size: 20px; margin: 6px 0; }
+.standby-head svg, .standby-stream svg, .standby-card.active small { color: var(--signal); }
+.standby-head p { color: #9ab0c1; font-size: 13px; }
+.standby-head > strong { color: var(--signal); font: 14px var(--mono); }
+.standby-roster { display: grid; grid-template-columns: repeat(auto-fill,minmax(198px,1fr)); gap: 10px; }
+.standby-card {
+  display: flex; align-items: center; gap: 9px; padding: 10px; min-width: 0;
+  background: var(--rail); border: 1px solid var(--line); border-top-width: 2px;
+}
+.standby-card.active { background: var(--active); border-color: #237588; }
+.standby-card.ready small, .standby-card .ready-icon { color: var(--ok); }
+.standby-card > div { min-width: 0; }
+.standby-card strong { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.standby-card small { font-size: 11px; }
+.standby-card .ready-icon { margin-left: auto; }
+.standby-stream { flex: 1; min-height: 150px; display: flex; flex-direction: column; background: #0a0f16; border: 1px solid var(--edge); }
+.standby-stream h3 {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: 13px; overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line); background: var(--rail);
+}
+.standby-stream .scroll-frame, .live-drawer-brain .scroll-frame { flex: 1; color: #a2e2ec; }
+
+/* 实况侧栏 */
+.live-drawer { overflow: hidden; }
+.live-drawer .drawer-title { height: 49px; padding-inline: 10px; gap: 4px; }
+.live-drawer-tabs { display: flex; flex: 1; gap: 3px; }
+.live-drawer-tabs button { flex: 1; height: 30px; font-size: 12px; gap: 4px; padding-inline: 5px; }
+.live-drawer-tabs svg { width: 14px; }
+.live-drawer-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.live-drawer-scores { flex: 0 0 auto; display: flex; flex-direction: column; max-height: 59%; border-bottom: 1px solid var(--edge); }
+.live-subhead { display: flex; align-items: center; justify-content: space-between; padding: 11px 15px 8px; }
+.live-drawer .live-rows { flex: auto; }
+.live-drawer .live-rows article {
+  display: grid; grid-template-columns: 2ch 7px minmax(0,1fr) 15% 5ch minmax(5ch,auto);
+  align-items: center; gap: 7px; padding: 0 4px; flex: 0 0 clamp(26px,3.35vh,36px); border-bottom: 1px solid var(--line);
+}
+.live-rows .speaking { background: var(--active); }
+.live-drawer .live-rows strong { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-drawer .live-rows .led { height: 5px; }
+.live-drawer .live-rows .led i { background: var(--signal); }
+.live-drawer .live-rows small, .live-drawer .live-rows b { text-align: right; font: 12px var(--mono); }
+.live-drawer-brain { flex: 1; min-height: 238px; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; }
+.live-drawer-brain .focus-heading { height: 25px; gap: 8px; }
+.live-drawer-brain .focus-heading h3 { font-size: 15px; }
+.live-drawer-brain .focus-heading :last-child { margin-left: auto; white-space: nowrap; }
+.live-drawer-brain .waveform { height: clamp(38px,6vh,76px); }
+.live-drawer-brain .terminal h4 { font-size: 11px; letter-spacing: .5px; padding: 6px 0; }
+.live-drawer-brain .log-line { font-size: 11px; line-height: 18px; }
+.live-drawer-brain .scroll-frame { background: #080c12; border: 1px solid var(--line); }
+.live-drawer-brain .stream-scroll { padding: 8px; }
+.live-drawer-brain .stream-scroll pre { font-size: 12px; line-height: 1.6; }
+.live-drawer-feed, .live-drawer-events { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; }
+.live-drawer-feed .chat { gap: 9px; }
+.live-drawer-events > div { margin-top: 8px; }
+.live-drawer-events button {
+  display: flex; align-items: center; justify-content: start; gap: 8px; text-align: left; height: auto; width: 100%;
+  white-space: normal; padding: 9px 6px; border-bottom: 1px solid var(--line); color: #8da0b5; font-size: 12px;
+}
+.live-drawer-events button.past { color: var(--ink); background: #101b23; }
+.live-drawer-events button:hover { border-color: var(--signal); }
+.live-drawer-events time { font-size: 11px; color: #9aaec2; flex-shrink: 0; }
+@container (max-width: 980px) {
+  .live-screen .replay-tools .obs-options button, .live-screen .overlay-toggles button { padding-inline: 4px; }
+}
+@container (max-width: 880px) {
+  .live-screen .overlay-toggles span { display: none; }
+}
+@container (max-width: 800px) {
+  .live-arena-bar { padding: 5px 8px; gap: 5px; }
+  .live-bar-title { font-size: 12px; gap: 6px; }
+  .live-bar-controls { flex: 1; }
+  .live-bar-controls select { flex: 1; width: auto; }
+  .live-screen .replay-tools small { display: none; }
+}
+@container (max-width: 550px) {
+  .live-standby { padding: 8px; gap: 8px; }
+  .standby-roster { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+  .standby-card { padding: 5px; gap: 4px; }
+  .standby-card .ready-icon, .live-bar-title .badge { display: none; }
+  .live-bar-controls { flex-basis: 100%; }
+  .live-finish-banner { flex-wrap: wrap; width: 96%; }
+}
+@media (max-width: 1460px) {
+  .topbar:not(.observing):has(.mode-switch button:nth-child(4)) h1 { display: none; }
+}
+@media (max-width: 840px) {
+  .topbar:has(.mode-switch button:nth-child(4)) h1, .mode-switch .live-light { display: none; }
+}
+@media (max-width: 430px) {
+  .topbar .mode-switch button { letter-spacing: 0; font-size: 11px; }
+  .live-drawer-tabs svg { display: none; }
+}

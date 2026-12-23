@@ -123,7 +123,10 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
     replace(startFile, json(initial))
     writeFileSync(join(dir, 'observer-chronicle.md'), `# ${id} · 观察者实录\n\n${scoring}\n`)
   }
-  for (const r of season.rounds) for (const match of r.matches) hub?.result(match, true)
+  for (const r of season.rounds) {
+    for (const match of r.matches) hub?.result(match, true, r)
+    for (const msg of [...(r.battleChatter ?? []), ...(r.lounge ?? [])]) hub?.message(msg, r.round)
+  }
   delete season.stoppedAt
   replace(join(dir, 'season.json'), json(season))
   console.log(`${saved ? '续跑' : '赛季'} ${id} · ${config.schedule?.join(' → ') || config.mode} · ${bots.length} 车 · 每轮 ${config.matches} 局${options.mock ? ' · 本地模拟' : ''}`)
@@ -153,8 +156,10 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
       const progress = !archived && existsSync(progressFile) ? load<MatchProgress>(progressFile) : undefined
       const already = archived?.matches ?? progress?.matches ?? []
       if (progress && existsSync(pending) && !existsSync(replayPath(already.length))) renameSync(pending, replayPath(already.length))
-      for (const match of already) hub?.result(match, true)
       const environment = roundEnvironment(config, round, previous)
+      const replayInfo = { round, folder, mode: environment.mode, totalMatches: environment.totalMatches }
+      for (const match of already) hub?.result(match, true, replayInfo)
+      for (const msg of archived?.battleChatter ?? progress?.counters.chatter ?? []) hub?.message(msg, round)
       hub?.update({ phase, round, environment, mock: options.mock,
         competitors: bots.map(({ id, name, color }) => ({ id, name, color })), mode: environment.mode, matches: config.matches,
         matchIndex: already.length, activeBotId: null })
@@ -183,12 +188,14 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
             renameSync(pending, target)
           },
           completedMatches: season.rounds.reduce((sum,r) => sum + r.matches.length, 0),
-          signal, match: matchIndex => hub?.update({ matchIndex }), result: summary => hub?.result(summary),
+          signal, match: matchIndex => hub?.update({ matchIndex }),
+          result: summary => hub?.result(summary, false, replayInfo),
           chatter: msg => hub?.message(msg),
         })
       }
       const lounge = join(path, 'lounge.json')
       if (archived && existsSync(lounge)) data.lounge = load(lounge)
+      if (archived) for (const msg of data.lounge) hub?.message(msg, round)
       if (!archived) {
         replace(telemetry, json(data))
         replace(lounge, json(data.lounge))
@@ -197,6 +204,8 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
       const iterations: RoundSummary['iterations'] = []
       const upgrade = phase === 'seed' || phase === 'evolution'
       // 复盘题面一律使用赛前快照，恢复已完成选手时也不提前泄露新版。
+      // 对局期间修改的参数也要带到题面和新脚本预检，不能把本轮突变带入下一轮。
+      const upcoming = upgrade ? nextRoundConfig(season.config, options, directory) : config
       const played = bots.map(b => ({ ...b }))
       for (const [i, bot] of bots.entries()) {
         signal?.throwIfAborted()
@@ -209,9 +218,9 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
         const done = existsSync(join(agentDir, 'meta.json'))
         if (!done) hub?.update({ activeBotId: bot.id, speakerId: bot.id, thinking: '', text: '', speech: '',
           thinkingSource: 'none', thinkingTokens: undefined })
-        const result = done ? restoredAgent(agentDir) : await iterate(config, config.competitors[i], agentDir, round,
-          buildFeedbackPrompt(config, played[i], notes[i], season.rounds, round ? data : undefined, played), bot.code, notes[i], {
-            signal, fastMock: options.fastMock, onStream: hub && (event => hub.stream(event)),
+        const result = done ? restoredAgent(agentDir) : await iterate(upcoming, config.competitors[i], agentDir, round,
+          buildFeedbackPrompt(upcoming, played[i], notes[i], season.rounds, round ? data : undefined, played, options.rounds), bot.code, notes[i], {
+            signal, previous: data, fastMock: options.fastMock, onStream: hub && (event => hub.stream(event)),
           })
         if (result.speech && !data.lounge.some(m => m.botId === bot.id)) {
           const msg = { round, botId: bot.id, name: bot.name, color: bot.color, text: result.speech }
@@ -221,11 +230,9 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
           // 已存档的实战快照保持原样，续跑发言由 lounge.json 与赛季摘要补齐。
           if (!archived) replace(telemetry, json(data))
         }
-        if (!done) {
-          const compilation = { ...result.iteration, round, matches: data.matches.length, folder }
-          hub?.message({ type: 'compile', round, result: compilation })
-          hub?.update({ activeBotId: null, compilation })
-        }
+        const compilation = { ...result.iteration, round, matches: data.matches.length, folder }
+        hub?.message({ type: 'compile', round, result: compilation }, done ? round : undefined)
+        hub?.update({ activeBotId: null, compilation })
         iterations.push(result.iteration)
         if (result.iteration.fallback) console.warn(`${bot.id} 回退：${result.iteration.error}`)
         if (!options.mock) {

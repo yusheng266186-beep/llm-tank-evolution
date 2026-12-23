@@ -31,10 +31,10 @@ export async function mock({ competitor, prompt, onStream, fastMock, signal }: A
   }
   const style = styles[competitor.id] ?? styles.codex
   const round = Number(prompt.match(/^# 第 (\d+) 轮/)?.[1] ?? 0)
-  const mode = (prompt.match(/^当前模式 (\w+)/m)?.[1] ?? 'ffa') as GameMode
+  const mode = (prompt.match(/^下一轮模式 (\w+)/m)?.[1] ?? 'ffa') as GameMode
   const rules: SandboxRules = JSON.parse(prompt.match(/^rules (\{.*\})$/m)?.[1] ?? JSON.stringify(defaults))
-  const alert = prompt.match(/^rulesVersion .+\n([\s\S]*?)\n仅根据/m)?.[1] ?? ''
-  const mutation = prompt.match(/^当前模式 mutator .*?。 ([^ ]+)/m)?.[1]
+  const alert = prompt.match(/^rulesVersion .+\n([\s\S]*?)\nrules /m)?.[1] ?? ''
+  const mutation = prompt.match(/^本轮突变「([^」]+)」/m)?.[1]
   const tactic = {
     ffa: '绕开掩体，跟进安全区',
     boss: '泰坦先打残血目标，联军分散侧击并集中破盾',

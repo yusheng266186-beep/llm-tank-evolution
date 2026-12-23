@@ -1,4 +1,4 @@
-import { DT, type SandboxRules, type Tank, type World } from '../engine/types'
+import { DT, type Layers, type SandboxRules, type Tank, type World } from '../engine/types'
 import { distance, getState } from '../engine/world'
 import { clock } from '../game'
 import { modeLabels } from '../league'
@@ -47,11 +47,12 @@ export function createBroadcast(canvas: HTMLCanvasElement) {
   board.height = height
   const render = createBattleRenderer(board, true)
   let visible: Tank[] = [], tanks: Tank[] = [], focus: number | undefined
+  let rowHeight = 36
   let lastTick = -1, lastWorld: World | undefined, tracked: number | undefined
   let log: string[] = [], wave: number[] = []
   let lastHp = 0, lastKills = 0, lastFlash = 0, lastRadio = ''
   function select(x: number, y: number) {
-    const tank = x > left && y >= 108 && y < 540 ? visible[Math.floor((y - 108) / 36)]
+    const tank = x > left && y >= 108 && y < 540 ? visible[Math.floor((y - 108) / rowHeight)]
       : tanks.find(t => t.hp > 0 && Math.hypot(screenX(t) - x, screenY(t) - y) <= t.radius * 1.9)
     if (tank) focus = tank.id
   }
@@ -70,9 +71,9 @@ export function createBroadcast(canvas: HTMLCanvasElement) {
     ctx.strokeRect(x + .5, y + .5, w - 1, h - 1)
   }
 
-  function draw(w: World, rules: SandboxRules, speed: number, round: number, extra = 0) {
+  function draw(w: World, rules: SandboxRules, speed: number, round: number, extra = 0, overlays: Layers = layers) {
     const alive = w.tanks.filter(t => t.hp > 0)
-    render(w, alive, layers, rules.vision, speed, extra)
+    render(w, alive, overlays, rules.vision, speed, extra)
     box(0, 0, videoWidth, videoHeight, '#090e12')
     ctx.drawImage(board, 0, top)
     border(0, top, left, height)
@@ -94,20 +95,21 @@ export function createBroadcast(canvas: HTMLCanvasElement) {
     const rows = [...w.tanks].sort((a,b) => Number(!!b.hp) - Number(!!a.hp) || b.hillScore - a.hillScore || b.kills - a.kills || b.hp - a.hp || a.id - b.id)
     const tank = rows.find(t => t.id === focus) ?? rows.find(t => t.role === 'boss') ?? rows[0]
     focus = tank?.id
-    visible = rows.slice(0, 12)
-    if (tank && !visible.includes(tank)) visible[11] = tank
+    visible = rows.slice(0, 14)
+    if (tank && !visible.includes(tank)) visible[visible.length - 1] = tank
+    rowHeight = 432 / Math.max(12, visible.length)
     visible.forEach((t,i) => {
-      const y = 108 + i * 36
+      const y = 108 + i * rowHeight, mid = y + rowHeight / 2
       if (t === tank) {
-        box(1391, y, 516, 36, '#102e34')
-        border(1391, y, 516, 36, cyan)
-      } else box(1398, y + 35, 501, 1, '#394249')
+        box(1391, y, 516, rowHeight, '#102e34')
+        border(1391, y, 516, rowHeight, cyan)
+      } else box(1398, y + rowHeight - 1, 501, 1, '#394249')
       const ink = t.hp ? white : '#85929c'
-      text(pad(rows.indexOf(t) + 1), 1402, y + 25, 20, ink, 500, 35, true)
-      box(1447, y + 7, 10, 22, t.color)
-      text(t.name, 1476, y + 25, 21, ink, 650, 155)
-      for (let j = 0; j < 18; j++) box(1650 + j * 10, y + 14, 8, 8, j < 18 * t.hp / t.maxHp ? ink : '#344048')
-      text(pad(t.kills), 1850, y + 25, 21, ink, 650, 50, true)
+      text(pad(rows.indexOf(t) + 1), 1402, mid + 7, 20, ink, 500, 35, true)
+      box(1447, mid - 11, 10, 22, t.color)
+      text(t.name, 1476, mid + 7, 21, ink, 650, 155)
+      for (let j = 0; j < 18; j++) box(1650 + j * 10, mid - 4, 8, 8, j < 18 * t.hp / t.maxHp ? ink : '#344048')
+      text(pad(t.kills), 1850, mid + 7, 21, ink, 650, 50, true)
     })
     if (!tank) { text('等待部署', 1410, 630, 28, grey); return }
     reticle(ctx, tank)

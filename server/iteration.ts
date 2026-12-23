@@ -9,7 +9,7 @@ import { runAdapter } from './adapters'
 import { unifiedDiff } from './diff'
 import { roundEnvironment } from './telemetry'
 import { validateBotCode } from './workerPool'
-import type { AdapterResult, Competitor, LeagueConfig, StreamOptions } from './types'
+import type { AdapterResult, Competitor, LeagueConfig, RoundEnvironment, StreamOptions } from './types'
 
 export function extractResponse(text: string) {
   const fence = /^[ \t]*```[ \t]*([^\r\n]*)\r?\n([\s\S]*?)^[ \t]*```[ \t]*\r?$/gm
@@ -27,8 +27,13 @@ export function extractResponse(text: string) {
   return { reflection, notes, ...(speech && { speech }), code: code.trim() ? code.replace(/\r\n/g, '\n').trimEnd() + '\n' : '' }
 }
 
-type Invocation = StreamOptions & { adapter?: typeof runAdapter; handshake?: boolean }
+type Invocation = StreamOptions & { adapter?: typeof runAdapter; handshake?: boolean; previous?: RoundEnvironment; repair?: boolean }
 const eventLine = (data: unknown) => JSON.stringify(data) + '\n'
+
+// 云端截断有时仍以成功退出。长请求先交给预检，避免网络重试又跑一遍 high。
+function longDoubao(c: Competitor, result: AdapterResult) {
+  return c.adapter === 'doubao' && c.effort === 'high' && result.durationMs >= 360_000
+}
 
 function transient(result: AdapterResult) {
   const message = result.error ?? ''
@@ -52,7 +57,7 @@ export async function invoke(competitor: Competitor, prompt: string, timeoutMs: 
     const call = () => adapter({ competitor, prompt, promptFile, workspaceDir, timeoutMs, signal, onStream, fastMock })
     let result = await call()
     signal?.throwIfAborted()
-    if (!handshake && competitor.adapter !== 'mock' && transient(result)) {
+    if (!handshake && !options.repair && competitor.adapter !== 'mock' && !longDoubao(competitor, result) && transient(result)) {
       rawStream = result.rawStream + eventLine({ type: 'retry', attempt: 2, delayMs: retryDelayMs,
         exitCode: result.exitCode, error: result.error })
       onStream?.({ kind: 'status', text: 'CLI 瞬时失败，稍后重试一次' })
@@ -88,12 +93,11 @@ export async function iterate(config: LeagueConfig, competitor: Competitor, dir:
   const existing = !round && !!current.trim()
   write('prompt.md', existing ? '第 0 轮沿用已有脚本，未调用模型。\n' : prompt)
   if (round) write('played.js', current)
-  const ask = (input: string) => invoke(competitor, input, config.timeoutMs, config.competitors.length, stream)
   const first: AdapterResult = existing ? {
     commandLine: '本地导入', exitCode: 0, durationMs: 0, thinkingText: '',
     rawStream: eventLine({ type: 'import', code: current }), responseText: current,
-  } : await ask(prompt)
-  const environment = roundEnvironment(config, round + 1)
+  } : await invoke(competitor, prompt, config.timeoutMs, config.competitors.length, stream)
+  const environment = roundEnvironment(config, round + 1, stream.previous)
   const validate = (code: string) => code ? validateBotCode(code, environment.rules, environment) : '回复中没有完整的 JavaScript 控制器'
   const extracted = extractResponse(first.responseText)
   let candidate = existing ? current : extracted.code
@@ -102,20 +106,35 @@ export async function iterate(config: LeagueConfig, competitor: Competitor, dir:
   let result = first
   let raw = first.rawStream, response = transcript(first)
   let repair: ReturnType<typeof extractResponse> | undefined
-  if (!existing && validation && !first.exitCode && !first.error) {
+  const timedOut = /超时|截断|断流|timeout|timed? out|ETIMEDOUT|ECONNRESET|truncat|premature|unexpected EOF/i.test(first.error ?? '')
+  const failed = !!first.exitCode || !!first.error
+  const incomplete = !!validation && (!failed || transient(first) || !!first.responseText.trim()
+    || /空响应|empty response|SSE_REPLY_END/i.test(first.error ?? ''))
+  const downgrade = longDoubao(competitor, first) && (timedOut || incomplete)
+  // Kimi K3.2 Flash 的可选档位只有 low / high / max。
+  const effortFallback = downgrade ? (competitor.model === 'person-kimi-k3-2-flash' ? 'low' : 'medium') : undefined
+  if (!existing && (effortFallback || (validation && !failed))) {
+    const problem = [first.error, validation].filter(Boolean).join('\n')
     const request = `## 现场编译急救（仅一次）
 请根据下方实际预检错误修复失败稿。保留原有策略，只回复完整的 javascript 围栏控制器。
 错误栈
-${validation}
+${problem}
 
 失败稿
 ${candidate || first.responseText}`
-    raw += eventLine({ type: 'compile_fix', error: validation, prompt: request })
+    let repairTarget = competitor
+    if (effortFallback) {
+      repairTarget = { ...competitor, effort: effortFallback }
+      raw += eventLine({ type: 'effort_fallback', botId: competitor.id, model: competitor.model,
+        from: 'high', to: effortFallback, durationMs: first.durationMs, exitCode: first.exitCode, reason: problem })
+    }
+    raw += eventLine({ type: 'compile_fix', error: problem, prompt: request, effort: effortFallback })
     response += '\n\n' + request + '\n\n## 急救回复\n\n'
     write('raw-stream.jsonl', raw)
     write('response.md', response)
-    stream.onStream?.({ kind: 'status', text: '预检失败，正在现场急救' })
-    result = await ask(prompt + '\n\n' + request)
+    stream.onStream?.({ kind: 'status', text: effortFallback
+      ? '豆包长请求疑似截断，急救从 high 降到 ' + effortFallback : '预检失败，正在现场急救' })
+    result = await invoke(repairTarget, prompt + '\n\n' + request, config.timeoutMs, config.competitors.length, { ...stream, repair: true })
     raw += result.rawStream
     response += transcript(result)
     repair = extractResponse(result.responseText)
@@ -158,6 +177,7 @@ ${candidate || first.responseText}`
     source: existing ? 'import' : 'adapter', commandLine, exitCode, tokenUsage, thinkingSource, thinkingTokens,
     durationMs: calls.reduce((sum, r) => sum + r.durationMs, 0),
     ...(repair && { fixAttempted: true, fixSucceeded: !fallback }),
+    ...(effortFallback && { effortFallback }),
     speech, compiled: !validation, validation, changed, fallback, error,
   }, null, 2) + '\n')
   return { code, notes, speech, iteration: { botId: competitor.id, changed, fallback, error } }

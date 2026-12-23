@@ -64,6 +64,8 @@ export function makeMap(index: number | string): Grid {
       mirror(5, 1, 1, 5, 2)
       mirror(2, 5, 3, 1, 1)
       mirror(2, 8, 6, 1, 2)
+      // 留出护盾和极速的对称入口，车心能到达投放点。
+      mirror(5, 8, 1, 1, 0)
       mirror(8, 3, 4, 1, 2)
       mirror(8, 4, 1, 3, 1)
       mirror(11, 6, 3, 1, 2)
@@ -104,6 +106,8 @@ export function makeMap(index: number | string): Grid {
         }
       for (const {x, y} of spawns) grid[Math.floor(y / TILE)][Math.floor(x / TILE)] = 0
       rect(13, 8, 2, 2, 0)
+      mirror(5, 8, 1, 1, 0)
+      mirror(13, 5, 1, 1, 0)
   }
   return grid
 }

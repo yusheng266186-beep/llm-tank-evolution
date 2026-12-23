@@ -5,6 +5,13 @@ export type Grid = Tile[][]
 export type Point = { x: number; y: number }
 export type Item = 'heal' | 'rapid' | 'shield'
 export type Pickup = Point & { type: Item }
+export function startingItems(mode: GameMode): Pickup[] {
+  return [
+    { type: 'heal', x: WIDTH / 2, y: mode === 'boss' ? 5.5 * TILE : HEIGHT / 2 },
+    { type: 'shield', x: 5.5 * TILE, y: HEIGHT / 2 },
+    { type: 'rapid', x: WIDTH - 5.5 * TILE, y: HEIGHT / 2 },
+  ]
+}
 export type Tool = 'select' | Tile | Item | 'drop'
 export type Layers = Record<'aim' | 'vision' | 'grid' | 'speech' | 'shake', boolean>
 
@@ -45,7 +52,7 @@ export const tiles = {
 export const physics = {
   dt: DT, tankRadius: RADIUS, bulletRadius: 3, chassisTurnRate: 3.8, turretTurnRate: 6.5,
   bulletLifeSec: 5, pickupRadius: 12, healRatio: .4, rapidDurationSec: 8, rapidCooldownScale: .5,
-  shieldBlocks: 1, zoneMinRadius: 55, pickupIntervalSec: 10, spawnCooldownSec: .35,
+  shieldBlocks: 1, zoneMinRadius: 55, pickupIntervalSec: 7, spawnCooldownSec: .35,
   muzzleInset: 1, bulletStep: 4, recoilSec: .14, separation: .56,
 }
 export const modeDefaults = {

@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import type { Connect, Plugin } from 'vite'
 import { initLeague, leagueId, replace, validateConfig, type Options } from './config'
 import { runDoctor } from './doctor'
+import { cliReader } from './cliLive'
 import { exportVideoKit } from './videoKit'
 import { liveHub } from './liveHub'
 import { runSeason } from './orchestrator'
@@ -101,6 +102,7 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
       if (live === 'stream') return hub.subscribe(res)
       if (live === 'state') return send(hub.state)
       if (live === 'stop') {
+        if (hub.state.fromCli && hub.state.running) return send({ error: '请在启动赛季的终端按 Ctrl+C 停止' }, 409)
         hub.stop()
         return send(hub.state)
       }
@@ -207,8 +209,12 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
           if (lounge) telemetry.lounge = JSON.parse(lounge)
           return send({ telemetry, summary: await read(join(round, 'round-summary.md')) })
         }
-        case 'replay':
-          return send(JSON.parse(await read(join(round, 'replays', 'match-' + String(+match).padStart(2, '0') + '.json'))))
+        case 'replay': {
+          // 逐帧录像已原子写成 JSON，直接传给播放器，避免再次解析和序列化整局。
+          const json = await read(join(round, 'replays', 'match-' + String(+match).padStart(2, '0') + '.json'))
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+          return res.end(json)
+        }
         case 'agent':
           return send(await agentFiles(join(round, 'agents', agent)))
         default:
@@ -230,8 +236,16 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
 
 export function leagueApiPlugin(): Plugin {
   const handle = leagueMiddleware()
-  function install(server: { middlewares: Connect.Server }) {
+  function install(server: { middlewares: Connect.Server; httpServer: import('node:events').EventEmitter | null }) {
     server.middlewares.use(handle)
+    const sync = cliReader(liveHub)
+    function readCli() {
+      try { sync() }
+      catch (err) { if (!missing(err)) console.error('同步终端实况失败', err) }
+    }
+    readCli()
+    const timer = setInterval(readCli, 250).unref()
+    server.httpServer?.once('close', () => clearInterval(timer))
   }
   return { name: 'league-api', configureServer: install, configurePreviewServer: install }
 }

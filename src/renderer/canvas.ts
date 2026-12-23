@@ -312,7 +312,20 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     if (!game.result) end = 0
     else if (!end) end = performance.now()
     const extra = end && !game.paused ? (performance.now() - end) / 1000 : 0
-    render(game.world, game.alive, game.layers, game.rules.vision, game.batch ? 12 : game.speed, extra, game)
+    render(game.world, game.alive, game.layers, game.rules.vision, game.paused ? 0 : game.batch ? 12 : game.speed, extra, game)
+  }
+}
+
+// 音频游标只跟随播放时钟。换局、暂停和静默定位时以当前帧为基准，缩放不影响它。
+export function battleAudio(play = sound) {
+  let world: World | undefined
+  let previousTick = 0
+  return (w: World, speed: number) => {
+    if (world === w && speed > 0 && w.tick > previousTick && w.tick - previousTick <= Math.ceil(speed * 0.1 / DT) + 1) {
+      for (const e of w.effects) if (e.tick > previousTick && e.tick <= w.tick) play(e, speed)
+    }
+    world = w
+    previousTick = w.tick
   }
 }
 
@@ -321,7 +334,8 @@ export function createBattleRenderer(canvas: HTMLCanvasElement, broadcast = fals
   const base = document.createElement('canvas'), board = document.createElement('canvas')
   const boosts: Point[] = []
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
-  let cachedWorld: World | undefined, revision = -1, grid = false, previousTick = 0
+  let cachedWorld: World | undefined, revision = -1, grid = false
+  const audio = battleAudio()
   return (w: World, alive: Tank[], layers: Layers, vision: number, speed: number, extra = 0, editor?: Game) => {
     const scale = (broadcast ? canvas.width : canvas.clientWidth) / viewWidth
     const dpr = Math.max(1.5, window.devicePixelRatio)
@@ -334,7 +348,6 @@ export function createBattleRenderer(canvas: HTMLCanvasElement, broadcast = fals
       cachedWorld = undefined
     }
     const sx = width / viewWidth, sy = height / viewHeight
-    if (cachedWorld !== w) previousTick = Math.max(0, w.tick - 1)
     if (board.width !== width || board.height !== height || layers.grid !== grid) {
       board.width = width
       board.height = height
@@ -357,10 +370,7 @@ export function createBattleRenderer(canvas: HTMLCanvasElement, broadcast = fals
     const time = w.tick * DT + extra
     const notice = w.effects.filter(e => e.kind === 'blast' || e.kind === 'banner').at(-1)
     const since = time - (notice?.tick ?? 0) * DT
-    if (speed && w.tick > previousTick) {
-      for (const e of w.effects) if (e.tick > previousTick) sound(e, speed)
-    }
-    previousTick = w.tick
+    audio(w, speed)
     const shake = notice?.kind === 'blast' && layers.shake && !motion.matches ? Math.max(0, 1 - since * 3.6) * 3.4 : 0
     ctx.clearRect(0, 0, width, height)
     ctx.save()

@@ -39,7 +39,8 @@ export function commandFor({ competitor: c, prompt, promptFile, workspaceDir }: 
     case 'doubao':
       return [c.binary ?? join(localBin, 'doubao'), '-C', workspaceDir, '-p', '-', ...stream, ...model, ...effort]
     case 'codebuddy':
-      return [c.binary ?? join(localBin, 'codebuddy'), '--print', ...stream, '--tools', '', '--strict-mcp-config',
+      return [c.binary ?? join(localBin, 'codebuddy'), '--print', ...stream, '--tools', '',
+        '--include-partial-messages', '--permission-mode', 'dontAsk', '--strict-mcp-config',
         '--no-session-persistence', ...model]
     case 'command': {
       if (!c.cmd) throw new Error('command 适配器缺少 cmd')
@@ -50,7 +51,7 @@ export function commandFor({ competitor: c, prompt, promptFile, workspaceDir }: 
   }
 }
 
-// 临时工作区只有当前题面与委任状。由系统阻止 CLI 及其子进程访问仓库，输出文件另存到独立临时目录。
+// 临时工作区只有当前题面与车手须知。由系统阻止 CLI 及其子进程访问仓库，输出文件另存到独立临时目录。
 function isolatedCommand(command: string[], workspace: string, out: string) {
   const root = realpathSync(process.cwd())
   if (process.platform === 'darwin') {
@@ -102,6 +103,32 @@ export function dispatchReader(dir: string, emit: (event: LiveStreamChunk) => vo
   }
 }
 
+// 调用方先检查取消信号，再同步启动并监控独立进程组。不限时仍监听手动停止。
+export function watchProcess(pid: number, timeoutMs: number, signal?: AbortSignal) {
+  let error: string | undefined
+  let force: NodeJS.Timeout | undefined
+  function kill(sig: NodeJS.Signals) {
+    try { process.kill(-pid, sig) }
+    catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ESRCH') error += '，结束进程失败：' + String(err) }
+  }
+  function cancel() {
+    if (force) return
+    error = signal?.aborted ? '赛季已停止' : `CLI 调用超时（${timeoutMs} ms）`
+    // 给调度器的退出钩子留出释放锁的时间，关闭管道后才允许下一次调用。
+    kill('SIGTERM')
+    force = setTimeout(() => kill('SIGKILL'), 1500)
+  }
+  const timer = timeoutMs > 0 ? setTimeout(cancel, timeoutMs) : undefined
+  signal?.addEventListener('abort', cancel, { once: true })
+  return () => {
+    if (force) kill('SIGKILL')
+    clearTimeout(timer)
+    clearTimeout(force)
+    signal?.removeEventListener('abort', cancel)
+    return error
+  }
+}
+
 function execute(input: AdapterInput, command: string[], out: string) {
   const { workspaceDir, timeoutMs, onStream, signal } = input
   signal?.throwIfAborted()
@@ -134,27 +161,10 @@ function execute(input: AdapterInput, command: string[], out: string) {
     child.once('error', err => { error = err.message })
     child.stdin.on('error', err => { error ??= err.message })
     child.stdin.end(stdinFor(input))
-    let force: NodeJS.Timeout | undefined
-    function kill(sig: NodeJS.Signals) {
-      if (!child.pid) return
-      try { process.kill(-child.pid, sig) }
-      catch (err) { if ((err as NodeJS.ErrnoException).code !== 'ESRCH') error += '，结束进程失败：' + String(err) }
-    }
-    function cancel() {
-      if (force) return
-      error = signal?.aborted ? '赛季已停止' : `CLI 调用超时（${timeoutMs} ms）`
-      // 给调度器的退出钩子留出释放锁的时间，关闭管道后才允许下一次调用。
-      kill('SIGTERM')
-      force = setTimeout(() => kill('SIGKILL'), 1500)
-    }
-    const timer = setTimeout(cancel, timeoutMs)
-    signal?.addEventListener('abort', cancel, { once: true })
+    const finish = child.pid && watchProcess(child.pid, timeoutMs, signal)
     child.once('close', (code, sig) => {
-      if (force) kill('SIGKILL')
-      clearTimeout(timer)
-      clearTimeout(force)
+      if (finish) error = finish() ?? error
       clearInterval(interval)
-      signal?.removeEventListener('abort', cancel)
       readEvents(true)
       stream?.end()
       const exitCode = code ?? -1

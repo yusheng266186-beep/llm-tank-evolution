@@ -1,7 +1,8 @@
-import { Activity, useEffect, useReducer, useRef, useState } from 'react'
+import { Activity, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { Arena, LayerPanel } from './components/Arena'
 import { BotDrawer } from './components/BotDrawer'
+import { LiveArena } from './components/LiveArena'
 import { LeaderboardModal, MatchSettlementOverlay, SeriesPodiumOverlay } from './components/Settlement'
 import { RulesPopover, TopBar, type Popup, type Page } from './components/TopBar'
 import { Observatory } from './components/Observatory'
@@ -9,6 +10,7 @@ import { LiveStudio } from './components/LiveStudio'
 import { enableAudio } from './renderer/sound'
 import type { Bot } from './engine/types'
 import { Game } from './game'
+import { useLiveStream } from './liveStream'
 
 const copyLabels: Record<string, string> = { prompt: 'Prompt', chronicle: '实录', script: '脚本' }
 
@@ -17,25 +19,52 @@ export default function App() {
   const [, refresh] = useReducer(n => n + 1, 0)
   const [drawer, setDrawer] = useState(window.innerWidth > 840 || window.innerHeight > window.innerWidth)
   const [page, setPage] = useState<Page>('sandbox')
-  const [live, setLive] = useState(false)
-  const observing = page !== 'sandbox'
+  const feed = useLiveStream()
+  const live = feed.live
+  const liveRunning = Boolean(live?.running)
+  const hasLiveFeed = Boolean(live && (live.running || live.replays.length > 0))
+  const sandboxActive = page === 'sandbox'
+  const previousFeed = useRef<{ id: string | null; running: boolean }>({ id: null, running: false })
   const resume = useRef(false)
   const [popup, setPopup] = useState<Popup>(null)
   const [copied, setCopied] = useState('')
   const [clipboardError, setClipboardError] = useState('')
   const dismiss = useRef(0)
   const toggle = (name: Popup) => setPopup(current => current === name ? null : name)
-  function switchMode(next: Page) {
-    if (next === page) return
-    setPopup(null)
-    if (!observing) {
-      resume.current = !game.paused
-      if (resume.current) game.pause()
+
+  // 只在首次接收、开赛或续跑时切入，之后尊重手动选台。重连快照不抢焦点。
+  useLayoutEffect(() => {
+    const previous = previousFeed.current
+    const id = hasLiveFeed ? live!.seasonId : null
+    if (id && (id !== previous.id || (liveRunning && !previous.running))) {
+      setPopup(null)
+      setPage(current => current === 'observatory' ? current : 'arena')
+    } else if (!id) {
+      setPage(current => current === 'arena' ? 'sandbox' : current)
+    }
+    previousFeed.current = { id, running: liveRunning }
+  }, [hasLiveFeed, live?.seasonId, liveRunning])
+
+  useLayoutEffect(() => {
+    if (!sandboxActive) {
+      if (!game.paused) {
+        resume.current = true
+        game.pause()
+      }
       game.keys.clear()
       game.firing = false
       game.dragging = undefined
       game.hover = undefined
-    } else if (next === 'sandbox' && resume.current) game.pause()
+    } else if (resume.current) {
+      resume.current = false
+      if (game.paused) game.pause()
+      refresh()
+    }
+  }, [game, sandboxActive])
+
+  function switchMode(next: Page) {
+    if (next === page) return
+    setPopup(null)
     setPage(next)
   }
 
@@ -84,7 +113,7 @@ export default function App() {
   }, [game])
 
   useEffect(() => {
-    if (observing) return
+    if (!sandboxActive) return
     function keydown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setPopup(null)
@@ -119,24 +148,44 @@ export default function App() {
       window.removeEventListener('blur', resetKeys)
       window.removeEventListener('pointerdown', outside)
     }
-  }, [game, observing])
+  }, [game, sandboxActive])
 
   return <>
-    <TopBar game={game} refresh={refresh} popup={popup} toggle={toggle} copied={copied} copy={copy}
-      page={page} live={live} switchMode={switchMode} drawer={drawer} onDrawer={() => setDrawer(!drawer)}/>
-    <LiveStudio visible={page === 'live'} onRunning={setLive}/>
+    <TopBar
+      game={game}
+      refresh={refresh}
+      popup={popup}
+      toggle={toggle}
+      copied={copied}
+      copy={copy}
+      page={page}
+      live={liveRunning}
+      hasLiveFeed={hasLiveFeed}
+      switchMode={switchMode}
+      drawer={drawer}
+      onDrawer={() => setDrawer(!drawer)}
+    />
+    <LiveStudio
+      visible={page === 'live'}
+      feed={feed}
+      onOpenArena={() => switchMode('arena')}
+    />
     {page === 'observatory' && <Observatory copy={copy} deploy={deploy}/>}
-    <Activity mode={observing ? 'hidden' : 'visible'}>
+    {hasLiveFeed && live && <Activity mode={page === 'arena' ? 'visible' : 'hidden'}>
+      <LiveArena key={live.seasonId} live={live} hint={feed.hint} error={feed.error} drawer={drawer}
+        setDrawer={setDrawer}/>
+    </Activity>}
+    <Activity mode={sandboxActive ? 'visible' : 'hidden'}>
       <div className="workspace">
         <Arena game={game} refresh={refresh} popup={popup} toggle={toggle}/>
         {drawer && <BotDrawer game={game} refresh={refresh} copy={copy} copied={copied} close={() => setDrawer(false)}/>}
       </div>
     </Activity>
-    {popup === 'rules' && <RulesPopover game={game} refresh={refresh} close={() => setPopup(null)}/>}
-    {popup === 'layers' && <LayerPanel game={game} refresh={refresh} close={() => setPopup(null)}/>}
-    {popup === 'leaderboard' && <LeaderboardModal game={game} refresh={refresh} close={() => setPopup(null)}/>}
-    {!observing && !game.broadcasting && game.series && !game.batch && <SeriesPodiumOverlay game={game} refresh={refresh}/>}
-    {!observing && !game.broadcasting && !game.series && game.settlement && <MatchSettlementOverlay game={game} refresh={refresh} openLeaderboard={() => toggle('leaderboard')}/>}
+    {sandboxActive && popup === 'rules' && <RulesPopover game={game} refresh={refresh} close={() => setPopup(null)}/>}
+    {sandboxActive && popup === 'layers' && <LayerPanel game={game} refresh={refresh} close={() => setPopup(null)}/>}
+    {sandboxActive && popup === 'leaderboard' && <LeaderboardModal game={game} refresh={refresh} close={() => setPopup(null)}/>}
+    {sandboxActive && !game.broadcasting && game.series && !game.batch && <SeriesPodiumOverlay game={game} refresh={refresh}/>}
+    {sandboxActive && !game.broadcasting && !game.series && game.settlement && <MatchSettlementOverlay game={game} refresh={refresh} openLeaderboard={() => toggle('leaderboard')}/>}
     {copied && <div className="toast" role="status"><Check/>{copyLabels[copied] ?? '报错'}已复制</div>}
     {clipboardError && <div className="popover clipboard-error" role="alert">
       <div className="panel-title">剪贴板不可用，请手动复制<button className="icon" onClick={() => setClipboardError('')}><X/></button></div>

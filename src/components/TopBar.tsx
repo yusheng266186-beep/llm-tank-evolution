@@ -9,7 +9,7 @@ import { gameModes, type SandboxRules } from '../engine/types'
 import { clock, type Game } from '../game'
 import { prompt } from '../sandbox/prompt'
 
-export type Page = 'sandbox' | 'live' | 'observatory'
+export type Page = 'sandbox' | 'arena' | 'live' | 'observatory'
 export type Popup = 'modes' | 'rules' | 'layers' | 'maps' | 'speed' | 'leaderboard' | null
 export type TogglePopup = (p: Popup) => void
 export type Copy = (text: string, id: string) => void
@@ -23,26 +23,32 @@ interface BarProps {
   copied: string
   page: Page
   live: boolean
+  hasLiveFeed: boolean
   switchMode: (page: Page) => void
   drawer: boolean
   onDrawer: () => void
 }
-export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onDrawer, page, live, switchMode }: BarProps) {
-  const observing = page !== 'sandbox'
+export function TopBar({
+  game, refresh, popup, toggle, copy, copied, drawer, onDrawer,
+  page, live, hasLiveFeed, switchMode,
+}: BarProps) {
+  const showSandboxTools = page === 'sandbox'
+  const showingLiveArena = page === 'arena'
   const audioLabel = muted() ? '开启音效' : '静音'
   const speeds = [0.5, 1, 2, 4, 8]
   const pauseLabel = game.paused ? '播放' : '暂停'
-  const drawerLabel = drawer ? '收起车库' : '展开车库'
-  return <header className={observing ? 'topbar observing' : 'topbar'}>
+  const drawerLabel = drawer ? (showingLiveArena ? '收起实况侧栏' : '收起车库') : (showingLiveArena ? '展开实况侧栏' : '展开车库')
+  return <header className={showSandboxTools ? 'topbar' : 'topbar observing'}>
     <h1 title="大模型坦克沙盒">TANK EVOLUTION</h1>
     <nav className="mode-switch" aria-label="工作模式">
-      <button aria-pressed={!observing} onClick={() => switchMode('sandbox')}>自由沙盒</button>
-      <button aria-pressed={page === 'live'} onClick={() => switchMode('live')}>实况直播间
-        {live && <b className="live-light"><i/>LIVE</b>}
-      </button>
+      {hasLiveFeed && <button aria-pressed={showingLiveArena} onClick={() => switchMode('arena')}>
+        实况转播{live && <b className="live-light"><i/>LIVE</b>}
+      </button>}
+      <button aria-pressed={showSandboxTools} onClick={() => switchMode('sandbox')}>{hasLiveFeed ? '本地沙盒' : '自由沙盒'}</button>
+      <button aria-pressed={page === 'live'} onClick={() => switchMode('live')}>指挥与思潮</button>
       <button aria-pressed={page === 'observatory'} onClick={() => switchMode('observatory')}>进化观测台</button>
     </nav>
-    {!observing && <>
+    {showSandboxTools && <>
       <div className="control-set">
         <button className="primary pause" title={pauseLabel + '（空格）'} aria-label={pauseLabel} onClick={() => { game.pause(); refresh() }}>
           {game.paused ? <Play fill="currentColor"/> : <Pause fill="currentColor"/>}<span>{pauseLabel}</span>
@@ -83,6 +89,11 @@ export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onD
         </button>
       </div>
     </>}
+    {showingLiveArena && (
+      <button className="icon drawer-toggle" title={drawerLabel} aria-label={drawerLabel} onClick={onDrawer}>
+        {drawer ? <PanelRightClose/> : <PanelRightOpen/>}
+      </button>
+    )}
     <button className="icon audio-toggle" aria-label={audioLabel} title={audioLabel} onClick={() => { toggleSound(); refresh() }}>
       {muted() ? <VolumeX/> : <Volume2/>}
     </button>

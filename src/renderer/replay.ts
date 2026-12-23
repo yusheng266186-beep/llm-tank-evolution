@@ -27,7 +27,7 @@ export function replayTerrain({ initialGrid, frames, mode, modeConfig }: Pick<Re
   }
 }
 
-// 最后一帧可能不足 3 个物理帧，按实际 tick 定位到该时刻已经录下的最后一帧。
+// 旧录像可能每 3 帧采样一次，按实际 tick 定位到该时刻已经录下的最后一帧。
 export function frameAt(frames: ReplayFrame[], tick: number) {
   let lo = 0, hi = frames.length
   while (lo + 1 < hi) {
@@ -86,9 +86,8 @@ function recent<T extends { tick: number }>(list: T[], tick: number, seconds: nu
   return list.slice(lo, hi)
 }
 
-export function replayWorld(data: ReplayData) {
-  const terrain = replayTerrain(data)
-  const effects = data.effects ?? legacyEffects(data)
+// 只有旧档需要预先推算速度和履带。新档可直接按帧读数。
+function legacyMotion(data: ReplayData) {
   const tracks: Track[] = []
   const motion = data.frames.map((frame, i) => frame.tanks.map(([id, x, y, angle]) => {
     const prev = data.frames[i - 1]
@@ -102,7 +101,7 @@ export function replayWorld(data: ReplayData) {
     data.frames[i].tanks.forEach(([, x, y, angle], j) => {
       const before = motion[i - 1][j].trackDistance
       const phase = motion[i][j].trackDistance += before
-      // 录像每三帧采样一次。按经过的履带节距重建中间位置，保留高速段的尾烟。
+      // 旧录像每三帧采样一次。按经过的履带节距重建中间位置，保留高速段的尾烟。
       const count = Math.abs(Math.floor(phase / 6) - Math.floor(before / 6))
       const prev = data.frames[i - 1]
       const [,px,py,pa] = prev.tanks[j]
@@ -114,6 +113,13 @@ export function replayWorld(data: ReplayData) {
     })
   }
   tracks.sort((a,b) => a.tick - b.tick)
+  return { tracks, motion }
+}
+
+export function replayWorld(data: ReplayData) {
+  const terrain = replayTerrain(data)
+  const effects = data.effects ?? legacyEffects(data)
+  const { tracks, motion } = data.tracks ? { tracks: data.tracks, motion: [] } : legacyMotion(data)
   const bots = new Map(data.bots.map(b => [b.tankId, b]))
   return (index: number, tick = data.frames[index].tick) => {
     const w = terrain(index)
@@ -122,7 +128,7 @@ export function replayWorld(data: ReplayData) {
     const u = next ? (tick - frame.tick) / (next.tick - frame.tick) : 0
     const elapsed = (tick - frame.tick) * DT
     w.tick = tick
-    w.effects = recent(effects, tick, 9).filter(e => e.kind === 'blast' || (tick - e.tick) * DT < 1.5)
+    w.effects = recent(effects, tick, 9).filter(e => e.kind === 'blast' || (tick - e.tick) * DT < (e.kind === 'banner' ? 2.5 : 1.5))
     w.tracks = recent(tracks, tick, 4.5)
     w.rulesVersion = data.rulesVersion ?? 1
     w.rulesDelta = data.rulesDelta ?? []
@@ -139,37 +145,43 @@ export function replayWorld(data: ReplayData) {
     w.zone.active = data.rules.shrinking
     w.zone.radius = u ? frame.zoneRadius + (next.zoneRadius - frame.zoneRadius) * u : frame.zoneRadius
     w.pickups = frame.pickups.map(([type, x, y]) => ({ type, x, y }))
-    w.bullets = frame.bullets.map(([owner, x, y, vx, vy, bounces]) => {
+    w.bullets = frame.bullets.map(([owner, x, y, vx, vy, bounces, life = 0]) => {
       const { id: botId, team = botId } = bots.get(owner)!
       if (u && next.bullets.some(b => b[0] === owner && b[5] === bounces &&
         Math.hypot(b[1] - x, b[2] - y) <= data.rules.bulletSpeed * DT * (next.tick - frame.tick) + 1)) {
         x += vx * elapsed
         y += vy * elapsed
       }
-      return { owner, x, y, vx, vy, bounces, botId, team, life: 0, maxBounces: data.rules.bounces,
+      return { owner, x, y, vx, vy, bounces, botId, team, life: Math.max(0, life - elapsed), maxBounces: data.rules.bounces,
         damage: bulletDamage(w, data.rules, team, bounces) }
     })
-    w.tanks = frame.tanks.map(([id, x, y, angle, turretAngle, hp, shield, rapid, cooldown, kills, flash, hit, say], i) => {
+    w.tanks = frame.tanks.map((tank, i) => {
+      let [id, x, y, angle, turretAngle, hp, shield, rapid, cooldown, kills, flash, hit, say,
+        , , , regen, recoil, speechTime] = tank
       const { id: botId, name, color, role = 'normal', team = botId, radius = RADIUS } = bots.get(id)!
-      const movement = { ...motion[index][i] }
+      let vx = tank[13] ?? motion[index][i].vx
+      let vy = tank[14] ?? motion[index][i].vy
+      let trackDistance = tank[15] ?? motion[index][i].trackDistance
       if (u) {
         const target = next.tanks[i]
         x += (target[1] - x) * u
         y += (target[2] - y) * u
         angle += angleDiff(target[3], angle) * u
         turretAngle += angleDiff(target[4], turretAngle) * u
-        movement.vx += (motion[index + 1][i].vx - movement.vx) * u
-        movement.vy += (motion[index + 1][i].vy - movement.vy) * u
-        movement.trackDistance += (motion[index + 1][i].trackDistance - movement.trackDistance) * u
+        vx += ((target[13] ?? motion[index + 1][i].vx) - vx) * u
+        vy += ((target[14] ?? motion[index + 1][i].vy) - vy) * u
+        trackDistance += ((target[15] ?? motion[index + 1][i].trackDistance) - trackDistance) * u
         flash = Math.max(0, flash - elapsed)
         hit = Math.max(0, hit - elapsed)
       }
       const maxHp = data.rules.maxHp * (role === 'boss' ? w.modeConfig.bossHpMultiplier : 1)
       return {
         id, botId, name, color, role, team, radius, hillScore: w.hill.scores[botId] ?? 0,
-        shieldRegen: role === 'boss' ? w.modeConfig.bossShieldRegenSec - tick * DT % w.modeConfig.bossShieldRegenSec : 0,
-        recoil: flash / physics.recoilSec, x, y, angle, turretAngle, hp, shield: !!shield, rapid, cooldown,
-        kills, flash, hit, say, speechTime: say ? 1 : 0, maxHp, ...movement,
+        shieldRegen: regen === undefined ? (role === 'boss' ? w.modeConfig.bossShieldRegenSec - tick * DT % w.modeConfig.bossShieldRegenSec : 0)
+          : Math.max(0, regen - elapsed),
+        recoil: recoil === undefined ? flash / physics.recoilSec : Math.max(0, recoil - elapsed / physics.recoilSec),
+        speechTime: speechTime === undefined ? (say ? 1 : 0) : Math.max(0, speechTime - elapsed),
+        x, y, angle, turretAngle, hp, shield: !!shield, rapid, cooldown, kills, flash, hit, say, maxHp, vx, vy, trackDistance,
       }
     })
     return w

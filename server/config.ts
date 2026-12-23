@@ -51,7 +51,9 @@ export function validateConfig(config: LeagueConfig) {
   if (config.sessionMode !== 'fresh' || typeof config.revealOpponentCode !== 'boolean') throw new RangeError('会话或公开规则不合法')
   positive(config.matches, 'matches')
   positive(config.maxTicks, 'maxTicks')
-  positive(config.timeoutMs, 'timeoutMs')
+  if (!Number.isSafeInteger(config.timeoutMs) || config.timeoutMs < 0) {
+    throw new RangeError('timeoutMs 必须为非负整数（0 表示不限时）')
+  }
   if (!Array.isArray(config.mapIndices) || !config.mapIndices.length) throw new RangeError('至少选择一张地图')
   const legacy = config.mapVersion === undefined && config.mode === undefined
   config.mapIndices = config.mapIndices.map(i => mapIndex(i, legacy))

@@ -1,6 +1,6 @@
 import { mapSources, presets } from './maps'
 import {
-  COLS, DT, HEIGHT, RADIUS, ROWS, TILE, WIDTH, gameModes, physics, tiles,
+  COLS, DT, HEIGHT, RADIUS, ROWS, TILE, WIDTH, gameModes, physics, startingItems, tiles,
   type GameMode, type ModeConfig, type ScenarioInfo,
   type Bot, type Bullet, type Command, type Grid, type Item, type Point,
   type SandboxRules, type State, type Tank, type Tile, type World,
@@ -36,10 +36,8 @@ export function makeWorld(map: Grid, mode: GameMode = 'ffa', config: Partial<Mod
 }
 
 export function addStartingItems(w: World) {
-  for (const [type, x, y] of [['heal', 14, 9], ['shield', 5.5, 9], ['rapid', 22.5, 9]] as const) {
-    // 场心预留给泰坦，避免出生第一帧自动消耗维修包。
-    const row = w.mode === 'boss' && type === 'heal' ? 5.5 : y
-    if (!solid(w.grid[Math.floor(row)][Math.floor(x)])) w.pickups.push({ type, x: x * TILE, y: row * TILE })
+  for (const item of startingItems(w.mode)) {
+    if (!solid(w.grid[Math.floor(item.y / TILE)][Math.floor(item.x / TILE)])) w.pickups.push(item)
   }
 }
 

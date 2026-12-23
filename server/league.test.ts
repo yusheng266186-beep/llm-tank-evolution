@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn as spawnProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { EventEmitter } from 'node:events'
+import { EventEmitter, once } from 'node:events'
 import { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -11,16 +11,18 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { emptyMap, makeMap, mapIndex, presets, randomMap, spawns, startPoint } from '../src/engine/maps'
 import { colors, defaults, gameModes, TILE, tiles, type Bot, type Command } from '../src/engine/types'
-import { getState, hillWon, makeWorld, outcome, paint, spawn, step, updateZone, walls } from '../src/engine/world'
+import { addStartingItems, getState, hillWon, makeWorld, outcome, paint, spawn, step, updateZone, walls } from '../src/engine/world'
+import { battleAudio } from '../src/renderer/canvas'
 import { frameAt, replayTerrain, replayWorld } from '../src/renderer/replay'
 import { template } from '../src/sandbox/prompt'
-import { commandFor, dispatchReader, readDispatch, stdinFor } from './adapters'
+import { commandFor, dispatchReader, readDispatch, stdinFor, watchProcess } from './adapters'
 import { lineStream, parseStream } from './adapters/stream'
 import { leagueMiddleware } from './apiPlugin'
 import { modeSettings } from '../src/engine/modes'
 import { Game } from '../src/game'
 import { runRoundMatches, standings } from './headless'
 import { runSeason } from './orchestrator'
+import { cliReader, runCliSeason } from './cliLive'
 import { LiveHub } from './liveHub'
 import { buildFeedbackPrompt, roundEnvironment, Telemetry } from './telemetry'
 import { validateConfig } from './config'
@@ -28,7 +30,7 @@ import { unifiedDiff } from './diff'
 import { runDoctor } from './doctor'
 import { exportVideoKit } from './videoKit'
 import { extractResponse, invoke, iterate } from './iteration'
-import type { AdapterInput, AdapterResult, Competitor, LeagueConfig, LiveStreamChunk, ReplayData, ReplayFrame, RoundSummary, Season, SeasonSummary } from './types'
+import type { AdapterInput, AdapterResult, Competitor, LeagueConfig, LiveStreamChunk, ReplayData, ReplayFrame, RoundSummary, RoundTelemetry, Season, SeasonSummary } from './types'
 import { validateBotCode, WorkerRunner } from './workerPool'
 
 const config: LeagueConfig = JSON.parse(readFileSync(new URL('../league/config.example.json', import.meta.url), 'utf8'))
@@ -473,10 +475,11 @@ test('跨轮突变、地图与模式差异通过真实 Worker 传递，复盘含
     lounge: [{ ...bots[1], botId: bots[1].id, round: 1, text: '下次我来截击' }],
     iterations: [], playedVersion: 1, outputVersion: 2, battleChatter: [] }
   const prompt = buildFeedbackPrompt(base, bots[0], '', [history], data)
-  for (const term of ['分地图战绩', '两两交手矩阵', '环境与参数变更告警', 'bulletSpeed 610 → 360', '重甲近战',
+  for (const term of ['分地图战绩', '两两交手矩阵', '环境与参数变更', 'maxHp 210 → 100', '重甲近战', '迷雾雷达',
     '下次我来截击', '## 赛后发言', '致命瞬间', '折射密室', 'arena.tiles', 'rapidDurationSec', 'zoneMinRadius']) {
     assert.ok(prompt.includes(term), term)
   }
+  assert.doesNotMatch(prompt, /bulletSpeed 610 → 360/)
   assert.equal(extractResponse('## 复盘与思考\n绕行\n## 赛后发言\n你好！\n```js\n()=>({})\n```').speech, '你好！')
 })
 
@@ -613,6 +616,10 @@ test('直播 API 与 SSE 串行开赛、快照重连、归档、实录写入及�
   assert.equal(notices.filter(s => s.type === 'match').length, 2)
   assert.ok(notices.some(s => s.type === 'environment' && s.delta.some((d: { key: string }) => d.key === 'tankSpeed')))
   assert.equal(final.standings[0].matches, 2)
+  assert.deepEqual(final.replays.map((r: {folder: string}) => r.folder), ['rounds/round-01', 'verification'])
+  assert.deepEqual(events.filter(e => e.startsWith('event: match')).map(e => JSON.parse(e.split('data: ')[1]).replay), final.replays)
+  const snapshot = await request('live/stream')
+  assert.deepEqual(JSON.parse(snapshot[0].split('data: ')[1]).replays, final.replays)
   for (const tag of ['event: match', 'event: chatter', 'event: lounge', '"kind":"thinking"', '"kind":"text"', '"kind":"speech"']) {
     assert.ok(events.some(s => s.includes(tag)), tag)
   }
@@ -627,6 +634,8 @@ test('直播 API 与 SSE 串行开赛、快照重连、归档、实录写入及�
   assert.equal(season.rounds[1].rules.bounces, 5)
   assert.equal(season.rounds[1].lounge.length, 2)
   const agent = await request(path + '/agent?folder=rounds/round-01&agent=gpt-6-3-astra')
+  assert.match(agent.prompt, /赛前规则简报 · 第 2 轮（终局验证）/)
+  assert.doesNotMatch(agent.prompt, /tankSpeed 105 → 131/)
   assert.equal(agent.meta.speech, season.rounds[1].lounge[0].text)
   assert.ok(agent.prompt.includes(season.rounds[0].lounge[1].text))
   assert.equal(agent.meta.fallback, false)
@@ -666,9 +675,20 @@ test('新录像逐帧定位战斗事件，旧录像恢复开火与履带，倒�
     assert.deepEqual(at(shot.tick - .1).effects, [])
     assert.deepEqual(at(shot.tick).effects, [shot])
     assert.ok(at(shot.tick).tracks.length)
-    const x = at(1.5).tanks[0].x
+    assert.equal(data.frames.length, data.durationTicks + 1)
+    assert.ok(data.tracks?.length)
+    for (const [i, frame] of data.frames.entries()) {
+      assert.equal(frame.tick, i)
+      const w = at(i)
+      assert.equal(w.tanks[0].trackDistance, frame.tanks[0][15])
+      assert.equal(w.tanks[0].recoil, frame.tanks[0][17])
+      assert.deepEqual(w.tracks, data.tracks.filter(p => p.tick <= i))
+      assert.equal(w.bullets[0]?.life, frame.bullets[0]?.[6])
+    }
+    const x = at(.5).tanks[0].x
     assert.ok(Math.abs(x - (data.frames[0].tanks[0][1] + data.frames[1].tanks[0][1]) / 2) < .001)
-    const legacy = replayWorld({ ...data, effects: undefined })
+    const legacy = replayWorld({ ...data, effects: undefined, tracks: undefined,
+      frames: data.frames.map(f => ({ ...f, tanks: f.tanks.map(t => t.slice(0, 13) as ReplayFrame['tanks'][number]) })) })
     for (const read of [legacy, seek]) {
       const last = read(data.frames.length - 1)
       assert.ok(last.effects.some(e => e.kind === 'shot'))
@@ -886,11 +906,12 @@ function fixtureReply(responseText: string, exitCode = 0): AdapterResult {
     rawStream: JSON.stringify({ type: 'result', result: responseText }) + '\n' }
 }
 
-test('隔离目录写入两份只读委任状与完整规则，瞬时失败恰好退避一次，取消立即终止', async () => {
+test('隔离目录写入两份只读车手须知与完整规则，瞬时失败恰好退避一次，取消立即终止', async () => {
   const c = config.competitors[0]
   const prompt = buildFeedbackPrompt(config, bots[0], '', [])
-  assert.match(prompt, /黑石战术实验场 · 首席战车总师委任状/)
-  assert.match(prompt, /12 位顶尖总师/)
+  assert.match(prompt, /车手须知/)
+  assert.doesNotMatch(prompt, /委任状|总师|先热热身|赛场见真章/)
+  assert.match(prompt, /12 位车手/)
   assert.match(prompt, /arena.tiles/)
   let count = 0
   const result = await invoke(c, prompt, 1000, 12, { retryDelayMs: 1, adapter: async input => {
@@ -924,7 +945,7 @@ test('现场急救带错误栈与失败代码，成功替换，二修失败和�
   for (const [index, bad] of ['```js\n()=>{ throw Error("现场异常") }\n```', '```js\nfunction think(\n```', ''].entries()) {
     const folder = join(dir, String(index)), prompts: string[] = []
     const success = index !== 1
-    const result = await iterate(config, c, folder, 1, '委任状', before, '原笔记', {
+    const result = await iterate(config, c, folder, 1, '车手须知', before, '原笔记', {
       adapter: async input => {
         prompts.push(input.prompt)
         return fixtureReply(prompts.length === 1 ? '## 复盘与思考\n卡墙过多\n' + bad : success ? fixed : bad)
@@ -970,8 +991,8 @@ test('混合赛程两次中断后 CLI --resume 恢复局次、选手与终局，
   const read = (p: string) => readFileSync(join(dir, p), 'utf8')
   const season = (): Season => JSON.parse(read('season.json'))
   const original = hub.result.bind(hub)
-  hub.result = (match, restore) => {
-    original(match, restore)
+  hub.result = (match, restore, meta) => {
+    original(match, restore, meta)
     if (!restore && hub.state.round === 1 && match.matchIndex === 1) hub.stop()
   }
   await runSeason(options, directory, hub)
@@ -990,6 +1011,9 @@ test('混合赛程两次中断后 CLI --resume 恢复局次、选手与终局，
   assert.equal(season().rounds.length, 2)
   assert.deepEqual(files.map(saved), snapshot)
   assert.ok(resume.state.standings.every(s => s.matches === 4))
+  assert.deepEqual(resume.state.replays.map(r => [r.round, r.matchIndex, r.mode]), [
+    [1, 1, 'ffa'], [1, 2, 'ffa'], [2, 1, 'ricochet'], [2, 2, 'ricochet'],
+  ])
   files.push('rounds/round-01/telemetry.json', 'rounds/round-02/telemetry.json', 'rounds/round-02/replays/match-02.json',
     'rounds/round-02/agents/' + bots[0].id + '/meta.json', 'rounds/round-02/agents/' + bots[0].id + '/bot.js')
   const archived = files.map(saved)
@@ -1094,4 +1118,188 @@ test('原生思考与手记并存时，归档、直播和七类高光分别保�
   assert.doesNotMatch(cot.summary, /弹道受阻/)
   assert.match(cot.source, /thinking.md$/)
   assert.match(readFileSync(join(path, 'subtitles.srt'), 'utf8'), /首杀/)
+})
+
+test('正式赛 0 表示不限时，正常命令可结束，手动停止立即中断，正超时仍生效', async () => {
+  assert.equal(validateConfig(structuredClone(config)).timeoutMs, 0)
+  for (const timeoutMs of [-1, .5, Infinity, NaN]) assert.throws(() => validateConfig({ ...config, timeoutMs }), /timeoutMs/)
+  assert.equal(validateConfig({ ...config, timeoutMs: 123 }).timeoutMs, 123)
+  const run = async (timeout: number, stop = false) => {
+    const abort = new AbortController()
+    const child = spawnProcess(process.execPath, ['-e', 'setTimeout(() => {}, ' + (stop ? 5000 : 70) + ')'], { detached: true })
+    const finish = watchProcess(child.pid!, timeout, abort.signal)
+    const closed = once(child, 'close')
+    if (stop) abort.abort()
+    const [code, signal] = await closed
+    return [code, signal, finish()]
+  }
+  assert.deepEqual(await run(0), [0, null, undefined])
+  assert.deepEqual(await run(0, true), [null, 'SIGTERM', '赛季已停止'])
+  assert.deepEqual(await run(10), [null, 'SIGTERM', 'CLI 调用超时（10 ms）'])
+})
+
+test('长连接残稿和显式超时均只降档急救一次，Kimi Flash 跳过 medium，正常回复不降档', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'league-effort-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const correct = '```js\nfunction think(){return {fire:true}}\n```'
+  const partial = '## 复盘与思考\n准备绕后\n```javascript\nfunction think('
+  const seed = 'seed-2-2-preview', flash = 'person-kimi-k3-2-flash'
+  const cases = [
+    [seed, 543277, partial, '', 'medium'],
+    [flash, 360000, '## 复盘与思考\n刚开口', '', 'low'],
+    [flash, 480000, '', 'CLI 调用超时', 'low'],
+    [seed, 480000, 'function think(){', '', 'medium'],
+    [seed, 359999, partial, '', 'high'],
+    [seed, 540000, correct, '', undefined],
+  ] as const
+  for (const [i, [model, durationMs, response, error, expected]] of cases.entries()) {
+    const c = config.competitors.find(c => c.model === model)!
+    const folder = join(dir, String(i)), efforts: string[] = []
+    const result = await iterate(config, c, folder, 0, '起跑', '', '', {
+      retryDelayMs: 1, adapter: async input => {
+        efforts.push(commandFor(input, dir).at(-1)!)
+        return efforts.length === 1 ? { ...fixtureReply(response, error ? 1 : 0), durationMs, error: error || undefined }
+          : fixtureReply(correct)
+      },
+    })
+    assert.equal(c.effort, 'high')
+    assert.deepEqual(efforts, expected ? ['high', expected] : ['high'])
+    assert.equal(result.iteration.fallback, false, result.iteration.error)
+    const meta = JSON.parse(readFileSync(join(folder, 'meta.json'), 'utf8'))
+    const events = readFileSync(join(folder, 'raw-stream.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    const fallback = expected === 'high' ? undefined : expected
+    assert.equal(meta.effortFallback, fallback)
+    assert.deepEqual(events.filter(e => e.type === 'effort_fallback').map(e => [e.from, e.to, e.durationMs]),
+      fallback ? [['high', fallback, durationMs]] : [])
+    assert.equal(events.find(e => e.type === 'compile_fix')?.effort, fallback)
+    if (expected) assert.equal(meta.fixSucceeded, true)
+  }
+})
+
+test('起跑、跨模式和终局简报只预告下一轮环境，逐局列图并按真实帧数计算缩圈', async () => {
+  const settings: LeagueConfig = { ...config, schedule: ['ffa', 'ricochet', 'boss', 'mutator', 'ffa'],
+    mapIndices: [1, 0, 2], matches: 4, modeConfig: { zoneShrinkRate: 7, zoneDamagePerSec: 11 } }
+  const one = await runRoundMatches({ ...settings, maxTicks: 1, matches: 1 }, bots.slice(0, 2), 1, () => {})
+  let previous: RoundTelemetry | undefined
+  for (let round = 1; round <= 6; round++) {
+    const prompt = buildFeedbackPrompt(settings, bots[0], '', [], previous, [], 4)
+    const brief = prompt.split('## 车手须知')[0]
+    const next = roundEnvironment(settings, round, previous)
+    assert.equal(prompt.match(/赛前规则简报/g)?.length, 1)
+    assert.ok(brief.includes('赛前规则简报 · 第 ' + round + ' 轮'))
+    assert.equal(brief.includes('终局验证'), round === 5)
+    assert.ok(brief.includes('下一轮模式 ' + next.mode))
+    assert.match(brief, /共 4 局，每局上限 4500 帧（75 秒）/)
+    assert.match(brief, /第 1 局「砖墙迷宫」.*第 2 局「十字要塞」.*第 3 局「空旷狙击场」.*第 4 局「砖墙迷宫」/)
+    assert.match(brief, /\(560, 360\).*665.7px.*shrinking=true.*第 1 帧（开局 0 秒）.*7 px\/s.*55px.*140.7px.*11 点\/秒.*无视护盾/)
+    assert.ok(brief.includes(next.mode === 'boss' ? '维修包 (560, 220)' : '维修包 (560, 360)'))
+    assert.match(brief, /护盾 \(220, 360\).*极速 \(900, 360\).*每 7 秒/)
+    assert.match(brief, /基础参数.*车速.*弹速.*冷却.*伤害/)
+    assert.match(brief, /胜负与计分/)
+    if (round === 2) assert.match(brief, /最多反弹 3 次[\s\S]*35%/)
+    if (round === 3) assert.match(brief, /免友伤[\s\S]*共享胜利/)
+    if (round === 4) assert.match(brief, /狂暴连射[\s\S]*冷却 0.23s/)
+    if (round === 6) assert.doesNotMatch(brief, /→ "ffa"|狂暴连射/)
+    for (const d of next.environmentDelta) {
+      assert.equal(prompt.split(d.key + ' ' + JSON.stringify(d.from) + ' → ' + JSON.stringify(d.to)).length, 2)
+    }
+    previous = { ...one, ...next, round }
+  }
+  const fast = buildFeedbackPrompt({ ...settings, modeConfig: { zoneShrinkRate: 20 } }, bots[0], '', [])
+  assert.match(fast, /打满时半径 55.0px/)
+  const off = buildFeedbackPrompt({ ...config, rules: { ...defaults, shrinking: false, autoPickups: false } }, bots[0], '', [])
+  assert.match(off, /不缩圈[\s\S]*没有初始道具/)
+  assert.doesNotMatch(off, /连续缩圈|每 7 秒/)
+})
+
+test('固定地图、随机图开局三件道具位置与简报一致，第一帧收圈，第 420 帧补刷', () => {
+  for (const map of presets) for (const mode of ['ffa', 'boss'] as const) {
+    const w = makeWorld(makeMap(map), mode)
+    addStartingItems(w)
+    assert.deepEqual(w.pickups.map(p => [p.type, p.x, p.y]), [
+      ['heal', 560, mode === 'boss' ? 220 : 360], ['shield', 220, 360], ['rapid', 900, 360],
+    ], map)
+    updateZone(w, config.rules)
+    const radius = w.zone.radius
+    step(w, config.rules, new Map())
+    assert.equal(w.zone.radius, radius - 6 / 60)
+    while (w.tick < 419) step(w, config.rules, new Map())
+    assert.equal(w.pickups.length, 3)
+    step(w, config.rules, new Map())
+    assert.equal(w.pickups.length, 4)
+  }
+})
+
+test('音效仅播放连续跨过的事件，静默定位、回跳、重绘和换局均重置游标', () => {
+  const played: number[] = []
+  const audio = battleAudio(e => played.push(e.tick))
+  const world = makeWorld(blank())
+  world.effects = [1, 4, 7, 100].map(tick => ({ kind: 'steel', x: 20, y: 20, tick }))
+  for (const [tick, speed] of [[0, 0], [1, 1], [1, 1], [7, 8], [100, 0], [0, 1], [1, 1], [100, 1]]) {
+    world.tick = tick
+    audio(world, speed)
+  }
+  const next = { ...world, tick: 0 }
+  audio(next, 1)
+  next.tick = 4
+  audio(next, 4)
+  assert.deepEqual(played, [1, 4, 7, 1, 1, 4])
+})
+
+test('LiveHub 四局连发按落盘顺序入队，重复局不重复加分，重连快照包含终局', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-queue-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const directory = join(root, 'seasons')
+  const hub = new LiveHub()
+  const packets: string[] = []
+  const connect = () => {
+    const client = Object.assign(new EventEmitter(), {
+      writeHead() {}, write(packet: string) { packets.push(packet) },
+    }) as unknown as ServerResponse
+    hub.subscribe(client)
+    t.after(() => { client.emit('close') })
+  }
+  connect()
+  writeFileSync(join(root, 'config.json'), JSON.stringify({ ...config, maxTicks: 3, competitors: config.competitors.slice(0, 2) }))
+  await runSeason({ season: 'queue', rounds: 1, schedule: ['ffa', 'boss'], mock: true, fastMock: true, evalOnly: false }, directory, hub)
+  const matches = packets.filter(e => e.startsWith('event: match')).map(s => JSON.parse(s.split('data: ')[1]))
+  assert.deepEqual(matches.map(m => m.replay), hub.state.replays)
+  assert.deepEqual(hub.state.replays.map(m => m.matchIndex), [1, 2, 3, 4, 1, 2, 3, 4])
+  assert.ok(hub.state.replays.every(m => m.totalMatches === 4 && (m.folder === 'verification') === (m.mode === 'boss')))
+  hub.result(matches[0].match, true, matches[0].replay)
+  connect()
+  const restored = JSON.parse(packets.at(-1)!.split('data: ')[1])
+  assert.deepEqual(restored.replays, matches.map(m => m.replay))
+  assert.ok(hub.state.standings.every(s => s.matches === 8))
+  await hub.start('next', 'ffa', 1, 4, async () => {
+    assert.deepEqual(hub.state.replays, [])
+    assert.deepEqual(hub.state.standings, [])
+  })
+})
+
+test('终端赛季快照跨进程恢复，收尾补齐末局，历史档案不会占用首页，Ctrl+C 能停止', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-cli-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const directory = join(root, 'seasons')
+  writeFileSync(join(root, 'config.json'), JSON.stringify({ ...config, maxTicks: 2, matches: 1, competitors: config.competitors.slice(0, 2) }))
+  const viewer = new LiveHub(), refresh = cliReader(viewer, directory)
+  const plan = { season: 'cli', rounds: 1, mock: true, fastMock: true, evalOnly: false }
+  const run = runCliSeason(plan, directory)
+  refresh()
+  assert.equal(viewer.state.running, true)
+  assert.equal(viewer.state.phase, 'seed')
+  await run
+  refresh()
+  assert.equal(viewer.state.status, 'finished')
+  assert.deepEqual(viewer.state.replays.map(r => r.folder), ['rounds/round-01', 'verification'])
+  const idle = new LiveHub()
+  cliReader(idle, directory)()
+  assert.equal(idle.state.status, 'idle')
+  const abort = new AbortController()
+  const stopped = runCliSeason({ ...plan, season: 'stop', signal: abort.signal }, directory)
+  refresh()
+  abort.abort()
+  await assert.rejects(stopped, /abort/i)
+  refresh()
+  assert.equal(viewer.state.status, 'stopped')
 })

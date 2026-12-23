@@ -70,6 +70,6 @@ export function deltaText(delta: RoundSummary['environmentDelta']) {
 
 export function thinkingLabel(info: import('../server/types').ThinkingInfo) {
   const label = info.thinkingSource === 'raw_cot' ? 'RAW COT 原始思考链'
-    : info.thinkingSource === 'explicit_reflection' ? '总师显式思考手记' : '未提供思考正文'
+    : info.thinkingSource === 'explicit_reflection' ? '车手公开复盘' : '未提供思考正文'
   return label + (info.thinkingTokens === undefined ? '' : `（内部思考 ${info.thinkingTokens} tokens）`)
 }
