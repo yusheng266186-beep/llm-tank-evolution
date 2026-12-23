@@ -1,12 +1,16 @@
 import {
-  Check, ChevronDown, ClipboardCopy, Layers, PanelRightClose, PanelRightOpen,
+  Check, ChevronDown, Volume2, VolumeX, ClipboardCopy, Layers, PanelRightClose, PanelRightOpen,
   Pause, Play, RotateCcw, SlidersHorizontal, StepForward, Trophy, X,
 } from 'lucide-react'
-import { defaults, type SandboxRules } from '../engine/types'
+import { mutators } from '../engine/modes'
+import { muted, toggleSound } from '../renderer/sound'
+import { deltaText, modeLabels, ruleText } from '../league'
+import { gameModes, type SandboxRules } from '../engine/types'
 import type { Game } from '../game'
 import { prompt } from '../sandbox/prompt'
 
-export type Popup = 'rules' | 'layers' | 'maps' | 'speed' | null
+export type Page = 'sandbox' | 'live' | 'observatory'
+export type Popup = 'modes' | 'rules' | 'layers' | 'maps' | 'speed' | null
 export type TogglePopup = (p: Popup) => void
 export type Copy = (text: string, id: string) => void
 
@@ -24,20 +28,26 @@ interface BarProps {
   toggle: TogglePopup
   copy: Copy
   copied: string
-  observing: boolean
-  switchMode: (observing: boolean) => void
+  page: Page
+  live: boolean
+  switchMode: (page: Page) => void
   drawer: boolean
   onDrawer: () => void
 }
-export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onDrawer, observing, switchMode }: BarProps) {
+export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onDrawer, page, live, switchMode }: BarProps) {
+  const observing = page !== 'sandbox'
+  const audioLabel = muted() ? '开启音效' : '静音'
   const speeds = [0.5, 1, 2, 4, 8]
   const pauseLabel = game.paused ? '播放' : '暂停'
   const drawerLabel = drawer ? '收起车库' : '展开车库'
   return <header className={observing ? 'topbar observing' : 'topbar'}>
     <h1><Logo/><span>大模型坦克沙盒</span></h1>
     <nav className="mode-switch" aria-label="工作模式">
-      <button aria-pressed={!observing} onClick={() => switchMode(false)}>自由沙盒</button>
-      <button aria-pressed={observing} onClick={() => switchMode(true)}>进化观测台</button>
+      <button aria-pressed={!observing} onClick={() => switchMode('sandbox')}>自由沙盒</button>
+      <button aria-pressed={page === 'live'} onClick={() => switchMode('live')}>实况直播间
+        {live && <b className="live-light"><i/>LIVE</b>}
+      </button>
+      <button aria-pressed={page === 'observatory'} onClick={() => switchMode('observatory')}>进化观测台</button>
     </nav>
     {!observing && <>
       <div className="control-set">
@@ -73,6 +83,9 @@ export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onD
         </button>
       </div>
     </>}
+    <button className="icon audio-toggle" aria-label={audioLabel} title={audioLabel} onClick={() => { toggleSound(); refresh() }}>
+      {muted() ? <VolumeX/> : <Volume2/>}
+    </button>
   </header>
 }
 
@@ -90,22 +103,50 @@ const sliders = [
   ['vision', '视野半径', 0, 1000, 20, ' px'],
   ['timeout', '每帧超时上限', 2, 100, 1, ' ms'],
 ] as const
+const settings = [
+  ['bossHpMultiplier', '泰坦血量倍率', 1, 10, .1, '×'],
+  ['bossDamageMultiplier', '泰坦伤害倍率', 1, 4, .05, '×'],
+  ['bossShieldRegenSec', '护盾再生', 1, 60, 1, ' 秒'],
+  ['targetScore', '据点目标分', 10, 500, 5, ' 分'],
+  ['hillShiftSec', '据点转移', 5, 60, 1, ' 秒'],
+  ['ricochetDamageBonus', '每次反弹增伤', 0, 2, .05, '×'],
+] as const
 const flags = [['shrinking', '安全区缩圈'], ['autoPickups', '道具自动刷新'], ['friendlyFire', '同模型友伤']] as const
 
 export function RulesPopover({ game, refresh, close }: { game: Game; refresh: () => void; close: () => void }) {
   const rules = game.rules
+  const { rulesVersion, rulesDelta, mode, scenario, modeConfig } = game.world
+  const mutation = mutators.find(m => m.name === scenario.mutatorName)
   const change = (next: SandboxRules) => { game.changeRules(next); refresh() }
   return <section className="popover rules" data-popup>
     <div className="panel-title"><SlidersHorizontal/>对战规则<button className="icon" aria-label="关闭规则" onClick={close}><X/></button></div>
+    <div className="rule-info">
+      <strong>{modeLabels[mode]} · rulesVersion {rulesVersion}</strong>
+      <small>{scenario.mutatorSummary ?? gameModes[mode].description}</small>
+      {mutation && <small>突变预设 · {Object.entries({ ...mutation.rules, ...mutation.config })
+        .map(([key, v]) => ruleText(key, v)).join('，')}</small>}
+      {mode === 'boss' && <small>模式覆盖 · 联军免友伤</small>}
+      {mode === 'ricochet' && <small>模式预设 · 反弹 3 次，每次增伤 35%</small>}
+      {!!rulesDelta.length && <small>最近变更 · {deltaText(rulesDelta)}</small>}
+    </div>
+    {settings.map(([key, title, min, max, step, unit]) => {
+      if (key.startsWith('boss') ? mode !== 'boss' : key !== 'ricochetDamageBonus' && mode !== 'koth') return null
+      return <label className="mode-param" key={key}>
+        {title}
+        <input type="range" min={min} max={max} step={step} aria-label={title} value={modeConfig[key]}
+          onChange={e => { game.changeRules(rules, { [key]: Number(e.target.value) }); refresh() }}/>
+        <output>{modeConfig[key]}{unit}</output>
+      </label>
+    })}
     {sliders.map(([key, title, min, max, step, unit]) => <label key={key}>
       {title}
       <input type="range" min={min} max={max} step={step} aria-label={title} value={rules[key]}
         onChange={e => change({ ...rules, [key]: Number(e.target.value) })}/>
       <output>{key === 'vision' && !rules.vision ? '全图' : rules[key] + unit}</output>
     </label>)}
-    <div className="flags">{flags.map(([key, title]) => <div className="flag" key={key}>
+    <div className="flags">{flags.filter(([key]) => key !== 'friendlyFire' || mode !== 'boss').map(([key, title]) => <div className="flag" key={key}>
       {title}<Switch label={title} checked={rules[key]} toggle={() => change({ ...rules, [key]: !rules[key] })}/>
     </div>)}</div>
-    <button className="outline wide" onClick={() => change({ ...defaults })}><RotateCcw/>恢复默认参数</button>
+    <button className="outline wide" onClick={() => { game.resetRules(); refresh() }}><RotateCcw/>恢复默认参数</button>
   </section>
 }

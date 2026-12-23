@@ -6,7 +6,7 @@ export type Point = { x: number; y: number }
 export type Item = 'heal' | 'rapid' | 'shield'
 export type Pickup = Point & { type: Item }
 export type Tool = 'select' | Tile | Item | 'drop'
-export type Layers = Record<'aim' | 'vision' | 'grid' | 'speech', boolean>
+export type Layers = Record<'aim' | 'vision' | 'grid' | 'speech' | 'shake', boolean>
 
 export const colors = ['#2563EB', '#DC2626', '#D97706', '#059669', '#7C3AED', '#DB2777', '#0891B2', '#27272A']
 export interface Bot {
@@ -131,10 +131,15 @@ export interface Bullet extends Point {
   bounces: number
   life: number
 }
-export type Particle = Point & {
-  vx: number; vy: number; color: string; size: number; life: number; duration: number
-}
-export type Track = Point & { angle: number; life: number }
+export type BattleEvent = Point & { tick: number } & (
+  | { kind: 'shot'; angle: number; boss: boolean }
+  | { kind: 'bounce'; count: number }
+  | { kind: 'hit'; damage: number; count: number }
+  | { kind: 'pickup'; item: Item; heal: number }
+  | { kind: 'blast' | 'banner'; text: string }
+  | { kind: 'brick' | 'break' | 'steel' | 'shield' }
+)
+export type Track = Point & { angle: number; tick: number }
 export type Zone = Point & { active: boolean; radius: number }
 export interface Environment {
   mode: GameMode
@@ -175,7 +180,7 @@ export interface World extends Environment {
   tanks: Tank[]
   bullets: Bullet[]
   pickups: Pickup[]
-  particles: Particle[]
+  effects: BattleEvent[]
   tracks: Track[]
   reports: Report[]
   nextId: number

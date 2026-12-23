@@ -1,4 +1,4 @@
-import type { Bot, Command, GameMode, Grid, Item, ModeConfig, Report, RuleChange, SandboxRules, Tank, Tile } from '../src/engine/types'
+import type { BattleEvent, Bot, Command, GameMode, Grid, Item, ModeConfig, Report, RuleChange, SandboxRules, Tank, Tile } from '../src/engine/types'
 
 export interface Competitor extends Pick<Bot, 'id' | 'name' | 'color' | 'enabled'> {
   adapter: 'codex' | 'agy' | 'doubao' | 'codebuddy' | 'command' | 'mock'
@@ -87,6 +87,7 @@ export interface ReplayData extends Omit<MatchSummary, 'standings' | 'winnerBotI
   initialGrid: Grid
   bots: (Pick<Bot, 'id' | 'name' | 'color'> & { tankId: number } & Partial<Pick<Tank, 'role' | 'team' | 'radius'>>)[]
   reports: Report[]
+  effects?: BattleEvent[]
   frames: ReplayFrame[]
 }
 

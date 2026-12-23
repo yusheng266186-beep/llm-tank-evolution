@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ClipboardCopy, NotebookPen, Rocket } from 'lucide-react'
+import { ClipboardCopy, MessagesSquare, NotebookPen, Rocket } from 'lucide-react'
 import type { AgentArchive, Competitor, RoundSummary, Season } from '../../server/types'
 import type { Bot } from '../engine/types'
 import { archivePath, useArchive } from '../league'
@@ -24,6 +24,8 @@ function AgentColumn({ season, round, bot, copy, deploy }: Props & { bot: Compet
   const { data, error } = useArchive<AgentArchive>(path)
   if (!data) return <p className="obs-message">{error || '正在读取选手档案…'}</p>
   const { meta, reflection, notes, diff, response, rawStream, prompt, botCode } = data
+  const speech = meta?.speech || round.lounge?.find(entry => entry.botId === bot.id)?.text
+  const maps = round.metrics.find(m => m.botId === bot.id)?.perMap
   const version = round.outputVersion ?? round.playedVersion
   const name = bot.name + (version ? ' v' + version : ' · 评测版')
   const current = !meta ? '本版脚本' : tab
@@ -47,6 +49,17 @@ function AgentColumn({ season, round, bot, copy, deploy }: Props & { bot: Compet
       {!meta && <span>本轮未调用模型，仅归档参赛脚本。</span>}
     </div>
     {meta?.error && <p className="agent-alert" role="alert">{meta.error}</p>}
+    {speech && <section className="agent-notes speech"><h3><MessagesSquare/>赛后发言</h3><p>{speech}</p></section>}
+    {maps && <details className="map-stats">
+      <summary>每张地图得分明细 · {Object.keys(maps).length} 张</summary>
+      <div className="table-scroll"><table>
+        <thead><tr>{['地图', '局数', '均分', '胜场', '击杀', '命中率', '卡墙率'].map(k => <th key={k}>{k}</th>)}</tr></thead>
+        <tbody>{Object.entries(maps).map(([map, m]) => <tr key={map}>
+          <td>{map}</td><td>{m.matches}</td><td>{m.avgPoints}</td><td>{m.wins}</td><td>{m.kills}</td>
+          <td>{+(m.hitRate * 100).toFixed(2)}%</td><td>{+(m.stuckRatio * 100).toFixed(2)}%</td>
+        </tr>)}</tbody>
+      </table></div>
+    </details>}
     <nav className="agent-tabs" aria-label={bot.name + ' 的档案'}>
       {tabs.map(t => <button key={t} aria-pressed={current === t} disabled={!meta && t !== '本版脚本'}
         onClick={() => setTab(t)}>{t}</button>)}

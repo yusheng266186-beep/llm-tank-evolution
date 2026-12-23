@@ -1,7 +1,9 @@
-import { COLS, HEIGHT, RADIUS, ROWS, TILE, WIDTH, type Layers, type Point, type Tank, type Zone, type World } from '../engine/types'
+import { COLS, DT, HEIGHT, RADIUS, ROWS, TILE, WIDTH, type Layers, type Point, type Tank, type World } from '../engine/types'
 import { clamp, distance } from '../engine/world'
 import type { Game } from '../game'
-import { pickup, tankPiece, terrain } from './pieces'
+import { banner, crater, effect, exhaust, field, floatPickup, popup, power, shell } from './fx'
+import { sound } from './sound'
+import { boostLight, pickup, tankPiece, terrain } from './pieces'
 
 const PAD = 22
 export const viewWidth = WIDTH + PAD * 2, viewHeight = HEIGHT + PAD * 2
@@ -21,7 +23,7 @@ function circle(ctx: Context, p: Point, radius: number) {
   ctx.arc(p.x, p.y, radius, 0, Math.PI * 2)
 }
 
-function drawMap(ctx: Context, w: World, grid: boolean) {
+function drawSand(ctx: Context, grid: boolean) {
   ctx.fillStyle = '#E8E1D3'
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
   // 固定种子的细砂不会随砖墙破损或视口尺寸变化而闪动。
@@ -77,33 +79,27 @@ function drawMap(ctx: Context, w: World, grid: boolean) {
     ctx.fillRect(x - 1.5, y === 0 ? -2 : y - 12, 3, 14)
     ctx.fillRect(x === 0 ? -2 : x - 12, y - 1.5, 14, 3)
   }
+}
+
+function drawMap(ctx: Context, w: World, boosts: Point[]) {
+  boosts.length = 0
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     const tile = w.grid[y][x]
     if (!tile) continue
+    if (tile === 4) boosts.push({ x: x * TILE, y: y * TILE })
     ctx.save()
     ctx.translate(x * TILE, y * TILE)
     if (tile === 1 || tile === 2) {
       ctx.fillStyle = '#49392940'
       ctx.fillRect(2, 3, TILE, TILE + 1)
     }
-    terrain(ctx, tile, w.durability[y][x], x < COLS / 2 ? 1 : -1)
+    terrain(ctx, tile, w.durability[y][x], x < COLS / 2 ? 1 : -1, x + y * 5)
     ctx.restore()
   }
 }
 
-function drawLayers(ctx: Context, zone: Zone, tanks: Tank[], layers: Layers, vision: number) {
+function drawLayers(ctx: Context, tanks: Tank[], layers: Layers, vision: number) {
   ctx.save()
-  if (zone.active) {
-    circle(ctx, zone, zone.radius)
-    ctx.rect(0, 0, WIDTH, HEIGHT)
-    ctx.fillStyle = '#dc262621'
-    ctx.fill('evenodd')
-    circle(ctx, zone, zone.radius)
-    ctx.strokeStyle = '#c8372b'
-    ctx.lineWidth = 2.3
-    ctx.setLineDash([10, 6])
-    ctx.stroke()
-  }
   for (const t of tanks) {
     if (layers.vision && vision) {
       circle(ctx, t, vision)
@@ -204,14 +200,22 @@ function preview(ctx: Context, game: Game) {
 
 export function createRenderer(canvas: HTMLCanvasElement) {
   const render = createBattleRenderer(canvas)
-  return (game: Game) => render(game.world, game.alive, game.layers, game.rules.vision, game)
+  let end = 0
+  return (game: Game) => {
+    if (!game.result) end = 0
+    else if (!end) end = performance.now()
+    const extra = end && !game.paused ? (performance.now() - end) / 1000 : 0
+    render(game.world, game.alive, game.layers, game.rules.vision, game.batch ? 12 : game.speed, extra, game)
+  }
 }
 
 export function createBattleRenderer(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!
-  const base = document.createElement('canvas')
-  let cachedWorld: World | undefined, revision = -1, grid = false
-  return (w: World, alive: Tank[], layers: Layers, vision: number, editor?: Game) => {
+  const base = document.createElement('canvas'), sand = document.createElement('canvas')
+  const boosts: Point[] = []
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  let cachedWorld: World | undefined, revision = -1, grid = false, previousTick = 0
+  return (w: World, alive: Tank[], layers: Layers, vision: number, speed: number, extra = 0, editor?: Game) => {
     const scale = canvas.clientWidth / viewWidth
     const dpr = window.devicePixelRatio
     const width = Math.round(canvas.clientWidth * dpr), height = Math.round(canvas.clientHeight * dpr)
@@ -222,89 +226,86 @@ export function createBattleRenderer(canvas: HTMLCanvasElement) {
       cachedWorld = undefined
     }
     const sx = width / viewWidth, sy = height / viewHeight
-    if (cachedWorld !== w || w.revision !== revision || layers.grid !== grid) {
+    if (cachedWorld !== w) previousTick = Math.max(0, w.tick - 1)
+    if (sand.width !== width || sand.height !== height || layers.grid !== grid) {
+      sand.width = width
+      sand.height = height
+      const paper = sand.getContext('2d')!
+      paper.setTransform(sx, 0, 0, sy, PAD * sx, PAD * sy)
+      drawSand(paper, layers.grid)
+      grid = layers.grid
+      revision = -1
+    }
+    if (cachedWorld !== w || w.revision !== revision) {
       base.width = width
       base.height = height
       const bg = base.getContext('2d')!
+      bg.drawImage(sand, 0, 0)
       bg.setTransform(sx, 0, 0, sy, PAD * sx, PAD * sy)
-      drawMap(bg, w, layers.grid)
+      drawMap(bg, w, boosts)
       cachedWorld = w
       revision = w.revision
-      grid = layers.grid
     }
+    const time = w.tick * DT + extra
+    const notice = w.effects.filter(e => e.kind === 'blast' || e.kind === 'banner').at(-1)
+    const since = time - (notice?.tick ?? 0) * DT
+    if (speed && w.tick > previousTick) {
+      for (const e of w.effects) if (e.tick > previousTick) sound(e, speed)
+    }
+    previousTick = w.tick
+    const shake = notice?.kind === 'blast' && layers.shake && !motion.matches ? Math.max(0, 1 - since * 3.6) * 3.4 : 0
     ctx.clearRect(0, 0, width, height)
-    ctx.drawImage(base, 0, 0)
     ctx.save()
-    ctx.setTransform(sx, 0, 0, sy, PAD * sx, PAD * sy)
+    ctx.translate(Math.sin(time * 113) * shake * sx, Math.cos(time * 147) * shake * sy)
+    ctx.drawImage(base, 0, 0)
+    ctx.scale(sx, sy)
+    ctx.translate(PAD, PAD)
     ctx.beginPath()
     ctx.rect(0, 0, WIDTH, HEIGHT)
     ctx.clip()
+    for (const { x, y } of boosts) boostLight(ctx, x, y, x < WIDTH / 2 ? 1 : -1, time)
+    for (const e of w.effects) if (e.kind === 'blast') crater(ctx, e, time - e.tick * DT)
     for (const p of w.tracks) {
       ctx.save()
       ctx.translate(p.x, p.y)
       ctx.rotate(p.angle)
-      ctx.fillStyle = 'rgba(100,78,44,' + p.life * .041 + ')'
+      ctx.fillStyle = 'rgba(100,78,44,' + Math.max(0, 4.5 - time + p.tick * DT) * .041 + ')'
       ctx.fillRect(-2, -17, 4, 6)
       ctx.fillRect(-2, 11, 4, 6)
       ctx.restore()
     }
-    if (w.hill.active) {
-      circle(ctx, w.hill, w.hill.radius)
-      ctx.strokeStyle = w.hill.contested ? '#b45309' : alive.find(t => t.botId === w.hill.ownerBotId)?.color ?? '#0891B2'
-      ctx.fillStyle = ctx.strokeStyle + '22'
-      ctx.lineWidth = 2
-      ctx.fill()
-      ctx.stroke()
-    }
-    drawLayers(ctx, w.zone, alive, layers, vision)
+    field(ctx, w, time)
+    drawLayers(ctx, alive, layers, vision)
     for (const p of w.pickups) {
       ctx.save()
-      ctx.translate(p.x, p.y)
+      floatPickup(ctx, p, time)
       pickup(ctx, p.type)
       ctx.restore()
     }
-    for (const b of w.bullets) {
-      const length = Math.hypot(b.vx, b.vy)
-      const x = b.x - b.vx / length * 32, y = b.y - b.vy / length * 32
-      const trail = ctx.createLinearGradient(x, y, b.x, b.y)
-      trail.addColorStop(0, '#ed772100')
-      trail.addColorStop(1, '#f58b17')
-      ctx.strokeStyle = trail
-      ctx.lineWidth = 5
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.lineTo(b.x, b.y)
-      ctx.stroke()
-      circle(ctx, b, 4.4)
-      ctx.fillStyle = '#ffbd32'
-      ctx.fill()
-      ctx.strokeStyle = '#773411'
-      ctx.lineWidth = 1.6
-      ctx.stroke()
-    }
+    for (const b of w.bullets) shell(ctx, b)
     for (const t of alive) {
-      if (t.shield || t.rapid || editor?.dragging === t.id || (editor?.tool === 'select' && editor.hover && distance(editor.hover, t) < t.radius + 5)) {
+      if (editor?.dragging === t.id || (editor?.tool === 'select' && editor.hover && distance(editor.hover, t) < t.radius + 5)) {
         circle(ctx, t, t.radius + 10)
-        const color = t.shield ? '#189eec' : t.rapid ? '#f89212' : t.color
-        ctx.fillStyle = color + '22'
+        ctx.fillStyle = t.color + '22'
         ctx.fill()
-        ctx.strokeStyle = color
+        ctx.strokeStyle = t.color
         ctx.lineWidth = 2
         ctx.stroke()
       }
       ctx.save()
       ctx.translate(t.x, t.y)
+      power(ctx, t, time, w.modeConfig.bossShieldRegenSec)
       ctx.scale(t.radius / RADIUS, t.radius / RADIUS)
-      tankPiece(ctx, t.hit > .07 ? '#ffbf85' : t.color, t.angle, t.turretAngle, t.flash / .14)
+      tankPiece(ctx, t.hit - extra > .07 ? '#ffbf85' : t.color, t.angle, t.turretAngle, Math.max(0, t.recoil - extra / .14), t.trackDistance, t.role)
       ctx.restore()
     }
-    for (const p of w.particles) {
-      ctx.fillStyle = p.color
-      ctx.globalAlpha = p.life / p.duration
-      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size)
-    }
-    ctx.globalAlpha = 1
+    for (const t of alive) exhaust(ctx, t, time)
+    for (const e of w.effects) effect(ctx, e, time - e.tick * DT)
     for (const t of alive) label(ctx, t, layers.speech, scale)
+    for (const e of w.effects) popup(ctx, e, time - e.tick * DT)
+    const boss = w.tanks.find(t => t.role === 'boss')
+    const intro = boss ? '泰坦登场 · ' + boss.name : w.scenario.mutatorName ? '规则突变 · ' + w.scenario.mutatorName : ''
+    banner(ctx, notice && 'text' in notice ? notice.text : intro, since, motion.matches)
     if (editor) preview(ctx, editor)
     ctx.restore()
   }

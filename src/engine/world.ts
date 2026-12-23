@@ -30,7 +30,7 @@ export function makeWorld(map: Grid, mode: GameMode = 'ffa', config: Partial<Mod
       ownerBotId: null, ownerTeam: null, contested: false, scores: Object.create(null),
       targetScore: modeConfig.targetScore, nextShiftTick: Math.ceil(modeConfig.hillShiftSec / DT) },
     tick: 0, grid: map.map(row => row.slice()), durability: map.map(row => row.map(tile => tile === tiles.brick ? tiles.brickMaxHp : 0)),
-    tanks: [], bullets: [], particles: [], tracks: [], reports: [], nextId: 1, revision: 0, contested: false,
+    tanks: [], bullets: [], effects: [], tracks: [], reports: [], nextId: 1, revision: 0, contested: false,
     pickups: [], zone: { active: false, x: WIDTH / 2, y: HEIGHT / 2, radius: Math.hypot(WIDTH, HEIGHT) / 2 },
   }
 }
@@ -139,22 +139,11 @@ export function getState(w: World, self: Tank, rules: SandboxRules): State {
   }
 }
 
-function burst(w: World, p: Point, count: number, color: string, size: number) {
-  for (let i = 0; i < count; i++) {
-    const a = Math.random() * Math.PI * 2, speed = 35 + Math.random() * 150
-    const duration = .18 + Math.random() * .36
-    w.particles.push({
-      x: p.x, y: p.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: duration, duration,
-      color: i % 4 === 0 ? '#ffe288' : color, size: 1 + Math.random() * size,
-    })
-  }
-}
-
 function hurt(w: World, t: Tank, damage: number, bullet?: Bullet) {
   if (bullet && t.shield) {
     t.shield = false
     w.observer?.hit(t, 0, bullet)
-    burst(w, t, 16, '#3ca5e2', 3)
+    w.effects.push({ tick: w.tick, x: t.x, y: t.y, kind: 'shield' })
     report(w, t.name + ' 的护盾吸收了一发炮弹', t.color)
     return
   }
@@ -163,14 +152,13 @@ function hurt(w: World, t: Tank, damage: number, bullet?: Bullet) {
   w.observer?.hit(t, before - t.hp, bullet)
   if (bullet) {
     t.hit = .12
-    burst(w, bullet, 12, '#ed6c21', 4)
+    w.effects.push({ tick: w.tick, x: t.x, y: t.y, kind: 'hit', damage, count: bullet.bounces })
   }
   if (!t.hp) {
     const killer = w.tanks.find(k => k.id === bullet?.owner)
     if (killer && killer !== t) killer.kills++
     report(w, killer ? killer.name + ' 击毁了 ' + t.name : t.name + ' 在安全区外被摧毁', killer?.color ?? t.color)
-    burst(w, t, 36, '#ef6721', 9)
-    burst(w, t, 24, '#484343', 7)
+    w.effects.push({ tick: w.tick, x: t.x, y: t.y, kind: 'blast', text: w.reports[0].text })
   }
 }
 
@@ -190,10 +178,10 @@ function drive(w: World, t: Tank, cmd: Command, rules: SandboxRules) {
   shift(w, t, Math.cos(t.angle) * speed * DT, Math.sin(t.angle) * speed * DT)
   t.vx = (t.x - x) / DT
   t.vy = (t.y - y) / DT
-  t.trackDistance += Math.hypot(t.x - x, t.y - y)
-  if (t.trackDistance >= 6) {
-    w.tracks.push({ x, y, angle: t.angle, life: 4.5 })
-    t.trackDistance = 0
+  const previous = t.trackDistance
+  t.trackDistance += Math.sign(speed) * Math.hypot(t.x - x, t.y - y)
+  if (Math.floor(previous / 6) !== Math.floor(t.trackDistance / 6)) {
+    w.tracks.push({ x, y, angle: t.angle, tick: w.tick })
   }
   for (const k of ['flash', 'hit', 'cooldown', 'rapid', 'speechTime'] as const) t[k] = Math.max(0, t[k] - DT)
   t.recoil = Math.max(0, t.recoil - DT / physics.recoilSec)
@@ -218,6 +206,7 @@ function drive(w: World, t: Tank, cmd: Command, rules: SandboxRules) {
       vx: dx * rules.bulletSpeed, vy: dy * rules.bulletSpeed, bounces: 0, life: physics.bulletLifeSec,
       team: t.team, damage: bulletDamage(w, rules, t.team, 0), maxBounces: rules.bounces,
     })
+    w.effects.push({ tick: w.tick, x: t.x, y: t.y, kind: 'shot', angle: t.turretAngle, boss: t.role === 'boss' })
     w.observer?.shot(t, w.bullets[w.bullets.length - 1])
   }
 }
@@ -241,12 +230,15 @@ function advanceBullet(w: World, b: Bullet, rules: SandboxRules) {
         w.revision++
         if (!hp) w.grid[r][c] = 0
         w.observer?.brick(b, c, r, hp)
-        burst(w, b, hp ? 7 : 24, '#ae4a32', hp ? 4 : 7)
+        w.effects.push({ tick: w.tick, x, y, kind: hp ? 'brick' : 'break' })
         return false
       }
-      burst(w, b, 5, '#e79839', 3)
-      if (b.bounces >= b.maxBounces) return false
+      if (b.bounces >= b.maxBounces) {
+        w.effects.push({ tick: w.tick, x, y, kind: 'steel' })
+        return false
+      }
       b.bounces++
+      w.effects.push({ tick: w.tick, x, y, kind: 'bounce', count: b.bounces })
       b.damage = bulletDamage(w, rules, b.team, b.bounces)
       w.observer?.bounce?.(b, x, y)
       const oldC = Math.floor(b.x / TILE), oldR = Math.floor(b.y / TILE)
@@ -300,26 +292,20 @@ export function step(w: World, rules: SandboxRules, commands: Map<number, Comman
     }
     w.pickups = w.pickups.filter(p => {
       if (distance(t, p) > t.radius + physics.pickupRadius) return true
+      const before = t.hp
       if (p.type === 'heal') t.hp = Math.min(t.maxHp, t.hp + t.maxHp * physics.healRatio)
       if (p.type === 'rapid') t.rapid = physics.rapidDurationSec
       if (p.type === 'shield') t.shield = true
       w.observer?.pickup(t, p.type)
       report(w, t.name + ' 拾取了' + itemNames[p.type], t.color)
-      burst(w, t, 9, t.color, 3)
+      w.effects.push({ tick: w.tick, x: t.x, y: t.y, kind: 'pickup', item: p.type, heal: t.hp - before })
       return false
     })
     if (w.zone.active && distance(w.zone, t) > w.zone.radius) hurt(w, t, w.modeConfig.zoneDamagePerSec * DT)
   }
   w.bullets = w.bullets.filter(b => advanceBullet(w, b, rules))
   if (w.hill.active) updateHill(w, rules)
-  w.tracks = w.tracks.filter(p => (p.life -= DT) > 0)
-  w.particles = w.particles.filter(p => {
-    p.x += p.vx * DT
-    p.y += p.vy * DT
-    p.vx *= .94
-    p.vy *= .94
-    return (p.life -= DT) > 0
-  })
+  w.tracks = w.tracks.filter(p => (w.tick - p.tick) * DT < 4.5)
   if (rules.autoPickups && w.tick % (physics.pickupIntervalSec / DT) === 0) {
     const p = landing(w, { x: Math.random() * WIDTH, y: Math.random() * HEIGHT })
     if (p) dropItem(w, (['heal', 'rapid', 'shield'] as const)[Math.floor(Math.random() * 3)], p)

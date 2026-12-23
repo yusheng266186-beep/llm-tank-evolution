@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, ChartNoAxesCombined, ClipboardCopy, Trophy } from 'lucide-react'
+import { ChartNoAxesCombined, Swords, TriangleAlert, Trophy } from 'lucide-react'
 import type { RoundSummary, Season } from '../../server/types'
-import { roundName } from '../league'
-import { Markdown } from './ArchiveText'
+import { deltaText, modeLabels, roundName } from '../league'
+import { Chronicle } from './Chronicle'
 import type { Copy } from './TopBar'
 
 const metrics = [
   ['points', '积分', '分'], ['wins', '胜场', '胜'], ['kills', '击杀', '杀'],
   ['hitRate', '命中率', '%'], ['stuckRatio', '卡墙率', '%'],
+  ['ricochetHits', '折射命中', '次'], ['hillScore', '据点得分', '分'],
   ['avgSurvivalSec', '平均存活秒', '秒'], ['avgMs', '单帧耗时', 'ms'],
 ] as const
 const percent = (n: number) => +(n * 100).toFixed(2) + '%'
@@ -32,7 +33,7 @@ function Graph({ season, round, choose }: RoundProps) {
   const [key, label, unit] = metric
   const rounds = season.rounds.filter(r => r.metrics.length)
   const active = hover ?? (round.metrics.length ? round : rounds[0])
-  const values = rounds.flatMap(r => r.metrics.map(m => m[key]))
+  const values = rounds.flatMap(r => r.metrics.map(m => m[key] ?? 0))
   const max = Math.max(...values) || 1
   const step = Math.pow(10, Math.floor(Math.log10(max / 4)))
   const ceiling = Math.ceil(max / (step * 4)) * step * 4
@@ -47,7 +48,7 @@ function Graph({ season, round, choose }: RoundProps) {
     <div className="paper-heading">
       <h3><ChartNoAxesCombined/>演化曲线</h3>
       <div className="obs-options">
-        {metrics.map(m => <button key={m[0]} aria-pressed={metric === m} onClick={() => setMetric(m)}>{m[1]}</button>)}
+        {metrics.filter(([key]) => rounds.some(r => r.metrics[0][key] !== undefined)).map(m => <button key={m[0]} aria-pressed={metric === m} onClick={() => setMetric(m)}>{m[1]}</button>)}
       </div>
     </div>
     <div className="graph-row">
@@ -63,7 +64,7 @@ function Graph({ season, round, choose }: RoundProps) {
           <line x1={x(rounds.indexOf(active))} x2={x(rounds.indexOf(active))} y1={8} y2={190}
             stroke="#b7ad98" strokeDasharray="4 4"/>
           {season.config.competitors.map(bot => {
-            const points = rounds.map((r, i) => [x(i), y(r.metrics.find(m => m.botId === bot.id)![key])])
+            const points = rounds.map((r, i) => [x(i), y(r.metrics.find(m => m.botId === bot.id)![key] ?? 0)])
             return <g key={bot.id} stroke={bot.color}>
               <polyline points={points.join(' ')} strokeWidth={2.5} fill="none" strokeLinejoin="round"/>
               {points.map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r={rounds[i] === active ? 5 : 3.5}
@@ -86,7 +87,7 @@ function Graph({ season, round, choose }: RoundProps) {
           const value = active.metrics.find(m => m.botId === bot.id)![key]
           return <div key={bot.id}>
             <i className="swatch-dot" style={{ background: bot.color }}/><span>{bot.name}</span>
-            <b>{format(value)}{unit !== '%' && ' ' + unit}</b>
+            <b>{value === undefined ? '未记录' : format(value) + (unit !== '%' ? ' ' + unit : '')}</b>
           </div>
         })}
       </div>
@@ -103,7 +104,9 @@ function Standings({ season, round }: Omit<RoundProps, 'choose'>) {
     </div>
     <div className="table-scroll">
       <table>
-        <thead><tr>{['排名', '选手', '积分', '胜 / 杀 / 死', '命中率', '卡墙率', '隔墙空射率', '超时 / 报错', '积分较上轮'].map(t =>
+        <thead><tr>{['排名', '选手', '积分', '胜 / 杀 / 死', '命中率', '折射命中 / 伤害',
+          ...(round.mode === 'koth' ? ['据点分 / 占领秒'] : []),
+          ...(round.mode === 'boss' ? ['泰坦 局 / 胜 / 杀', '联军 局 / 胜 / 杀'] : []), '卡墙率', '隔墙空射率', '超时 / 报错', '积分较上轮'].map(t =>
           <th key={t}>{t}</th>)}</tr></thead>
         <tbody>{round.metrics.map(m => {
           const bot = season.config.competitors.find(c => c.id === m.botId)!
@@ -113,7 +116,14 @@ function Standings({ season, round }: Omit<RoundProps, 'choose'>) {
             <td>{m.rank}</td>
             <td><i className="swatch-dot" style={{ background: bot.color }}/>{bot.name}</td>
             <td><b>{m.points}</b></td><td>{m.wins} / {m.kills} / {m.deaths}</td>
-            <td>{percent(m.hitRate)}</td><td>{percent(m.stuckRatio)}</td><td>{percent(m.blockedShotRatio)}</td>
+            <td>{percent(m.hitRate)}</td>
+            <td>{m.ricochetHits === undefined ? '—' : m.ricochetHits + ' / ' + m.ricochetDamage}</td>
+            {round.mode === 'koth' && <td>{m.hillScore} / {m.hillSec}</td>}
+            {round.mode === 'boss' && <>
+              <td>{m.roleStats.bossMatches} / {m.roleStats.bossWins} / {m.roleStats.bossKills}</td>
+              <td>{m.roleStats.hunterMatches} / {m.roleStats.hunterWins} / {m.roleStats.hunterKills}</td>
+            </>}
+            <td>{percent(m.stuckRatio)}</td><td>{percent(m.blockedShotRatio)}</td>
             <td title={m.errors.join('\n')}>{m.timeouts} / {m.errors.length}</td>
             <td className={!delta ? '' : delta > 0 ? 'gain' : 'loss'}>
               {delta === undefined ? '首次实战' : delta > 0 ? '↑ ' + delta : delta < 0 ? '↓ ' + -delta : '持平'}
@@ -125,28 +135,44 @@ function Standings({ season, round }: Omit<RoundProps, 'choose'>) {
   </section>
 }
 
-interface Props extends RoundProps { chronicle: string; copy: Copy }
+function Matrix({ season, round }: Omit<RoundProps, 'choose'>) {
+  const bots = season.config.competitors
+  return <section className="paper standings matrix">
+    <div className="paper-heading">
+      <h3><Swords/>两两交手矩阵</h3>
+      <small>行对列 · 击杀 / 阵亡 · 造成伤害 / 承受伤害</small>
+    </div>
+    <div className="table-scroll"><table>
+      <thead><tr><th>选手</th>{bots.map(c => <th key={c.id}>{c.name}</th>)}</tr></thead>
+      <tbody>{bots.map(a => {
+        const duels = round.metrics.find(m => m.botId === a.id)!.headToHead
+        return <tr key={a.id}>
+          <td><i className="swatch-dot" style={{ background: a.color }}/>{a.name}</td>
+          {bots.map(b => {
+            const d = duels[b.id]
+            return <td key={b.id}>{d ? <>
+              <b className={d.kills > d.deaths ? 'gain' : d.kills < d.deaths ? 'loss' : ''}>{d.kills} / {d.deaths}</b>
+              <small>{d.damageDealt} / {d.damageTaken}</small>
+            </> : '—'}</td>
+          })}
+        </tr>
+      })}</tbody>
+    </table></div>
+  </section>
+}
 
-export function EvolutionOverview({ chronicle, copy, ...props }: Props) {
+export function EvolutionOverview({ copy, ...props }: RoundProps & { copy: Copy }) {
   const { season, round } = props
-  const [intro, ...sections] = chronicle.split(/^##\s+/m)
   return <div className="overview">
+    <div className="round-environment">
+      <strong>{modeLabels[round.mode ?? 'ffa']} · 规则 v{round.rulesVersion ?? 1}</strong>
+      {round.mutatorName && <b>{round.mutatorName} · {round.mutatorSummary}</b>}
+      {!!round.environmentDelta?.length && <span><TriangleAlert/>本轮参数变更 · {deltaText(round.environmentDelta)}</span>}
+    </div>
     {season.rounds.some(r => r.metrics.length > 0) && <Graph {...props}/>}
     {round.metrics.length ? <Standings season={season} round={round}/> :
       <p className="paper obs-message">第 0 轮仅归档初始脚本，尚无战绩。可在「思维与代码 Diff 透视」查看起跑策略。</p>}
-    <section className="paper chronicle">
-      <div className="paper-heading">
-        <h3><BookOpen/>观察者实录</h3>
-        <button className="outline" onClick={() => copy(chronicle, 'chronicle')}><ClipboardCopy/>复制实录全文</button>
-      </div>
-      <Markdown text={intro}/>
-      {sections.map((section, i) => {
-        const [heading, ...body] = section.split('\n')
-        const title = heading.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-        return <details key={round.folder + i} open={heading.includes('(' + round.folder + '/')}>
-          <summary>{title}</summary><Markdown text={body.join('\n')}/>
-        </details>
-      })}
-    </section>
+    {round.metrics[0]?.headToHead && <Matrix season={season} round={round}/>}
+    <Chronicle id={season.id} folder={round.folder} copy={copy}/>
   </div>
 }

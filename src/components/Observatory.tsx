@@ -10,7 +10,7 @@ import { ReplayPlayer } from './ReplayPlayer'
 
 const views = [['演化总览', ChartLine], ['战局录像剧场', Film], ['思维与代码 Diff 透视', FileCode2]] as const
 
-function Offline({ error }: { error: string }) {
+export function Offline({ error }: { error: string }) {
   return <section className="obs-message paper" role="alert">
     <ServerOff/><h2>未能连接本地联赛档案</h2>
     <p>{error}</p>
@@ -107,7 +107,7 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
         </nav>
         <div className="obs-scroll" key={season.id + view}>
           {view === '演化总览' && <EvolutionOverview season={season} round={round} choose={choose}
-            chronicle={detail.data!.chronicle} copy={copy}/>}
+            copy={copy}/>}
           {view === '战局录像剧场' && (round.matches.length
             ? <ReplayPlayer key={round.folder} season={season} round={round}/>
             : <section className="obs-message paper">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import {
-  ArrowLeft, Check, Clipboard, Code2, Cpu, Download, Gamepad2, Keyboard, Pencil,
+  ArrowLeft, Check, Crown, Flag, Clipboard, Code2, Cpu, Download, Gamepad2, Keyboard, Pencil,
   Plus, Rocket, Skull, Trash2, Trophy, Upload, Warehouse, X,
 } from 'lucide-react'
 import { colors, type Bot } from '../engine/types'
@@ -13,15 +13,15 @@ interface Props {
   game: Game; refresh: () => void; copy: Copy; copied: string; close: () => void
 }
 
-function Portrait({ color }: { color: string }) {
+export function Portrait({ color, boss }: { color: string; boss?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = ref.current!.getContext('2d')!
     ctx.clearRect(0, 0, 128, 128)
     ctx.setTransform(2, 0, 0, 2, 59, 69)
-    tankPiece(ctx, color, -.77, -.77)
+    tankPiece(ctx, color, -.77, -.77, 0, 0, boss ? 'boss' : 'normal')
     ctx.resetTransform()
-  }, [color])
+  }, [color, boss])
   return <canvas width="128" height="128" className="portrait" ref={ref}/>
 }
 
@@ -114,6 +114,7 @@ export function BotDrawer({ game, refresh, copy, copied, close }: Props) {
       {game.bots.map(bot => {
         const tanks = game.world.tanks.filter(t => t.botId === bot.id)
         const live = tanks.filter(t => t.hp > 0)
+        const boss = tanks.some(t => t.role === 'boss')
         const kills = tanks.reduce((sum, t) => sum + t.kills, 0)
         const hp = Math.ceil(live.reduce((sum, t) => sum + t.hp, 0))
         const max = live.reduce((sum, t) => sum + t.maxHp, 0) || game.rules.maxHp
@@ -126,11 +127,12 @@ export function BotDrawer({ game, refresh, copy, copied, close }: Props) {
           <div className="bot-info">
             <button className="pick-bot" aria-label={'点选空降' + bot.name} title="选中此模型，在战场点选空降"
               onClick={() => { game.selected = bot.id; game.useTool('drop'); refresh() }}>
-              <Portrait color={bot.color}/>
+              <Portrait color={bot.color} boss={boss}/>
             </button>
             <div className="bot-main">
               <div className="bot-heading">
                 <i style={{ background: bot.color }}/><h3 title={bot.name}>{bot.name}</h3>
+                {boss && <Crown className="crown" aria-label="泰坦 Boss"/>}
                 {live.length > 1 && <span>×{live.length}</span>}
                 <Switch label={bot.name + '上场'} checked={bot.enabled} toggle={() => { game.toggleBot(bot); refresh() }}/>
               </div>
@@ -149,6 +151,11 @@ export function BotDrawer({ game, refresh, copy, copied, close }: Props) {
             <pre>{errors}</pre><button onClick={() => copy(errors, bot.id)}><Clipboard/>{copied === bot.id ? '已复制' : '复制报错'}</button>
           </div>}
           <div className="bot-controls">
+            {game.mode === 'boss' && deleting !== bot.id && <button className="boss-choice" disabled={boss}
+              title={boss ? '泰坦 Boss' : '设为泰坦 Boss 并重开本局'} onClick={() => { game.assignBoss(bot); refresh() }}>
+              <Crown/>{boss ? '泰坦 Boss' : '设为泰坦 Boss'}
+            </button>}
+            {game.mode === 'koth' && deleting !== bot.id && <span><Flag/> {Math.floor(game.world.hill.scores[bot.id] ?? 0)} 分</span>}
             {deleting === bot.id ? <>
               <span>确认删除模型？</span>
               <button onClick={() => setDeleting('')}>取消</button>

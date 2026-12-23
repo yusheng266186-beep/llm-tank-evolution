@@ -34,6 +34,7 @@ export class Game {
   private baseRules = { ...defaults }
   private modeOverrides: Partial<ModeConfig> = {}
   private ruleOverrides: Partial<SandboxRules> = {}
+  bossId?: string
   private roundIndex = 0
   mapIndex = 0
   map = makeMap(0)
@@ -41,7 +42,7 @@ export class Game {
   bots = loadBots()
   player = { ...human }
   runners = new Map<number, Runner>()
-  layers: Layers = { aim: false, vision: false, grid: true, speech: true }
+  layers: Layers = { aim: false, vision: false, grid: true, speech: true, shake: true }
   tool: Tool = 'select'
   selected = this.bots[0]?.id
   hover?: Point
@@ -106,9 +107,11 @@ export class Game {
     this.autoNext = 0
     updateZone(this.world, this.rules)
     if (this.rules.autoPickups) addStartingItems(this.world)
-    this.entrants.forEach((bot, i, entrants) => {
+    const entrants = this.entrants
+    const boss = entrants.find(b => b.id === this.bossId) ?? entrants[this.batch ? n % entrants.length : 0]
+    entrants.forEach((bot, i) => {
       const index = (i + (this.batch ? this.series!.completed : 0)) % spawns.length
-      this.addTank(bot, spawns[index], mode === 'boss' && i === n % entrants.length)
+      this.addTank(bot, spawns[index], mode === 'boss' && bot === boss)
     })
     report(this.world, presets[this.mapIndex] + ' · ' + this.alive.length + ' 辆坦克入场')
     this.checkTeams()
@@ -125,6 +128,40 @@ export class Game {
     this.ruleOverrides = {}
     this.roundIndex = 0
     this.restart()
+  }
+
+  assignBoss(bot: Bot) {
+    bot.enabled = true
+    this.bossId = bot.id
+    this.persist()
+    this.restart()
+  }
+
+  nextMutation() {
+    const w = this.world
+    const next = modeSettings('mutator', ++this.roundIndex, this.baseRules)
+    const previous = w.scenario.mutatorName!
+    const version = w.rulesVersion
+    this.changeRules(next.rules, next.modeConfig)
+    this.ruleOverrides = {}
+    this.modeOverrides = {}
+    Object.assign(w.scenario, { mutatorName: next.mutatorName, mutatorSummary: next.mutatorSummary })
+    if (version === w.rulesVersion) {
+      w.rulesVersion++
+      w.rulesDelta = []
+    }
+    w.rulesDelta.push({ key: 'mutatorName', from: previous, to: next.mutatorName! })
+    const text = '规则突变 · ' + next.mutatorName
+    w.effects.push({ tick: w.tick, x: 0, y: 0, kind: 'banner', text })
+    report(w, text)
+  }
+
+  resetRules() {
+    this.baseRules = { ...defaults }
+    const { rules, modeConfig } = modeSettings(this.mode, this.roundIndex)
+    this.changeRules(rules, modeConfig)
+    this.ruleOverrides = {}
+    this.modeOverrides = {}
   }
 
   setMap(index: number) {
@@ -201,15 +238,18 @@ export class Game {
       this.runners.get(t.id)?.stop()
       this.runners.delete(t.id)
     }
+    if (this.bossId === id) this.bossId = undefined
+    const lostBoss = this.world.tanks.some(t => t.botId === id && t.role === 'boss')
     this.world.tanks = this.world.tanks.filter(t => t.botId !== id)
+    if (lostBoss && this.entrants.length) return this.restart()
     this.world.bullets = this.world.bullets.filter(b => b.botId !== id)
     this.checkTeams()
     this.invalidate()
   }
 
   deleteBot(bot: Bot) {
-    this.removeTanks(bot.id)
     this.bots = this.bots.filter(b => b.id !== bot.id)
+    this.removeTanks(bot.id)
     if (this.selected === bot.id) {
       this.selected = this.bots[0]?.id
       this.useTool('select')
@@ -335,6 +375,7 @@ export class Game {
         }))
         if (gen !== this.generation) continue
         step(w, this.rules, commands, this.dragging)
+        if (w.tick % 30 === 0) w.effects = w.effects.filter(e => (w.tick - e.tick) * DT < (e.kind === 'blast' ? 9 : e.kind === 'banner' ? 2.5 : 1.5))
         for (const t of actors) if (t.hp <= 0) this.runners.get(t.id)?.stop()
         const live = this.alive
         const teams = teamCount(w, this.rules, live)

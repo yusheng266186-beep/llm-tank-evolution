@@ -1,7 +1,13 @@
 import type { ServerResponse } from 'node:http'
-import type { GameMode } from '../src/engine/types'
+import type { Bot, GameMode, RuleChange } from '../src/engine/types'
 import type { BattleChatter, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary } from './types'
 
+export type Compilation = RoundSummary['iterations'][number] & { round: number; matches: number; folder: string }
+type Notice = { round: number } & (
+  | { type: 'environment'; delta: RuleChange[]; mutation?: string }
+  | { type: 'match'; matchIndex: number; winners: string[]; map: string }
+  | { type: 'compile'; result: Compilation }
+)
 type Standing = { botId: string; matches: number; wins: number; points: number; kills: number }
 export interface LiveState {
   running: boolean
@@ -15,17 +21,21 @@ export interface LiveState {
   matches: number
   environment?: RoundEnvironment
   activeBotId: string | null
+  speakerId?: string
   thinking: string
   text: string
   speech: string
-  messages: (LoungeMessage | (BattleChatter & { round: number }))[]
+  competitors: Pick<Bot, 'id' | 'color' | 'name'>[]
+  mock: boolean
+  compilation?: Compilation
+  messages: (Notice | LoungeMessage | (BattleChatter & { round: number }))[]
   standings: Standing[]
   error?: string
 }
 
 function initial(): LiveState {
   return { running: false, status: 'idle', seasonId: null, mode: 'ffa', phase: 'idle', round: 0, rounds: 0,
-    matchIndex: 0, matches: 0, activeBotId: null, thinking: '', text: '', speech: '', messages: [], standings: [] }
+    matchIndex: 0, matches: 0, activeBotId: null, thinking: '', text: '', speech: '', competitors: [], mock: false, messages: [], standings: [] }
 }
 
 const packet = (event: string, data: unknown) => 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'
@@ -95,11 +105,11 @@ export class LiveHub {
     this.emit('stream', { ...chunk, round: this.state.round, botId: this.state.activeBotId })
   }
 
-  message(message: LoungeMessage | BattleChatter) {
+  message(message: LoungeMessage | BattleChatter | Notice) {
     const entry = { ...message, round: this.state.round }
     this.state.messages.push(entry)
     if (this.state.messages.length > 200) this.state.messages.shift()
-    this.emit('tick' in message ? 'chatter' : 'lounge', entry)
+    this.emit('type' in message ? 'notice' : 'tick' in message ? 'chatter' : 'lounge', entry)
   }
 
   result(match: MatchSummary) {
@@ -116,6 +126,8 @@ export class LiveHub {
       total.wins += Number(match.winnerBotIds.includes(row.botId))
     }
     standings.sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)
+    this.message({ type: 'match', round: this.state.round, map: match.mapName,
+      matchIndex: match.matchIndex, winners: match.winnerBotIds })
     this.emit('match', { round: this.state.round, match, standings })
   }
 }

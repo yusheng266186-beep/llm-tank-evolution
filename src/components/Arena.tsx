@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   Activity, Check, ChevronDown, ChevronUp, CircleDashed, Clock3, Crosshair,
   Dices, Eraser, Grid2X2, Layers, Map as MapIcon, MessageCircle, MousePointer2,
-  PackageOpen, ScanLine, Trash2, Trophy, X,
+  Crown, Flag, Shuffle, Swords, Vibrate, Waypoints, PackageOpen, ScanLine, Trash2, Trophy, X,
 } from 'lucide-react'
 import { emptyMap, presets, randomMap } from '../engine/maps'
-import { TILE, type Point, type Tool } from '../engine/types'
+import { modeLabels } from '../league'
+import { gameModes, TILE, type Point, type Tool } from '../engine/types'
 import { distance, dropItem, landing, paint } from '../engine/world'
 import { clock, type Game } from '../game'
 import { createRenderer, toWorld, viewHeight, viewWidth } from '../renderer/canvas'
@@ -19,7 +20,7 @@ const tools: [Tool, string][] = [
   ['heal', '血包 · 回复 40%'], ['rapid', '极速 · 8 秒双倍射速'], ['shield', '护盾 · 抵挡一发炮弹'], ['drop', '空降选中模型'],
 ]
 const layers = [
-  ['aim', '瞄准线', Crosshair], ['vision', '视野圈', CircleDashed], ['grid', '坐标网格', Grid2X2], ['speech', '喊话气泡', MessageCircle],
+  ['aim', '瞄准线', Crosshair], ['vision', '视野圈', CircleDashed], ['grid', '坐标网格', Grid2X2], ['speech', '喊话气泡', MessageCircle], ['shake', '击毁震屏', Vibrate],
 ] as const
 
 function ToolIcon({ tool }: { tool: Exclude<Tool, 'select' | 0 | 'drop'> }) {
@@ -62,13 +63,28 @@ export function LayerPanel({ game, refresh, close }: Props & { close: () => void
   </section>
 }
 
+const modes = [['ffa', Swords], ['boss', Crown], ['koth', Flag], ['ricochet', Waypoints], ['mutator', Shuffle]] as const
+
 function MapBar({ game, popup, toggle, refresh }: Props & { popup: Popup; toggle: TogglePopup }) {
   function select(index: number) {
     game.setMap(index)
     toggle(null)
     refresh()
   }
+  const ModeIcon = modes.find(([mode]) => mode === game.mode)![1]
+  const { mutatorName, mutatorSummary } = game.world.scenario
   return <div className="map-bar">
+    <div className="map-controls mode-controls" data-popup>
+      <button aria-label="切换模式" aria-expanded={popup === 'modes'} title={gameModes[game.mode].description}
+        onClick={() => toggle('modes')}><ModeIcon/>{modeLabels[game.mode]}<ChevronDown/></button>
+      {mutatorName && <button className="next-mutator" aria-label="切换下一突变" title={mutatorSummary + ' 点击切换下一突变'}
+        onClick={() => { game.nextMutation(); toggle(null); refresh() }}><Shuffle/>{mutatorName}</button>}
+      {popup === 'modes' && <div className="map-menu mode-menu popover">
+        {modes.map(([mode, Icon]) => <button key={mode} onClick={() => { game.setMode(mode); toggle(null); refresh() }}>
+          <Icon/><span>{modeLabels[mode]}<small>{gameModes[mode].description}</small></span>{game.mode === mode && <Check/>}
+        </button>)}
+      </div>}
+    </div>
     <div className="map-controls" data-popup>
       <button aria-label="切换地图" aria-expanded={popup === 'maps'} onClick={() => toggle('maps')}>
         <MapIcon/>{presets[game.mapIndex]}<ChevronDown/>
@@ -114,7 +130,7 @@ function Scoreboard({ game, refresh }: Props) {
       <button className="icon" title={game.batch ? '停止测分' : '关闭战绩榜'} onClick={() => { game.stopSeries(); refresh() }}><X/></button></div>
     <div className="score-row"><span>模型</span><span>胜场</span><span>击杀</span></div>
     {scores.map(s => <div className="score-row" key={s.bot.id}><span><i style={{ background: s.bot.color }}/>{s.bot.name}</span><b>{s.wins}</b><b>{s.kills}</b></div>)}
-    <small>每局限时 60 秒，超时按击杀数、剩余生命依次判定。</small>
+    <small>每局限时 60 秒，{game.mode === 'boss' ? '双方均存活则平局。' : game.mode === 'koth' ? '超时按据点得分优先判定。' : '超时按击杀数、剩余生命依次判定。'}</small>
   </section>
 }
 

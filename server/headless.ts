@@ -119,7 +119,7 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
         winnerBotId: winnerBotIds[0] ?? null, standings: rows }
       matches.push(summary)
       await saveReplay({ ...scenario, ...summary, mode, modeConfig, rules, rulesVersion, rulesDelta: environmentDelta,
-        initialGrid, reports, frames, bots: w.tanks.map(t => ({
+        initialGrid, reports, frames, effects: w.effects, bots: w.tanks.map(t => ({
           tankId: t.id, id: t.botId, name: t.name, color: t.color, role: t.role, team: t.team, radius: t.radius,
         })) })
       liveUpdates.result?.(summary)

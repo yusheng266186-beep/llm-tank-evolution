@@ -2,8 +2,10 @@ import { Activity, useEffect, useReducer, useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { Arena, LayerPanel } from './components/Arena'
 import { BotDrawer } from './components/BotDrawer'
-import { RulesPopover, TopBar, type Popup } from './components/TopBar'
+import { RulesPopover, TopBar, type Popup, type Page } from './components/TopBar'
 import { Observatory } from './components/Observatory'
+import { LiveStudio } from './components/LiveStudio'
+import { enableAudio } from './renderer/sound'
 import type { Bot } from './engine/types'
 import { Game } from './game'
 
@@ -13,25 +15,27 @@ export default function App() {
   const [game] = useState(() => new Game())
   const [, refresh] = useReducer(n => n + 1, 0)
   const [drawer, setDrawer] = useState(window.innerWidth > 840 || window.innerHeight > window.innerWidth)
-  const [observing, setObserving] = useState(false)
+  const [page, setPage] = useState<Page>('sandbox')
+  const [live, setLive] = useState(false)
+  const observing = page !== 'sandbox'
   const resume = useRef(false)
   const [popup, setPopup] = useState<Popup>(null)
   const [copied, setCopied] = useState('')
   const [clipboardError, setClipboardError] = useState('')
   const dismiss = useRef(0)
   const toggle = (name: Popup) => setPopup(current => current === name ? null : name)
-  function switchMode(next: boolean) {
-    if (next === observing) return
+  function switchMode(next: Page) {
+    if (next === page) return
     setPopup(null)
-    if (next) {
+    if (!observing) {
       resume.current = !game.paused
       if (resume.current) game.pause()
       game.keys.clear()
       game.firing = false
       game.dragging = undefined
       game.hover = undefined
-    } else if (resume.current) game.pause()
-    setObserving(next)
+    } else if (next === 'sandbox' && resume.current) game.pause()
+    setPage(next)
   }
 
   function deploy(bot: Pick<Bot, 'name' | 'code' | 'color'>) {
@@ -41,7 +45,7 @@ export default function App() {
     if (game.result) game.restart()
     game.paused = false
     setDrawer(true)
-    setObserving(false)
+    setPage('sandbox')
   }
 
   async function copy(text: string, id: string) {
@@ -66,9 +70,13 @@ export default function App() {
   }
 
   useEffect(() => {
+    window.addEventListener('pointerdown', enableAudio)
+    window.addEventListener('keydown', enableAudio)
     game.round()
     refresh()
     return () => {
+      window.removeEventListener('pointerdown', enableAudio)
+      window.removeEventListener('keydown', enableAudio)
       game.dispose()
       window.clearTimeout(dismiss.current)
     }
@@ -114,8 +122,9 @@ export default function App() {
 
   return <>
     <TopBar game={game} refresh={refresh} popup={popup} toggle={toggle} copied={copied} copy={copy}
-      observing={observing} switchMode={switchMode} drawer={drawer} onDrawer={() => setDrawer(!drawer)}/>
-    {observing && <Observatory copy={copy} deploy={deploy}/>}
+      page={page} live={live} switchMode={switchMode} drawer={drawer} onDrawer={() => setDrawer(!drawer)}/>
+    <LiveStudio visible={page === 'live'} onRunning={setLive}/>
+    {page === 'observatory' && <Observatory copy={copy} deploy={deploy}/>}
     <Activity mode={observing ? 'hidden' : 'visible'}>
       <div className="workspace">
         <Arena game={game} refresh={refresh} popup={popup} toggle={toggle}/>

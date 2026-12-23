@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Activity, Crosshair, Grid2X2, MessageCircle, Pause, Play, StepBack, StepForward, Trophy } from 'lucide-react'
+import { Activity, Crosshair, Grid2X2, MessageCircle, Pause, Play, StepBack, StepForward, Trophy, Vibrate } from 'lucide-react'
 import type { ReplayData, RoundSummary, Season } from '../../server/types'
 import { DT, type Layers } from '../engine/types'
 import { clock } from '../game'
@@ -7,18 +7,18 @@ import { archivePath, useArchive } from '../league'
 import { createBattleRenderer, viewHeight, viewWidth } from '../renderer/canvas'
 import { frameAt, replayWorld } from '../renderer/replay'
 
-const overlays = [['speech', '喊话', MessageCircle], ['grid', '网格', Grid2X2], ['aim', '瞄准线', Crosshair]] as const
+const overlays = [['speech', '喊话', MessageCircle], ['grid', '网格', Grid2X2], ['aim', '瞄准线', Crosshair], ['shake', '震屏', Vibrate]] as const
 const time = (tick: number) => clock(tick) + '.' + String(Math.floor(tick % 60 * 100 / 60)).padStart(2, '0')
 
-function Playback({ data }: { data: ReplayData }) {
+export function Playback({ data }: { data: ReplayData }) {
   const { frames, durationTicks, reports } = data
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [index, setIndex] = useState(0)
-  const [layers, setLayers] = useState<Layers>({ speech: true, grid: true, aim: false, vision: false })
+  const [layers, setLayers] = useState<Layers>({ speech: true, grid: true, aim: false, vision: false, shake: true })
   const position = useRef(0)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const draw = useRef<(index: number, layers: Layers) => void>(null)
+  const draw = useRef<(index: number, layers: Layers, speed: number) => void>(null)
   const last = frames.length - 1
   const tick = frames[index].tick
 
@@ -26,9 +26,10 @@ function Playback({ data }: { data: ReplayData }) {
     const render = createBattleRenderer(canvas.current!)
     const readFrame = replayWorld(data)
     let redraw: () => void
-    draw.current = (index, layers) => {
-      const w = readFrame(index)
-      redraw = () => render(w, w.tanks.filter(t => t.hp > 0), layers, data.rules.vision)
+    draw.current = (index, layers, speed) => {
+      const w = readFrame(index, Math.min(position.current, data.durationTicks))
+      const extra = Math.max(0, position.current - data.durationTicks) * DT
+      redraw = () => render(w, w.tanks.filter(t => t.hp > 0), layers, data.rules.vision, speed, extra)
       redraw()
     }
     const observer = new ResizeObserver(() => redraw())
@@ -37,8 +38,8 @@ function Playback({ data }: { data: ReplayData }) {
   }, [data])
 
   useLayoutEffect(() => {
-    draw.current!(index, layers)
-  }, [index, layers, data])
+    if (!playing) draw.current!(index, layers, 0)
+  }, [index, layers, data, playing])
 
   useLayoutEffect(() => {
     if (!playing) return
@@ -46,21 +47,24 @@ function Playback({ data }: { data: ReplayData }) {
     function update(now: number) {
       position.current += (now - previous) * speed / (1000 * DT)
       previous = now
-      setIndex(frameAt(frames, position.current))
-      if (position.current >= durationTicks) setPlaying(false)
+      const current = frameAt(frames, position.current)
+      draw.current!(current, layers, speed)
+      setIndex(current)
+      if ((position.current - durationTicks) * DT >= 1.45) setPlaying(false)
       else raf = requestAnimationFrame(update)
     }
     raf = requestAnimationFrame(update)
     return () => cancelAnimationFrame(raf)
-  }, [playing, speed, durationTicks, frames])
+  }, [playing, speed, durationTicks, frames, layers])
 
   function seek(target: number) {
     position.current = frames[target].tick
+    if (!playing && index === target) draw.current!(target, layers, 0)
     setIndex(target)
     setPlaying(false)
   }
   function toggle() {
-    if (index === last) seek(0)
+    if (!playing && index === last) seek(0)
     setPlaying(!playing)
   }
 
@@ -84,7 +88,7 @@ function Playback({ data }: { data: ReplayData }) {
           <button className="icon" title="下一帧" disabled={index === last} onClick={() => seek(index + 1)}><StepForward/></button>
           <small>帧 {index} / {last}</small>
           <div className="obs-options">
-            {[.5, 1, 2, 4].map(n => <button key={n} aria-pressed={n === speed} onClick={() => setSpeed(n)}>{n}×</button>)}
+            {[.5, 1, 2, 4, 8].map(n => <button key={n} aria-pressed={n === speed} onClick={() => setSpeed(n)}>{n}×</button>)}
           </div>
           <div className="overlay-toggles">{overlays.map(([key, text, Icon]) =>
             <button key={key} aria-label={text} title={text} aria-pressed={layers[key]}

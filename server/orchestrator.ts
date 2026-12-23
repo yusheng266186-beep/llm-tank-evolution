@@ -107,8 +107,12 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
       const previous = season.rounds.at(-1)
       if (previous) config = nextRoundConfig(season.config, options, directory)
       const environment = roundEnvironment(config, round, previous)
-      hub?.update({ phase, round, environment, mode: environment.mode, matches: config.matches, matchIndex: 0,
-        activeBotId: null, thinking: '', text: '', speech: '' })
+      hub?.update({ phase, round, environment, mock: options.mock,
+        competitors: bots.map(({ id, name, color }) => ({ id, name, color })), mode: environment.mode, matches: config.matches, matchIndex: 0,
+        activeBotId: null })
+      if (environment.mutatorName || environment.environmentDelta.length) {
+        hub?.message({ type: 'environment', round, mutation: environment.mutatorName, delta: environment.environmentDelta })
+      }
       let data: RoundTelemetry = { ...environment, round, matches: [], metrics: [], deathMoments: {}, lounge: [], battleChatter: [] }
       if (round) {
         mkdirSync(join(path, 'replays'))
@@ -137,7 +141,7 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
           continue
         }
         const prompt = buildFeedbackPrompt(config, played[i], notes[i], season.rounds, round ? data : undefined, played)
-        hub?.update({ activeBotId: bot.id, thinking: '', text: '', speech: '' })
+        hub?.update({ activeBotId: bot.id, speakerId: bot.id, thinking: '', text: '', speech: '' })
         const result = await iterate(config, config.competitors[i], agentDir, round, prompt, bot.code, notes[i], {
           signal, fastMock: options.fastMock, onStream: hub && (event => hub.stream(event)),
         })
@@ -147,7 +151,9 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
           hub?.message(msg)
           saveTelemetry()
         }
-        hub?.update({ activeBotId: null })
+        const compilation = { ...result.iteration, round, matches: data.matches.length, folder }
+        hub?.message({ type: 'compile', round, result: compilation })
+        hub?.update({ activeBotId: null, compilation })
         iterations.push(result.iteration)
         if (result.iteration.fallback) console.warn(`${bot.id} 回退：${result.iteration.error}`)
         // 演练只写入赛季档案，不替换正式选手的代码或笔记。

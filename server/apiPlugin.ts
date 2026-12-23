@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { readdir, readFile, realpath } from 'node:fs/promises'
 import type { IncomingMessage } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
@@ -124,12 +125,21 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
         const id = decodeURIComponent(chronicle[1])
         if (!leagueId.test(id)) throw new RangeError('赛季 ID 不合法')
         const data = await body(req)
-        const text = data.chronicle ?? data.content
+        let text = data.chronicle ?? data.content
         if (typeof text !== 'string') throw new RangeError('实录内容必须为字符串')
         const dir = join(await realpath(directory), id)
         await read(join(dir, 'season.json'))
         const file = join(dir, 'observer-chronicle.md')
         await read(file, true)
+        // 最后一次读与替换之间不让出事件循环，保留编辑期间自动追加的轮次。
+        if (typeof data.base === 'string') {
+          const current = readFileSync(file, 'utf8')
+          const suffix = current.slice(data.base.length)
+          if (!current.startsWith(data.base) || (suffix && !suffix.startsWith('\n## ['))) {
+            return send({ error: '实录已被其他观察者修改，请复制草稿并重新载入。' }, 409)
+          }
+          text += suffix
+        }
         replace(file, text)
         return send({ id, chronicle: text })
       }

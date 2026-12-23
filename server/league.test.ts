@@ -375,6 +375,9 @@ test('折射击杀按反弹次数线性增伤，同步交手矩阵与事件', ()
     step(w, rules, commands)
     afterStep()
   }
+  assert.deepEqual(w.effects.map(e => e.kind), ['shot', 'bounce', 'hit', 'blast'])
+  const hit = w.effects[2]
+  assert.ok(hit.kind === 'hit' && hit.damage === 14 * 1.35 && hit.count === 1)
   assert.deepEqual(amounts, [14 * 1.35])
   assert.deepEqual(outcome(w).winners, [a])
   const [m, victim] = telemetry.summarize(1).metrics
@@ -417,6 +420,15 @@ test('沙盒切换模式与实时改参同步到车、炮弹和版本差异', t 
   const mutation = game.world.scenario.mutatorName
   game.round()
   assert.notEqual(game.world.scenario.mutatorName, mutation)
+  const field = game.world
+  const v = field.rulesVersion
+  game.nextMutation()
+  assert.equal(game.world, field)
+  assert.equal(game.world.scenario.mutatorName, '迷雾雷达')
+  assert.equal(game.rules.maxHp, defaults.maxHp)
+  assert.equal(game.rules.vision, 230)
+  assert.equal(field.rulesVersion, v + 1)
+  assert.ok(field.rulesDelta.some(d => d.key === 'mutatorName' && d.from === '重甲近战'))
   game.dispose()
 })
 
@@ -568,6 +580,17 @@ test('直播 API 与 SSE 串行开赛、快照重连、归档、实录写入及�
   const final = await settled()
   assert.equal(final.status, 'finished')
   assert.equal(final.standings.length, 2)
+  assert.equal(final.mock, true)
+  assert.deepEqual(final.competitors.map((c: Bot) => c.id), options.agents)
+  assert.equal(final.compilation.botId, 'doubao')
+  assert.equal(final.compilation.folder, 'rounds/round-01')
+  assert.equal(final.compilation.matches, 1)
+  assert.equal(final.compilation.fallback, false)
+  assert.ok(final.text.includes('## 赛后发言'))
+  const notices = events.filter(s => s.startsWith('event: notice')).map(s => JSON.parse(s.split('data: ')[1]))
+  assert.equal(notices.filter(s => s.type === 'compile').length, 4)
+  assert.equal(notices.filter(s => s.type === 'match').length, 2)
+  assert.ok(notices.some(s => s.type === 'environment' && s.delta.some((d: { key: string }) => d.key === 'tankSpeed')))
   assert.equal(final.standings[0].matches, 2)
   for (const tag of ['event: match', 'event: chatter', 'event: lounge', '"kind":"thinking"', '"kind":"text"', '"kind":"speech"']) {
     assert.ok(events.some(s => s.includes(tag)), tag)
@@ -590,9 +613,61 @@ test('直播 API 与 SSE 串行开赛、快照重连、归档、实录写入及�
   assert.deepEqual(JSON.parse(readFileSync(join(directory, '比赛/rounds/round-01/lounge.json'), 'utf8')), season.rounds[1].lounge)
   await request(path + '/chronicle', 'PUT', { chronicle: '# 新实录' })
   assert.equal((await request(path)).chronicle, '# 新实录')
+  const suffix = '\n## [终局验证](verification/round-summary.md)\n'
+  appendFileSync(join(directory, '比赛/observer-chronicle.md'), suffix)
+  const saved = await request(path + '/chronicle', 'PUT', { base: '# 新实录', chronicle: '# 编辑稿' })
+  assert.equal(saved.chronicle, '# 编辑稿' + suffix)
+  await request(path + '/chronicle', 'PUT', { base: '# 新实录', chronicle: '# 过期草稿' }, 409)
+  assert.equal((await request(path)).chronicle, saved.chronicle)
   await request('seasons/%2e%2e/chronicle', 'PUT', { chronicle: '越界' }, 400)
   await request('live/start', 'POST', { ...options, season: '中断', fastMock: false }, 202)
   await request('live/stop', 'POST')
   assert.equal((await settled()).status, 'stopped')
   assert.ok((await request('seasons/中断')).season.stoppedAt)
+})
+
+test('新录像逐帧定位战斗事件，旧录像恢复开火与履带，倒拖无残留', async () => {
+  const driver = { ...bots[0], code: '()=>({move:1, fire:true})' }
+  await runRoundMatches({ ...config, mapIndices: [emptyMap], matches: 1, maxTicks: 50 }, [driver], 1, data => {
+    const shot = data.effects!.find(e => e.kind === 'shot')!
+    assert.ok(shot)
+    const seek = replayWorld(data)
+    const at = (tick: number) => seek(frameAt(data.frames, tick), tick)
+    assert.deepEqual(at(shot.tick - .1).effects, [])
+    assert.deepEqual(at(shot.tick).effects, [shot])
+    assert.ok(at(shot.tick).tracks.length)
+    const x = at(1.5).tanks[0].x
+    assert.ok(Math.abs(x - (data.frames[0].tanks[0][1] + data.frames[1].tanks[0][1]) / 2) < .001)
+    const legacy = replayWorld({ ...data, effects: undefined })
+    for (const read of [legacy, seek]) {
+      const last = read(data.frames.length - 1)
+      assert.ok(last.effects.some(e => e.kind === 'shot'))
+      assert.ok(last.tanks[0].trackDistance > 0)
+      assert.deepEqual(read(0).effects, [])
+      assert.deepEqual(read(0).tracks, [])
+      assert.equal(read(0).tanks[0].trackDistance, 0)
+    }
+  })
+})
+
+test('维修跳字记录实际恢复量，护盾拦截与砖墙破碎各触发一次', () => {
+  const w = makeWorld(blank())
+  const a = spawn(w, bots[0], defaults, { x: 100, y: 100 })!
+  const b = spawn(w, bots[1], defaults, { x: 160, y: 100 })!
+  a.hp = 71
+  w.pickups.push({ type: 'heal', x: a.x, y: a.y })
+  a.turretAngle = 0
+  a.cooldown = 0
+  b.shield = true
+  const fire = new Map([[a.id, { fire: true }]])
+  for (let i = 0; i < 6; i++) step(w, defaults, fire)
+  assert.deepEqual(w.effects.map(e => e.kind), ['shot', 'pickup', 'shield'])
+  const pickup = w.effects[1]
+  assert.ok(pickup.kind === 'pickup' && pickup.heal === 29)
+  assert.equal(b.hp, b.maxHp)
+  paint(w, 3, 2, 2)
+  a.cooldown = 0
+  w.durability[2][3] = 1
+  step(w, defaults, fire)
+  assert.equal(w.effects.at(-1)?.kind, 'break')
 })
