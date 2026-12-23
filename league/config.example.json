@@ -22,6 +22,7 @@
     { "id": "kimi-k3-1-pro", "name": "Kimi K3.1 Pro", "color": "#10B981", "adapter": "doubao", "enabled": true, "model": "person-kimi-k3-1-pro-261111", "effort": "high" },
     { "id": "kimi-k3-2-flash", "name": "Kimi K3.2 Flash", "color": "#F43F5E", "adapter": "doubao", "enabled": true, "model": "person-kimi-k3-2-flash", "effort": "high" },
     { "id": "deepseek-v4-1-flash", "name": "DeepSeek V4.1 Flash", "color": "#2DD4BF", "adapter": "doubao", "enabled": true, "model": "person-deepseek-v4-1-flash-261017", "effort": "high" },
+    { "id": "hy-4", "name": "HY 4", "color": "#38BDF8", "adapter": "codebuddy", "enabled": true, "model": "hy4std" },
     { "id": "hy-4-flash", "name": "HY 4 Flash", "color": "#FB7185", "adapter": "codebuddy", "enabled": true, "model": "hy4flash" },
     { "id": "minimax-m4", "name": "MiniMax M4", "color": "#6366F1", "adapter": "codebuddy", "enabled": true, "model": "minimax-m4" },
     { "id": "qwen-4-max", "name": "Qwen 4 Max", "color": "#84CC16", "adapter": "codebuddy", "enabled": true, "model": "qwen4-max" },

@@ -12,10 +12,10 @@ export function mapIndex(value: number | string, legacy = false) {
   return presets.indexOf(value)
 }
 
-// 每对点关于场心对称，前四席分居四角。留足车身半径，避免出生时触发落点修正。
+// 每对点关于场心对称，前四席分居四角。14 席均留足车身半径与安全间距，避免出生时触发落点修正。
 export const spawns = [
   [140, 120], [WIDTH - 140, 120], [WIDTH / 2, 72],
-  [34, HEIGHT / 2], [350, 50], [WIDTH - 350, 50],
+  [34, HEIGHT / 2], [350, 50], [WIDTH - 350, 50], [280, 280],
 ].flatMap(([x, y]) => [{ x, y }, { x: WIDTH - x, y: HEIGHT - y }])
 
 export function startPoint(seat: number, count: number, match: number, bossSeat?: number) {

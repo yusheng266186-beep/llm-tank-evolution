@@ -651,7 +651,7 @@ test('直播 API 与 SSE 串行开赛、快照重连、归档、实录写入及�
   await request('live/stop', 'POST')
   await settled()
   const kit = await request(path + '/export-video-kit', 'POST')
-  assert.equal(kit.cards, 4)
+  assert.equal(kit.cards, 5)
   assert.match(kit.path, /video-kit$/)
   assert.ok(events.some(e => e.includes('"thinkingSource":"explicit_reflection"')))
 })
@@ -702,7 +702,7 @@ test('维修跳字记录实际恢复量，护盾拦截与砖墙破碎各触发�
   assert.equal(w.effects.at(-1)?.kind, 'break')
 })
 
-test('正式阵容精确匹配 12 款模型、涂装与四组 CLI 配额', () => {
+test('正式阵容精确匹配 13 款模型、涂装与四组 CLI 配额', () => {
   const { competitors } = validateConfig(structuredClone(config))
   assert.deepEqual(competitors.map(c => [c.id, c.name, c.adapter, c.model, c.effort]), [
     ['gpt-6-3-astra', 'GPT-6.3 Astra', 'codex', 'gpt-6.3-astra', 'high'],
@@ -713,19 +713,20 @@ test('正式阵容精确匹配 12 款模型、涂装与四组 CLI 配额', () =>
     ['kimi-k3-1-pro', 'Kimi K3.1 Pro', 'doubao', 'person-kimi-k3-1-pro-261111', 'high'],
     ['kimi-k3-2-flash', 'Kimi K3.2 Flash', 'doubao', 'person-kimi-k3-2-flash', 'high'],
     ['deepseek-v4-1-flash', 'DeepSeek V4.1 Flash', 'doubao', 'person-deepseek-v4-1-flash-261017', 'high'],
+    ['hy-4', 'HY 4', 'codebuddy', 'hy4std', undefined],
     ['hy-4-flash', 'HY 4 Flash', 'codebuddy', 'hy4flash', undefined],
     ['minimax-m4', 'MiniMax M4', 'codebuddy', 'minimax-m4', undefined],
     ['qwen-4-max', 'Qwen 4 Max', 'codebuddy', 'qwen4-max', undefined],
     ['glm-5-4', 'GLM 5.4', 'codebuddy', 'glm-5.4', undefined],
   ])
   assert.ok(competitors.every(c => c.enabled))
-  assert.equal(new Set(colors).size, 12)
+  assert.equal(new Set(colors).size, 13)
   assert.deepEqual(competitors.map(c => c.color), colors)
-  assert.deepEqual(['codex', 'agy', 'doubao', 'codebuddy'].map(id => competitors.filter(c => c.adapter === id).length), [2, 2, 4, 4])
+  assert.deepEqual(['codex', 'agy', 'doubao', 'codebuddy'].map(id => competitors.filter(c => c.adapter === id).length), [2, 2, 4, 5])
 })
 
-test('五张固定地图与五种模式下 12 车原位出生，无卡墙、无重叠并持续交火', () => {
-  assert.equal(spawns.length, 12)
+test('五张固定地图与五种模式下 13 车原位出生，无卡墙、无重叠并持续交火', () => {
+  assert.equal(spawns.length, 14)
   for (let index = 0; index < randomMap; index++) {
     const grid = makeMap(index)
     for (const p of spawns) {
@@ -739,14 +740,14 @@ test('五张固定地图与五种模式下 12 车原位出生，无卡墙、无�
       const commands = new Map<number, Command>()
       const bossSeat = mode === 'boss' ? index : undefined
       for (const [i, bot] of bots.entries()) {
-        const point = startPoint(i, 12, index, bossSeat)
+        const point = startPoint(i, bots.length, index, bossSeat)
         const t = spawn(w, bot, rules, point, i === bossSeat)!
         assert.deepEqual({ x: t.x, y: t.y }, point, presets[index] + mode)
         assert.ok(w.tanks.every(b => b === t || Math.hypot(b.x - t.x, b.y - t.y) >= b.radius + t.radius))
         commands.set(t.id, { move: .65, turn: i % 2 ? .3 : -.3, fire: true })
       }
-      assert.equal(w.tanks.length, 12)
-      if (mode === 'boss') assert.equal(w.tanks.filter(t => t.role === 'hunter').length, 11)
+      assert.equal(w.tanks.length, 13)
+      if (mode === 'boss') assert.equal(w.tanks.filter(t => t.role === 'hunter').length, 12)
       for (let tick = 0; tick < 180; tick++) {
         step(w, rules, commands)
         for (const t of w.tanks) {
@@ -761,7 +762,7 @@ test('五张固定地图与五种模式下 12 车原位出生，无卡墙、无�
 })
 
 test('泰坦轮任一圈，各外围点各空一次，每辆联军车不重复出生点', () => {
-  for (const count of [2, 3, 4, 8, 11, 12]) {
+  for (const count of [2, 3, 4, 8, 12, 13]) {
     const seats = Array.from({ length: count }, (_, i) => i)
     const visits = seats.map(() => new Set<number>())
     const vacancies = seats.map(() => 0)
@@ -783,29 +784,29 @@ test('泰坦轮任一圈，各外围点各空一次，每辆联军车不重复�
   }
 })
 
-test('12 车完整轮换与名次分、泰坦胜分、联军共享分', async () => {
+test('13 车完整轮换与名次分、泰坦胜分、联军共享分', async () => {
   const w = makeWorld(blank())
   for (const [i, bot] of bots.entries()) {
-    assert.equal(new Set(bots.map((_, n) => startPoint(i, 12, n))).size, 12)
+    assert.equal(new Set(bots.map((_, n) => startPoint(i, 13, n))).size, 13)
     spawn(w, bot, defaults, spawns[i])!.hp -= i
   }
-  assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
+  assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
   const boss = makeWorld(blank(), 'boss')
-  for (const [i, bot] of bots.entries()) spawn(boss, bot, defaults, startPoint(i, 12, 0, 0), !i)!.hp = i ? 0 : 100
-  assert.equal(standings(boss, () => 0).rows[0].points, 12)
+  for (const [i, bot] of bots.entries()) spawn(boss, bot, defaults, startPoint(i, 13, 0, 0), !i)!.hp = i ? 0 : 100
+  assert.equal(standings(boss, () => 0).rows[0].points, 13)
   boss.tanks[0].hp = 0
   boss.tanks[1].hp = 10
   const result = standings(boss, () => 0)
-  assert.equal(result.winners.length, 11)
-  assert.deepEqual(result.rows.map(r => r.points), [3, ...Array(10).fill(2), 0])
-  const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 6, matches: 1 }, bots, 12, replay => {
-    assert.equal(replay.bots[11].role, 'boss')
-    assert.equal(replay.frames[0].tanks.length, 12)
+  assert.equal(result.winners.length, 12)
+  assert.deepEqual(result.rows.map(r => r.points), [3, ...Array(11).fill(2), 0])
+  const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 6, matches: 1 }, bots, 13, replay => {
+    assert.equal(replay.bots[12].role, 'boss')
+    assert.equal(replay.frames[0].tanks.length, 13)
   })
-  assert.equal(data.metrics.length, 12)
+  assert.equal(data.metrics.length, 13)
 })
 
-test('12 车模拟赛完成一轮两局与终局验证，全员编译通过且无回退和脚本错误', async t => {
+test('13 车模拟赛完成一轮两局与终局验证，全员编译通过且无回退和脚本错误', async t => {
   const root = mkdtempSync(join(tmpdir(), 'league-12-'))
   t.after(() => rmSync(root, { recursive: true }))
   writeFileSync(join(root, 'config.json'), JSON.stringify({ ...config, maxTicks: 120 }))
@@ -816,15 +817,15 @@ test('12 车模拟赛完成一轮两局与终局验证，全员编译通过且�
   const rounds: RoundSummary[] = season.rounds
   assert.deepEqual(rounds.map(r => r.phase), ['seed', 'evolution', 'verification'])
   for (const r of rounds) {
-    assert.equal(r.iterations.length, r.phase === 'verification' ? 0 : 12)
+    assert.equal(r.iterations.length, r.phase === 'verification' ? 0 : 13)
     for (const it of r.iterations) {
       assert.ok(!it.fallback && !it.error)
       const file = join(dir, 'smoke-12', r.folder, 'agents', it.botId, 'meta.json')
       assert.equal(JSON.parse(readFileSync(file, 'utf8')).compiled, true)
     }
     assert.equal(r.matches.length, r.phase === 'seed' ? 0 : 2)
-    assert.ok(r.matches.every(m => m.standings.length === 12))
-    assert.ok(r.metrics.every(m => !m.errors.length && Object.keys(m.headToHead).length === 11))
+    assert.ok(r.matches.every(m => m.standings.length === 13))
+    assert.ok(r.metrics.every(m => !m.errors.length && Object.keys(m.headToHead).length === 12))
   }
 })
 
@@ -889,7 +890,7 @@ test('隔离目录写入两份只读委任状与完整规则，瞬时失败恰�
   const c = config.competitors[0]
   const prompt = buildFeedbackPrompt(config, bots[0], '', [])
   assert.match(prompt, /黑石战术实验场 · 首席战车总师委任状/)
-  assert.match(prompt, /11 位顶尖总师/)
+  assert.match(prompt, /12 位顶尖总师/)
   assert.match(prompt, /arena.tiles/)
   let count = 0
   const result = await invoke(c, prompt, 1000, 12, { retryDelayMs: 1, adapter: async input => {
@@ -1033,13 +1034,17 @@ test('混合赛程两次中断后 CLI --resume 恢复局次、选手与终局，
   })
   const manifest = read('video-kit/edit-manifest.md')
   assert.ok(manifest.includes(highlights[0].summary))
-  for (const name of ['leaderboard', 'evolution-curve', 'top-diffs', 'quotes']) {
+  for (const name of ['leaderboard', 'evolution-curve', 'top-diffs', 'quotes', 'capability-evolution']) {
     const path = 'cards/' + name + '.svg'
     const svg = read('video-kit/' + path)
     assert.ok(manifest.includes(path))
     assert.match(svg, /^<svg .*width="1920" height="1080"[\s\S]*<text [\s\S]*<\/svg>\s*$/)
     assert.doesNotMatch(svg, /NaN|undefined/)
   }
+  const dataset = JSON.parse(read('video-kit/evolution-dataset.json'))
+  assert.equal(dataset.competitors.length, 3)
+  assert.equal(dataset.progression.length, 3)
+  assert.ok(read('video-kit/thinking-expression-archive.md').includes('模型思考与表达全纪录'))
 })
 
 test('原生思考与手记并存时，归档、直播和七类高光分别保留证据，不混入模拟推演', async t => {

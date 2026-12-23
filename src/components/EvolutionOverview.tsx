@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChartNoAxesCombined, Swords, TriangleAlert, Trophy } from 'lucide-react'
+import { Activity, ChartNoAxesCombined, Swords, TriangleAlert, Trophy } from 'lucide-react'
 import type { RoundSummary, Season } from '../../server/types'
 import { deltaText, modeLabels, roundName } from '../league'
 import { Led } from './Signal'
@@ -172,6 +172,97 @@ function Matrix({ season, round }: Omit<RoundProps, 'choose'>) {
   </section>
 }
 
+function CapabilityMatrix({ season }: { season: Season }) {
+  const [focus, setFocus] = useState<string>('')
+  const rounds = season.rounds.filter(r => r.metrics.length > 0)
+  if (!rounds.length) return null
+  const first = rounds[0], last = rounds[rounds.length - 1]
+  const dims: { key: string; title: string; unit: string; value: (m: RoundSummary['metrics'][number]) => number; ceiling?: number }[] = [
+    { key: 'points', title: '作战积分', unit: '分', value: m => m.points },
+    { key: 'hitRate', title: '弹道命中率', unit: '%', value: m => +(m.hitRate * 100).toFixed(1), ceiling: 100 },
+    { key: 'avoidStuck', title: '避障无卡墙率', unit: '%', value: m => +((1 - m.stuckRatio) * 100).toFixed(1), ceiling: 100 },
+    { key: 'clearShot', title: '射线非空射率', unit: '%', value: m => +((1 - m.blockedShotRatio) * 100).toFixed(1), ceiling: 100 },
+    { key: 'survival', title: '平均存活秒', unit: '秒', value: m => m.avgSurvivalSec },
+  ]
+  const bots = season.config.competitors
+  const progress = bots.map(bot => {
+    const f = first.metrics.find(m => m.botId === bot.id)
+    const l = last.metrics.find(m => m.botId === bot.id)
+    return {
+      bot,
+      rankDelta: f && l ? f.rank - l.rank : 0,
+      pointsDelta: f && l ? +(l.points - f.points).toFixed(1) : 0,
+      hitDelta: f && l ? +((l.hitRate - f.hitRate) * 100).toFixed(1) : 0,
+      avoidDelta: f && l ? +(((1 - l.stuckRatio) - (1 - f.stuckRatio)) * 100).toFixed(1) : 0,
+      endRank: l?.rank ?? 0,
+    }
+  }).sort((a, b) => b.pointsDelta - a.pointsDelta || b.rankDelta - a.rankDelta)
+
+  return <section className="paper capability-panel">
+    <div className="paper-heading">
+      <h3><Activity/>多维能力定期迭代图</h3>
+      <small>对比各轮次（R{first.round} → R{last.round}）五大核心工程能力演化 · 点击选手聚焦追踪</small>
+    </div>
+    <div className="cap-filter">
+      <button aria-pressed={!focus} onClick={() => setFocus('')}>全部 {bots.length} 位总师</button>
+      {bots.map(bot => <button key={bot.id} aria-pressed={focus === bot.id}
+        onClick={() => setFocus(cur => cur === bot.id ? '' : bot.id)}>
+        <i className="swatch-dot" style={{ background: bot.color }}/>{bot.name}
+      </button>)}
+    </div>
+    <div className="cap-grid">
+      {dims.map(dim => {
+        const vals = rounds.flatMap(r => r.metrics.map(m => dim.value(m)))
+        const ceil = dim.ceiling ?? Math.max(10, Math.ceil((Math.max(...vals, 1) * 1.15) / 5) * 5)
+        const w = 280, h = 132, l = 34, rPad = 14, top = 14, botPad = 24
+        const gw = w - l - rPad, gh = h - top - botPad
+        const px = (i: number) => l + (rounds.length > 1 ? (gw * i) / (rounds.length - 1) : gw / 2)
+        const py = (v: number) => top + gh * (1 - Math.min(ceil, Math.max(0, v)) / (ceil || 1))
+        return <div className="cap-card" key={dim.key}>
+          <div className="cap-card-head">
+            <strong>{dim.title}</strong>
+            <span>0–{ceil}{dim.unit}</span>
+          </div>
+          <svg viewBox={`0 0 ${w} ${h}`} className="cap-svg" aria-label={dim.title + '定期迭代图'}>
+            {[0, 0.5, 1].map(ratio => {
+              const yPos = top + gh * (1 - ratio)
+              return <g key={ratio}>
+                <line x1={l} y1={yPos} x2={w - rPad} y2={yPos} stroke="#1f2c38" strokeDasharray="2 3"/>
+                <text x={l - 5} y={yPos + 3} textAnchor="end">{Math.round(ceil * ratio)}</text>
+              </g>
+            })}
+            {rounds.map((rd, i) => <text key={rd.folder} x={px(i)} y={h - 6} textAnchor="middle">R{rd.round}</text>)}
+            {bots.map(bot => {
+              const active = !focus || focus === bot.id
+              const pts = rounds.map((rd, i) => {
+                const m = rd.metrics.find(item => item.botId === bot.id)
+                return [px(i), py(m ? dim.value(m) : 0)] as const
+              })
+              return <g key={bot.id} opacity={active ? (focus ? 1 : 0.85) : 0.14}>
+                <polyline fill="none" stroke={bot.color} strokeWidth={focus === bot.id ? 2.6 : 1.5}
+                  points={pts.map(p => p.join(',')).join(' ')}/>
+                {pts.map(([cx, cy], idx) => <circle key={idx} cx={cx} cy={cy} r={focus === bot.id ? 3.5 : 2.2} fill={bot.color}/>)}
+              </g>
+            })}
+          </svg>
+        </div>
+      })}
+    </div>
+    {rounds.length >= 2 && <div className="cap-delta-bar">
+      <strong>持续进化斜率（R{first.round} → R{last.round} 净进步）</strong>
+      <div className="cap-delta-list">
+        {progress.slice(0, 6).map(p => <button key={p.bot.id} className="cap-delta-chip" aria-pressed={focus === p.bot.id}
+          onClick={() => setFocus(cur => cur === p.bot.id ? '' : p.bot.id)}>
+          <i className="swatch-dot" style={{ background: p.bot.color }}/>
+          <span>{p.bot.name}</span>
+          <b className={p.pointsDelta >= 0 ? 'gain' : 'loss'}>{p.pointsDelta >= 0 ? '+' : ''}{p.pointsDelta}分</b>
+          <em>命中{p.hitDelta >= 0 ? '+' : ''}{p.hitDelta}% · 避障{p.avoidDelta >= 0 ? '+' : ''}{p.avoidDelta}%</em>
+        </button>)}
+      </div>
+    </div>}
+  </section>
+}
+
 export function EvolutionOverview({ copy, ...props }: RoundProps & { copy: Copy }) {
   const { season, round } = props
   return <div className="overview">
@@ -181,6 +272,7 @@ export function EvolutionOverview({ copy, ...props }: RoundProps & { copy: Copy 
       {!!round.environmentDelta?.length && <span><TriangleAlert/>本轮参数变更 · {deltaText(round.environmentDelta)}</span>}
     </div>
     {season.rounds.some(r => r.metrics.length > 0) && <SeasonPodium season={season}/>}
+    {season.rounds.some(r => r.metrics.length > 0) && <CapabilityMatrix season={season}/>}
     {season.rounds.some(r => r.metrics.length > 0) && <Graph {...props}/>}
     {round.metrics.length ? <Standings season={season} round={round}/> :
       <p className="paper obs-message">第 0 轮仅归档初始脚本，尚无战绩。可在「思维与代码 Diff 透视」查看起跑策略。</p>}
