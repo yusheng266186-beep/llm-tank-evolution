@@ -1,247 +1,305 @@
 import { type Item, type Tank, type Tile } from '../engine/types'
 
 type Context = CanvasRenderingContext2D
+type Paint = string | CanvasGradient
 
-function box(ctx: Context, x: number, y: number, w: number, h: number, color: string | CanvasGradient, r = 0, border = '', weight = 1) {
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, r)
-  ctx.fillStyle = color
-  ctx.fill()
-  if (border) {
-    ctx.strokeStyle = border
-    ctx.lineWidth = weight
-    ctx.stroke()
-  }
-}
-function disk(ctx: Context, x: number, y: number, radius: number, color: string) {
-  ctx.beginPath()
-  ctx.arc(x, y, radius, 0, Math.PI * 2)
-  ctx.fillStyle = color
-  ctx.fill()
-}
-function polygon(ctx: Context, points: number[], color: string) {
+function panel(ctx: Context, points: number[], color: Paint, rim?: string, weight = .75) {
   ctx.beginPath()
   ctx.moveTo(points[0], points[1])
   for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1])
   ctx.closePath()
   ctx.fillStyle = color
   ctx.fill()
+  if (rim) {
+    ctx.strokeStyle = rim
+    ctx.lineWidth = weight
+    ctx.stroke()
+  }
 }
 
-function gradient(ctx: Context, x: number, y: number, w: number, h: number, ...stops: string[]) {
-  const paint = ctx.createLinearGradient(x, y, x + w, y + h)
-  stops.forEach((color, i) => paint.addColorStop(i / (stops.length - 1), color))
-  return paint
+function rect(ctx: Context, x: number, y: number, w: number, h: number, color: Paint) {
+  ctx.fillStyle = color
+  ctx.fillRect(x, y, w, h)
 }
 
-export function terrain(ctx: Context, tile: Tile, hp = 3, direction = 1, seed = 0) {
+function metal(ctx: Context, y: number, h: number, ...colors: string[]) {
+  const g = ctx.createLinearGradient(0, y, 0, y + h)
+  colors.forEach((v, i) => g.addColorStop(i / (colors.length - 1), v))
+  return g
+}
+
+export function randomSeries(seed: number) {
+  return () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+}
+
+export function rubble(ctx: Context, x: number, y: number, size: number, a: number) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(a)
+  ctx.scale(size, size)
+  panel(ctx, [-1, .5, -.4, -.55, .93, -.28, 1, .56, .1, 1], '#06090cc9')
+  panel(ctx, [-1, .12, -.55, -.72, .61, -.58, .94, .11, .12, .66], '#363d46', '#0b0e14', .12)
+  panel(ctx, [-1, .12, -.55, -.72, .61, -.58, -.35, -.39], '#737b82')
+  panel(ctx, [.61, -.58, .94, .11, .12, .66, -.21, .3], '#252a32')
+  ctx.restore()
+}
+
+function weather(ctx: Context, random: () => number, n: number) {
+  for (let i = 0; i < n; i++) {
+    rect(ctx, random() * 40, random() * 39, .35 + random() * 1.4, .35 + random(),
+      i % 2 ? '#bdcbd51f' : '#03070c40')
+  }
+}
+
+// 连接的钢墙共用外沿，暗面沿右下方向挤出。缺口和岩屑由格子坐标固定。
+export function terrain(ctx: Context, tile: Tile, hp = 3, direction = 1, seed = 0, edges = 15) {
+  const random = randomSeries(seed * 7919 + 426)
   if (tile === 1) {
-    box(ctx, .5, .5, 39, 39, gradient(ctx, 0, 0, 28, 42, '#c7cfd0', '#788189', '#3b434c', '#212a30'), 3, '#242b31')
-    polygon(ctx, [2, 2, 38, 2, 32, 7, 7, 7, 7, 32, 2, 37], '#ebf3ea70')
-    polygon(ctx, [2, 37, 7, 31, 33, 31, 38, 37], '#232930')
-    box(ctx, 5, 5, 30, 29, gradient(ctx, 5, 2, 11, 32, '#939ea2', '#636f78', '#56616a', '#47525a', '#687178'), 2, '#313b43')
-    for (let y = 6; y < 34; y++) {
-      ctx.fillStyle = y % 3 ? '#ffffff16' : '#1d212725'
-      ctx.fillRect(6 + y * 7 % 9, y, 15 + y * 3 % 5, .55)
+    const top = edges & 1, right = edges & 2, bottom = edges & 4, left = edges & 8
+    const l = left ? 1 : 0, r = right ? 38 : 40, b = bottom ? 33 : 40, t = top ? 1 : 0
+    rect(ctx, 0, 0, 40, 40, '#0b0f14')
+    if (bottom) {
+      rect(ctx, 2, 33, 37, 7, metal(ctx, 33, 7, '#1e252e', '#0e1217', '#090c10'))
+      rect(ctx, 2, 38, 35, .7, '#59637270')
     }
-    for (const dy of [1, 0]) {
-      ctx.fillStyle = dy ? '#c8d2d388' : '#27333bc4'
-      ctx.fillRect(12, 18 + dy, 16, 2)
-      ctx.fillRect(19, 11 + dy, 2, 16)
-    }
-    for (const x of [9, 31]) for (const y of [9, 30]) {
-      disk(ctx, x, y + .9, 2.2, '#ffffff6b')
-      disk(ctx, x, y, 2.2, '#222b33')
-      disk(ctx, x, y + .4, 1.5, '#879298')
-      disk(ctx, x - .4, y - .2, .85, '#d6dbd6')
-    }
+    const a = left && top ? 4 : 0, k = right && bottom ? 5 : 0
+    panel(ctx, [l, t+a, l+a, t, r, t, r, b-k, r-k, b, l, b],
+      metal(ctx, 0, b, '#39414b', '#2b3440', '#1e252e'), '#101720')
+    const cut = 8 + random() * 16
+    panel(ctx, [l, b, cut, b, cut+10, b-15, r, b-17, r-k, b], '#0d121949')
+    panel(ctx, [l, b, cut, b-1, cut+10, b-15, cut+.5, b, l, b], '#8593a16b')
+    if (top) rect(ctx, l+a, t, r-l-a, 1.1, '#8f99a6')
+    if (left) rect(ctx, l, t+a, 1, b-t-a, '#646d77')
+    if (bottom) rect(ctx, l, b-1, r-k-l, 1, '#636b70')
+    if (right) rect(ctx, r-1, t, 1, b-k-t, '#59636d')
+    if (top || bottom) rect(ctx, l+a+1, top ? t : b-1, 9+random()*15, 1.25, '#ca8b3f')
+    else if (left || right) rect(ctx, left ? l : r-1, 5+random()*10, 1.2, 20, '#b87f3d')
+    weather(ctx, random, 140)
   } else if (tile === 2) {
-    box(ctx, .5, 2, 39, 38, '#633729', 1, '#553426')
-    box(ctx, 0, 0, 40, 37, '#975740')
-    const clay = ['#ba5536', '#ca6543', '#b95035', '#d67651', '#b3553d', '#c96044']
-    for (let row = 0; row < 3; row++) {
-      const ends = row === 1 ? [0, 10, 30, 40] : [0, 20, 40]
-      for (let i = 1; i < ends.length; i++) {
-        const x = ends[i - 1] + .8, y = row * 12.5 + .6, w = ends[i] - x - .7
-        box(ctx, x, y, w, 11, clay[(seed + row * 2 + i) % clay.length], 1, '#5f3026')
-        box(ctx, x + .4, y, w - .8, 1.6, '#ffbf8bb8')
-        polygon(ctx, [x, y + 11, x + 1, y + 9, x + w - 1, y + 9, x + w, y, x + w, y + 11], '#6a292380')
-        for (let k = 0; k < 6; k++) {
-          ctx.fillStyle = k % 2 ? '#f5bb8970' : '#75321f75'
-          ctx.fillRect(x + (k * 13 + seed) % (w - 2), y + 2 + k, 1.4, .9)
-        }
+    rect(ctx, 2, 3, 36, 35, '#11151b')
+    const blocks = ['#2c333c', '#3a424d', '#464c54', '#333943', '#414650']
+    for (let row = 0; row < 4; row++) {
+      const y = row * 9.2
+      const seam = row % 2 ? [0, 9, 28, 40] : [0, 19, 40]
+      for (let i = 1; i < seam.length; i++) {
+        if (hp < 3 && row === 0 && i === 2 || hp === 1 && row + i === 4) continue
+        const x = seam[i-1]+random()*1.7, r = seam[i]-.6
+        const chip = 1 + random() * (hp === 3 ? 2 : 5)
+        rect(ctx, x, y+3, r-x, 8, '#090c10')
+        panel(ctx, [x, y+1, r-chip, y, r, y+chip, r-.8, y+8, x+2, y+8.4, x, y+6],
+          blocks[Math.floor(random()*5)], '#12171e', .85)
+        panel(ctx, [x, y+1, r-chip, y, r-3, y+1, x+1, y+2, x, y+5], '#88909a')
+        panel(ctx, [x+1, y+7, r-6, y+6, r, y+chip, r-.8, y+8, x+2, y+8], '#11172088')
       }
     }
+    weather(ctx, random, 180)
     if (hp < 3) {
-      polygon(ctx, [8, 0, 21, 10, 17, 17, 27, 23, 21, 38, 22, 24, 12, 18, 17, 10], '#462e26')
-      polygon(ctx, [40, 0, 40, 10, 33, 8, 31, 4, 26, 0], '#553125')
-      polygon(ctx, [14, 2, 23, 10, 18, 17, 21, 10], '#ffb18c')
-      if (hp === 1) {
-        polygon(ctx, [0, 35, 10, 23, 12, 16, 24, 14, 30, 7, 40, 5, 40, 17, 32, 15, 24, 24, 16, 22, 12, 29], '#382623')
-        polygon(ctx, [40, 38, 25, 30, 21, 18, 29, 24, 40, 31], '#562e23')
-        polygon(ctx, [0, 40, 0, 23, 5, 26, 9, 33, 13, 33, 18, 40], '#422b22')
-      }
-      for (let k = 0; k < (3 - hp) * 5; k++) {
-        const x = k < 5 ? 31 + k * 7 % 8 : k * 7 % 12, y = k < 5 ? k * 4 % 7 : 31 + k * 5 % 7
-        polygon(ctx, [x, y, x + 3, y + 1, x + 1, y + 3], k % 2 ? '#ee9468' : '#a44e32')
-      }
+      panel(ctx, [27, 0, 23, 9, 16, 13, 20, 19, 12, 30, 16, 19, 12, 12, 19, 8, 17, 0], '#080b10')
+      if (hp === 1) panel(ctx, [0, 28, 10, 29, 20, 17, 28, 21, 39, 12, 32, 24, 18, 25, 9, 37, 0, 39], '#090b10')
+      for (let i = 0; i < 14; i++) rubble(ctx, random()*39, random()*38, .7 + random() * 3.2, i)
     }
   } else if (tile === 3) {
-    box(ctx, 0, 0, 40, 40, gradient(ctx, 0, 0, 22, 40, '#b39b78', '#866b50', '#ab906b', '#896f55'))
-    ctx.save()
-    ctx.clip()
-    for (let i = -40; i < 40; i += 8) {
-      polygon(ctx, [i, 0, i + 2, 0, i + 43, 40, i + 39, 40], '#5338274a')
-      polygon(ctx, [i + 2, 0, i + 4, 0, i + 44, 40], '#ffdfaa80')
-    }
-    for (let i = 0; i < 69; i++) {
-      ctx.fillStyle = i % 2 ? '#47332659' : '#ffdc9b68'
-      ctx.fillRect((i * 17 + seed) % 41, i * 11 % 39, i % 4 + 1, 1)
-    }
-    for (const [x, y, r] of [[11, 12, 9], [29, 26, 13], [8, 34, 4]]) {
+    rect(ctx, 0, 0, 40, 40, '#151a1c')
+    for (let j = 0; j < 9; j++) {
+      const x = random()*38, y = random()*39, len = 5+random()*11
       ctx.beginPath()
-      ctx.ellipse(x, y, r, r * .42, -.12, 0, Math.PI * 2)
-      ctx.fillStyle = gradient(ctx, x, y - 4, 0, 8, '#48382d', '#7b7060', '#b4a688')
-      ctx.fill()
-      ctx.fillStyle = '#fff2ceae'
-      ctx.fillRect(x - r * .5, y - 1, r * .7, 1.2)
+      ctx.moveTo(x-len, y)
+      ctx.bezierCurveTo(x-3, y+5, x+6, y-6, x+len, y-3)
+      ctx.lineWidth = 1+random()*3
+      ctx.strokeStyle = '#060b0dc4'
+      ctx.stroke()
+      ctx.strokeStyle = '#56666c6b'
+      ctx.lineWidth = .75
+      ctx.stroke()
     }
-    ctx.restore()
+    weather(ctx, random, 55)
   } else if (tile === 4) {
     ctx.save()
-    if (direction < 0) {
-      ctx.translate(40, 0)
-      ctx.scale(-1, 1)
+    if (direction < 0) { ctx.translate(40, 0); ctx.scale(-1, 1) }
+    rect(ctx, 0, 2, 40, 36, '#0a0f14')
+    for (const y of [3, 33]) {
+      rect(ctx, 0, y, 40, 4, metal(ctx, y, 4, '#556774', '#202933', '#12171e'))
+      rect(ctx, 2, y+1, 8, 1, '#377683')
     }
-    box(ctx, 0, 0, 40, 40, gradient(ctx, 0, 0, 0, 40, '#124342', '#268a76', '#145654'))
-    for (const y of [0, 35]) {
-      box(ctx, 0, y, 40, 5, gradient(ctx, 0, y, 0, 5, '#253e40', '#bdd0c9', '#657676', '#233e42'))
-      disk(ctx, 4, y + 2.5, 1.3, '#344549')
-      disk(ctx, 36, y + 2.5, 1.3, '#344549')
-    }
-    for (const x of [5, 19]) arrow(ctx, x, '#80cdb0')
+    for (const x of [5, 21]) arrow(ctx, x, '#215864')
     ctx.restore()
   }
 }
 
 function arrow(ctx: Context, x: number, color: string) {
-  polygon(ctx, [x, 9, x + 7, 9, x + 15, 20, x + 7, 31, x, 31, x + 8, 20], color)
+  panel(ctx, [x, 10, x+4, 10, x+12, 20, x+4, 30, x, 30, x+8, 20], color)
 }
 
 export function boostLight(ctx: Context, x: number, y: number, direction: number, time: number) {
   ctx.save()
   ctx.translate(x + (direction < 0 ? 40 : 0), y)
   ctx.scale(direction, 1)
-  for (const offset of [5, 19]) {
-    const wave = .5 + .5 * Math.cos(time * 6 - (x * direction + offset) * .07)
-    ctx.globalAlpha = wave * wave
-    arrow(ctx, offset, '#c7fff0')
-    ctx.fillStyle = '#57ffd2'
-    ctx.fillRect(offset, 5, 12, 1.5)
-    ctx.fillRect(offset, 33, 12, 1.5)
+  for (const offset of [5, 21]) {
+    const wave = .5 + .5 * Math.cos(time * 5 - (x * direction + offset) * .075)
+    ctx.globalAlpha = .2 + .7 * wave ** 2
+    arrow(ctx, offset, '#3edbd6')
+    for (const y of [7, 32]) rect(ctx, offset, y, 10, .85, '#10b981')
   }
   ctx.restore()
 }
 
+export const itemColor = { heal: '#ef666b', rapid: '#f59e0b', shield: '#5aceff' }
 export function pickup(ctx: Context, type: Item) {
-  const color = { heal: '#ca4132', rapid: '#e18514', shield: '#2879b6' }[type]
-  ctx.save()
-  ctx.shadowColor = '#523d3377'
-  ctx.shadowBlur = 4
-  ctx.shadowOffsetY = 2
-  box(ctx, -14, -14, 28, 28, '#fffcf1', 6, color, 2)
-  ctx.restore()
+  const color = itemColor[type]
+  panel(ctx, [-13, -8, -8, -13, 8, -13, 13, -8, 13, 8, 8, 13, -8, 13, -13, 8], '#0d141b', color, 1)
   if (type === 'heal') {
-    box(ctx, -4, -10, 8, 20, color, 1)
-    box(ctx, -10, -4, 20, 8, color, 1)
+    rect(ctx, -2, -8, 4, 16, color)
+    rect(ctx, -8, -2, 16, 4, color)
   } else if (type === 'rapid') {
-    polygon(ctx, [0, -11, 8, -11, 2, -2, 9, -2, -5, 12, -2, 2, -9, 2], color)
+    panel(ctx, [0, -9, 6, -9, 2, -1, 7, -1, -4, 10, -1, 2, -6, 2], color)
   } else {
-    ctx.beginPath()
-    ctx.moveTo(0, -10)
-    ctx.lineTo(9, -7)
-    ctx.quadraticCurveTo(10, 5, 0, 11)
-    ctx.quadraticCurveTo(-10, 5, -9, -7)
-    ctx.closePath()
-    ctx.fillStyle = color
-    ctx.fill()
-    polygon(ctx, [0, -7, 6, -5, 5, 2, 0, 7], '#96d4f5')
+    panel(ctx, [0, -8, 7, -5, 6, 3, 0, 9, -6, 3, -7, -5], '#183045', color, 1.4)
+    panel(ctx, [0, -6, 5, -4, 4, 2, 0, 6], color)
   }
+}
+
+function hull(ctx: Context, stripe: string, boss: boolean) {
+  const dark = '#05080c'
+  panel(ctx, [-22,-9,-17,-14,14,-14,22,-8,22,8,14,14,-17,14,-22,9],
+    metal(ctx,-14,28,'#606972','#2b3442','#1b212a','#0d1015'), dark, 1.4)
+  panel(ctx, [-20,-8,-16,-12,12,-12,19,-7,19,7,12,12,-16,12,-20,8], '#191f26', '#57626c')
+  for (const side of [-1, 1]) {
+    ctx.save()
+    ctx.scale(1, side)
+    panel(ctx, [-18,10,-11,7,11,7,19,10,14,14,-15,14], '#262e38','#080b10')
+    panel(ctx, [-17,11,-9,9,10,9,17,12,13,13,-12,13], stripe)
+    rect(ctx, -11, 12, 18, .5, '#ffffff85')
+    ctx.shadowColor = stripe
+    ctx.shadowBlur = 5
+    rect(ctx, -11, 10.5, 15, 1.2, stripe)
+    ctx.shadowBlur = 0
+    if (boss) {
+      panel(ctx, [-16,14,-12,12,10,12,16,15,12,16,-16,16], '#151a20','#4c5660')
+      for (const x of [-14,-6,2]) rect(ctx,x,13,6,1.3,'#67717a')
+    }
+    ctx.restore()
+  }
+  for (let x = -20; x <= -13; x += 2.5) {
+    rect(ctx, x, -6, 1.7, 12, dark)
+    rect(ctx, x, -6, .6, 12, '#697079')
+  }
+  for (const y of [-6, 0, 6]) rect(ctx,-21,y-1.5,2,3,stripe)
+  panel(ctx, [13,-9,21,-6,21,6,13,9,16,4,16,-4], '#353e48','#11151b')
+  for (const y of [-7, 5]) {
+    rect(ctx,16,y,3.5,2,'#0c1016')
+    rect(ctx,17,y,2.5,1.1,'#bfd6e2')
+  }
+}
+
+function turretArmor(ctx: Context, stripe: string, role: Tank['role']) {
+  panel(ctx, [-14,-7,-9,-11,5,-11,13,-6,13,7,5,12,-11,12,-14,8], '#07090cb8', '#03060a', 1.8)
+  panel(ctx, [-14,-8,-10,-11,5,-11,13,-6,13,6,5,10,-10,10,-14,7],
+    metal(ctx,-11,21,'#707981','#3a434e','#202630','#11151a'), '#11151b')
+  for (const sign of [-1, 1]) {
+    ctx.save()
+    ctx.scale(1,sign)
+    panel(ctx, [-12,7,-9,5,5,5,12,6,6,10,-10,10], '#11151b')
+    panel(ctx, [-12,7,-9,5,2,5,8,9,4,9,0,7,-9,7,-9,10], stripe)
+    ctx.restore()
+  }
+  panel(ctx, [-9,-6,1,-6,9,-3,9,3,1,6,-9,6,-11,4,-11,-4],
+    metal(ctx,-6,12,'#646b72','#30373f','#151b21'), '#858e96', .65)
+  panel(ctx, [-8,-5,-2,-5,3,4,-8,4], '#363e46')
+  rect(ctx,-8,-4,5.5,8,'#11161b')
+  for (let x=-7; x<-3; x+=1.5) rect(ctx,x,-3,.65,6,'#535e69')
+  ctx.shadowColor = stripe
+  ctx.shadowBlur = 4
+  rect(ctx,-10,-5,1.4,10,stripe)
+  ctx.shadowBlur = 0
+  rect(ctx,5,-2,2,4,'#0d1216')
+  rect(ctx,5,-1.5,1.2,3,stripe)
+  if (role === 'hunter') panel(ctx, [-1,-3,3,0,-1,3,0,0], '#aebec8')
+  if (role === 'boss') {
+    rect(ctx, -7, -4, 5, 8, '#252b31')
+    for (const y of [-3, 2]) rect(ctx, -6, y, 3, 1, '#555d63')
+    panel(ctx, [-2,-5,2,-5,6,3,2,3], '#555e67')
+    rect(ctx,7,-4,2,8,'#181f27')
+  }
+}
+
+// 车体和炮塔分别缓存为高分辨率贴图，履带相位、转角、后坐和炮口闪焰逐帧计算。
+const armor = new Map<string, HTMLCanvasElement>()
+function armorSheet(color: string, role: Tank['role']) {
+  const key = color + role
+  const saved = armor.get(key)
+  if (saved) return saved
+  const sheet = document.createElement('canvas')
+  sheet.width = 240
+  sheet.height = 128
+  const ctx = sheet.getContext('2d')!
+  ctx.setTransform(3,0,0,3,72,64)
+  ctx.lineJoin = 'bevel'
+  hull(ctx, color, role === 'boss')
+  const random = randomSeries(32)
+  for (let i = 0; i < 160; i++) rect(ctx, random()*38-19,random()*25-12.5,.68,.45,i%2 ? '#0008' : '#b3bbc445')
+  ctx.translate(40,0)
+  turretArmor(ctx, color, role)
+  for (let i = 0; i < 80; i++) rect(ctx, random()*20-10,random()*16-8,.5,.4,i%2 ? '#0006' : '#ced2d54a')
+  if (armor.size >= 64) armor.delete(armor.keys().next().value!)
+  armor.set(key,sheet)
+  return sheet
 }
 
 export function tankPiece(ctx: Context, color: string, angle: number, turret: number, recoil = 0, phase = 0, role: Tank['role'] = 'normal') {
-  const ink = '#20262a'
-  ctx.save()
   const boss = role === 'boss'
-  ctx.shadowColor = '#45331e77'
-  ctx.shadowBlur = 6
-  ctx.translate(1.5, 3)
+  const stripe = boss ? '#f5ac27' : color
+  const sheet = armorSheet(stripe, role)
+  ctx.save()
+  const size = boss ? 1.56 : 1.2
+  ctx.scale(size, size)
+  ctx.save()
+  ctx.translate(2, 5)
   ctx.rotate(angle)
-  box(ctx, -22, -18, 45, 37, '#4f402b66', 6)
+  ctx.shadowColor = '#000000f0'
+  ctx.shadowBlur = 7
+  rect(ctx, -21, -17, 43, 36, '#03060bba')
   ctx.restore()
   ctx.save()
   ctx.rotate(angle)
-  for (const y of [-18, 10]) {
-    box(ctx, -21, y, 42, 8, '#37393a', 2.5, '#171b1e', 1.8)
-    ctx.save()
-    ctx.clip()
-    const tread = gradient(ctx, 0, y, 0, 8, '#434744', '#b2b3a9', '#676861', '#3e423f')
-    for (let x = -26 - phase % 5; x <= 21; x += 5) {
-      ctx.fillStyle = tread
-      ctx.fillRect(x, y + .5, 3.8, 7)
-      ctx.fillStyle = '#272a2a'
-      ctx.fillRect(x + 1, y + 3.3, 1.7, 2)
+  ctx.scale(1.12, 1)
+  const breadth = boss ? 9 : 7.5
+  for (const y of [-11-breadth, 11]) {
+    rect(ctx, -21.5, y-.6, 43, breadth+1.2, '#04070a')
+    const tread = metal(ctx,y,breadth,'#85898e','#393f47','#272d32','#545a5e','#181c21')
+    for (let x = -24 + phase % 4; x < 21; x += 4) {
+      const left = Math.max(-21, x)
+      const w = Math.min(x+3.35,21)-left
+      if (w <= 0) continue
+      rect(ctx,left,y,w,breadth,tread)
+      rect(ctx,left,y+.8,.55,breadth-2,'#909598a6')
+      rect(ctx,left,y+2,w,1,'#090d13')
     }
-    ctx.restore()
   }
-  box(ctx, -20, -13, 39, 26, color, 4, ink, 2)
-  polygon(ctx, [-19, -10, -16, -12, 15, -12, 18, -9, 18, 9, 12, 5, 12, -6], '#ffffff52')
-  polygon(ctx, [-19, -10, -14, -6, -14, 7, -19, 11], '#19243055')
-  if (boss) for (const y of [-16, 10]) {
-    box(ctx, -18, y, 36, 6, '#323d47', 1.5, '#161c20')
-    for (const x of [-17, -5, 7]) box(ctx, x, y + 1, 10, 4, color, 1, '#eac06f', .8)
-  }
-  box(ctx, -18, 7, 35, 5, '#151c2b55', 1)
-  box(ctx, -18, -12, 34, 3, '#ffffff66', 1)
-  for (const x of [-17, -14, -11]) box(ctx, x, -7, 2, 14, '#192738aa', .6)
-  for (const y of [-12, 6]) {
-    box(ctx, 11, y, 3.5, 6, '#fdf2d9', .3)
-    box(ctx, 16, y + 1.5, 3, 3.5, '#e7c17d', .5, ink, .8)
-  }
+  ctx.drawImage(sheet,0,0,144,128,-24,-64/3,48,128/3)
   ctx.restore()
-  ctx.save()
+
   ctx.rotate(turret)
-  for (const y of boss ? [-5, 5] : [0]) {
+  ctx.scale(1.06, 1)
+  const length = boss ? 43 : 37
+  for (const y of boss ? [-4.6,4.6] : [0]) {
     ctx.save()
-    ctx.translate(-recoil * recoil * 6, y)
-    box(ctx, 4, -3.6, 28, 7.2, gradient(ctx, 0, -4, 0, 8, '#343d41', '#acb8b9', '#525e64', '#222b32'), 1, ink, 1.6)
-    box(ctx, 14, -4, 3, 8, boss ? '#e4b45b' : '#353e47')
-    box(ctx, 26, -4.4, 7, 8.8, '#454e52', 1, '#171f24', 1.4)
-    box(ctx, 27, -3, 4, 2, '#aeb4ac')
-    if (recoil > .2) {
-      ctx.translate(33, 0)
-      ctx.scale(recoil, recoil)
-      polygon(ctx, [0, -3, 10, -13, 9, -5, 20, -8, 15, -3, 33, 0, 14, 4, 19, 9, 8, 5, 10, 12, 0, 3], '#f86818cf')
-      polygon(ctx, [0, -3, 9, -6, 24, 0, 8, 6, 0, 3], '#fff4a0')
-      polygon(ctx, [0, -2, 16, 0, 0, 2], '#fff')
+    ctx.translate(-recoil*recoil*5, y)
+    rect(ctx,5,-1,length-4,4,'#0000008a')
+    rect(ctx,6,-1.9,length-6,3.8,metal(ctx,-1.9,3.8,'#16191e','#c0c6cb','#444c56','#0a0e13'))
+    rect(ctx,9,-2.7,10,5.4,metal(ctx,-3,6,'#1e242c','#8c96a0','#272e37','#090b0f'))
+    rect(ctx,15,-2.5,1.6,5,stripe)
+    rect(ctx,length-4,-2,4.5,4,metal(ctx,-2,4,'#10151c','#969fa9','#10151c'))
+    rect(ctx,length-.7,-1.75,.85,3.5,boss ? '#ffbf4b' : '#c8d3dd')
+    if (recoil > .35) {
+      ctx.translate(length,0)
+      ctx.scale(recoil,recoil)
+      ctx.shadowColor = '#ff711b'
+      ctx.shadowBlur = 6
+      panel(ctx,[0,-2,9,-3,24,0,9,3,0,2],'#ff963a')
+      panel(ctx,[0,-1,18,0,0,1],'white')
     }
     ctx.restore()
   }
-  disk(ctx, -.5, 1.5, 12.6, '#18202999')
-  box(ctx, -11, -10.5, 22, 21, color, 6, '#172029', 1.8)
-  box(ctx, -9, -8.9, 17.5, 2.8, '#ffffff60', 1.3)
-  box(ctx, -8, 6.3, 16, 3, '#101c3055', 1.5)
-  disk(ctx, -1.3, 0, 6.3, '#18202999')
-  disk(ctx, -1.3, -.8, 5.1, color)
-  disk(ctx, -1.3, -.8, 5.1, '#ffffff26')
-  box(ctx, -4.5, -4, 6.5, 1.6, '#ffffffaa', .5)
-  if (boss) {
-    ctx.rotate(-turret)
-    disk(ctx, 0, 0, 8, '#3b3225')
-    polygon(ctx, [-7, -5, -3, -1, 0, -6, 3, -1, 7, -5, 5, 4, -5, 4], '#ffda73')
-    box(ctx, -4, 5, 8, 1.3, '#ffda73')
-  } else if (role === 'hunter') {
-    polygon(ctx, [-6, -3, 0, 0, 5, -3, 5, .5, 0, 4, -6, .5], '#f4fff0')
-  }
+  ctx.drawImage(sheet,144,0,96,128,-16,-64/3,32,128/3)
   ctx.restore()
 }

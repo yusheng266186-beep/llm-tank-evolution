@@ -119,6 +119,7 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
         data = await runRoundMatches(config, bots, round, replay => {
           writeFileSync(join(path, 'replays', `match-${number(replay.matchIndex)}.json`), JSON.stringify(replay))
         }, previous, {
+          completedMatches: season.rounds.reduce((sum,r) => sum + r.matches.length, 0),
           signal, match: matchIndex => hub?.update({ matchIndex }), result: summary => hub?.result(summary),
           chatter: msg => hub?.message(msg),
         })

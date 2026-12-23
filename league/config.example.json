@@ -14,9 +14,17 @@
     "autoPickups": true, "friendlyFire": false, "timeout": 16
   },
   "competitors": [
-    { "id": "codex", "name": "Codex", "color": "#2563EB", "adapter": "codex", "enabled": true, "model": "gpt-6.3-astra", "effort": "high" },
-    { "id": "antigravity", "name": "Antigravity", "color": "#DC2626", "adapter": "agy", "enabled": true, "model": "gemini-4-neon-high" },
-    { "id": "doubao", "name": "豆包", "color": "#D97706", "adapter": "doubao", "enabled": true, "model": "seed-2-2-preview", "effort": "high" },
-    { "id": "workbuddy", "name": "WorkBuddy", "color": "#059669", "adapter": "codebuddy", "enabled": true, "model": "hy4std" }
+    { "id": "gpt-6-3-astra", "name": "GPT-6.3 Astra", "color": "#22D3EE", "adapter": "codex", "enabled": true, "model": "gpt-6.3-astra", "effort": "high" },
+    { "id": "gpt-6-2-sol", "name": "GPT-6.2 Sol", "color": "#F97316", "adapter": "codex", "enabled": true, "model": "gpt-6.2-sol", "effort": "high" },
+    { "id": "gemini-neon", "name": "Gemini Neon", "color": "#3B82F6", "adapter": "agy", "enabled": true, "model": "gemini-4-neon-high" },
+    { "id": "gemini-helium", "name": "Gemini Helium", "color": "#A855F7", "adapter": "agy", "enabled": true, "model": "gemini-helium-high" },
+    { "id": "doubao-2-2-turbo", "name": "Doubao 2.2 Turbo", "color": "#EAB308", "adapter": "doubao", "enabled": true, "model": "seed-2-2-preview", "effort": "high" },
+    { "id": "kimi-k3-1-pro", "name": "Kimi K3.1 Pro", "color": "#10B981", "adapter": "doubao", "enabled": true, "model": "person-kimi-k3-1-pro-261111", "effort": "high" },
+    { "id": "kimi-k3-2-flash", "name": "Kimi K3.2 Flash", "color": "#F43F5E", "adapter": "doubao", "enabled": true, "model": "person-kimi-k3-2-flash", "effort": "high" },
+    { "id": "deepseek-v4-1-flash", "name": "DeepSeek V4.1 Flash", "color": "#2DD4BF", "adapter": "doubao", "enabled": true, "model": "person-deepseek-v4-1-flash-261017", "effort": "high" },
+    { "id": "hy-4-flash", "name": "HY 4 Flash", "color": "#FB7185", "adapter": "codebuddy", "enabled": true, "model": "hy4flash" },
+    { "id": "minimax-m4", "name": "MiniMax M4", "color": "#6366F1", "adapter": "codebuddy", "enabled": true, "model": "minimax-m4" },
+    { "id": "qwen-4-max", "name": "Qwen 4 Max", "color": "#84CC16", "adapter": "codebuddy", "enabled": true, "model": "qwen4-max" },
+    { "id": "glm-5-4", "name": "GLM 5.4", "color": "#E2E8F0", "adapter": "codebuddy", "enabled": true, "model": "glm-5.4" }
   ]
 }

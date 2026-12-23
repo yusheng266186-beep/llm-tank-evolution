@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
-  Activity, Check, ChevronDown, ChevronUp, CircleDashed, Clock3, Crosshair,
+  Activity, Check, ChevronDown, ChevronUp, CircleDashed, Crosshair,
   Dices, Eraser, Grid2X2, Layers, Map as MapIcon, MessageCircle, MousePointer2,
   Crown, Flag, Shuffle, Swords, Vibrate, Waypoints, PackageOpen, ScanLine, Trash2, Trophy, X,
 } from 'lucide-react'
@@ -95,9 +95,10 @@ function MapBar({ game, popup, toggle, refresh }: Props & { popup: Popup; toggle
         {presets.slice(0, randomMap).map((name, i) => <button key={name} onClick={() => select(i)}>{name}{game.mapIndex === i && <Check/>}</button>)}
       </div>}
     </div>
+    <ToolRail game={game} refresh={refresh}/>
     <div className="status">
       <b className={game.paused || game.result ? 'stopped' : ''}><i/>{game.result ? '已结束' : game.paused ? '已暂停' : game.batch ? '测分中' : '交战中'}</b>
-      <span><Clock3/>{clock(game.world.tick)}</span>
+      <time>{clock(game.world.tick)}</time>
       <span><ScanLine/>存活 {game.alive.length} / {game.world.tanks.length}</span>
     </div>
   </div>
@@ -212,7 +213,6 @@ export function Arena({ game, refresh, popup, toggle }: Props & { popup: Popup; 
   const bot = game.bots.find(b => b.id === game.selected)
   return <main className="arena">
     <MapBar game={game} refresh={refresh} popup={popup} toggle={toggle}/>
-    <ToolRail game={game} refresh={refresh}/>
     <Board game={game} refresh={refresh}/>
     <Footer game={game} refresh={refresh}/>
     {game.tool !== 'select' && <button className="mode-hint" onClick={() => { game.useTool('select'); refresh() }}>

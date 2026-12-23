@@ -8,6 +8,7 @@ import type { AgentArchive, LeagueConfig, LiveStreamChunk, ReplayData } from '..
 import { gameModes, type GameMode } from '../engine/types'
 import { clock } from '../game'
 import { archivePath, deltaText, leagueRequest, modeLabels, useArchive } from '../league'
+import { Led, Signal } from './Signal'
 import { Patch } from './ArchiveText'
 import { Portrait } from './BotDrawer'
 import { Chronicle } from './Chronicle'
@@ -89,18 +90,37 @@ function useLive(onRunning: (running: boolean) => void) {
   return { live, error, hint }
 }
 
-const CommandDesk = memo(function CommandDesk({ initial, running }: { initial: LeagueConfig; running: boolean }) {
+const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAgents }: {
+  initial: LeagueConfig; running: boolean; agents: string[]; setAgents: (ids: string[]) => void
+}) {
   const [config, setConfig] = useState(initial)
-  const [agents, setAgents] = useState(initial.competitors.filter(c => c.enabled).map(c => c.id))
   const [mode, setMode] = useState<GameMode>(initial.mode ?? 'ffa')
   const [rounds, setRounds] = useState(3)
   const [matches, setMatches] = useState(String(initial.matches))
   const [mock, setMock] = useState(true)
   const [open, setOpen] = useState(!running)
+  useEffect(() => { if (running) setOpen(false) }, [running])
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const minimum = mode === 'boss' ? 2 : 1
+
+  const all = config.competitors
+  const core = all.filter((c,i) => all.findIndex(a => a.adapter === c.adapter) === i)
+  const presets = [
+    { label: '全部 ' + all.length + ' 车', seats: all },
+    { label: '核心 ' + core.length + ' 车', seats: core },
+    { label: '仅 Codex+Gemini', seats: all.filter(c => ['codex','agy'].includes(c.adapter)) },
+    { label: '国产', seats: all.filter(c => ['doubao','codebuddy'].includes(c.adapter)) },
+  ]
+  function select(ids: string[]) {
+    setAgents(ids)
+    setMessage('')
+    if (all.some(c => ids.includes(c.id) && !c.enabled)) {
+      setConfig({ ...config, competitors: all.map(c => ids.includes(c.id) ? { ...c, enabled: true } : c) })
+      setDirty(true)
+    }
+  }
 
   async function action(task: 'save' | 'start' | 'stop') {
     setMessage('')
@@ -124,7 +144,7 @@ const CommandDesk = memo(function CommandDesk({ initial, running }: { initial: L
     }
   }
 
-  return <section className="command-desk">
+  return <section className="command-desk" data-open={open}>
     <div className="desk-head">
       <button aria-expanded={open} onClick={() => setOpen(!open)}><SlidersHorizontal/>开赛指挥台<ChevronDown/></button>
       {!open && !running && <small>{modeLabels[mode]} · {rounds} 轮 × {matches} 局 · {agents.length} 车 · {mock ? '本地演练' : '真实 CLI'}</small>}
@@ -145,19 +165,24 @@ const CommandDesk = memo(function CommandDesk({ initial, running }: { initial: L
           <option value="mock">本地模拟演练</option><option value="cli">真实 CLI 联赛</option>
         </select></label>
       </div>
+      <div className="presets" role="group" aria-label="快捷阵容">
+        {presets.map(({ label, seats }) => <button key={label} disabled={!seats.length}
+          aria-pressed={seats.length === agents.length && seats.every(c => agents.includes(c.id))}
+          onClick={() => select(seats.map(c => c.id))}>
+          {label === '国产' ? label + ' ' + seats.length + ' 车' : label}
+        </button>)}
+        <output>{agents.length} / {all.length}</output>
+      </div>
       <div className="seats">
-        {config.competitors.map(c => <div className="seat" key={c.id}>
-          <label><input type="checkbox" checked={agents.includes(c.id)} onChange={e => {
-            const selected = e.target.checked
-            setAgents(selected ? [...agents, c.id] : agents.filter(id => id !== c.id))
-            if (selected && !c.enabled) {
-              setConfig({ ...config, competitors: config.competitors.map(a => a === c ? { ...a, enabled: true } : a) })
-              setDirty(true)
-            }
-          }}/><i className="swatch-dot" style={{ background: c.color }}/>{c.name}</label>
+        {all.map(c => <div className="seat" key={c.id}>
+          <label><input type="checkbox" checked={agents.includes(c.id)}
+            onChange={e => select(e.target.checked ? [...agents,c.id] : agents.filter(id => id !== c.id))}/>
+            <i className="swatch-dot" style={{ background: c.color }}/>{c.name}
+            <small>{c.adapter}</small>
+          </label>
           {(['model', 'effort'] as const).map(key => {
             const label = key === 'model' ? '模型名' : '推理档位'
-            return <input key={key} value={c[key] ?? ''} aria-label={c.name + label} title={label} placeholder={label}
+            return <input key={key} className={key} value={c[key] ?? ''} aria-label={c.name + label} title={c[key] || label} placeholder={label}
               onChange={e => {
                 setConfig({ ...config, competitors: config.competitors.map(a => a === c ? { ...a, [key]: e.target.value } : a) })
                 setDirty(true)
@@ -275,16 +300,17 @@ function Detail({ id, target, close }: { id: string; target: Destination; close:
 }
 
 function Stage({ live: s, hint, error, initial }: { live: LiveState; hint: string; error: string; initial: LeagueConfig }) {
+  const [agents, setAgents] = useState(initial.competitors.filter(c => c.enabled).map(c => c.id))
   const [target, inspect] = useState<Destination>()
   useEffect(() => inspect(undefined), [s.seasonId])
   const speaker = s.speakerId
   const bot = s.competitors.find(c => c.id === speaker)
-  const seats = s.seasonId ? s.competitors : initial.competitors.filter(c => c.enabled)
+  const seats = s.seasonId ? s.competitors : initial.competitors.filter(c => agents.includes(c.id))
   const scores = seats.map(c => ({ ...c, wins: 0, kills: 0, points: 0, ...s.standings.find(row => row.botId === c.id) }))
     .sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)
 
   return <>
-    <CommandDesk initial={initial} running={s.running}/>
+    <CommandDesk initial={initial} running={s.running} agents={agents} setAgents={setAgents}/>
     <div className="broadcast">
       <div className="on-air">
         <Radio/><strong>{phase(s)}</strong>
@@ -297,14 +323,31 @@ function Stage({ live: s, hint, error, initial }: { live: LiveState; hint: strin
         <small>{error || '直播信号已连接'}</small>
       </div>
       {s.error && <p className="agent-alert" role="alert">{s.error}</p>}
-      <div className="live-scores">
-        {scores.map((row, i) => <article key={row.id} style={{ borderTopColor: row.color }}>
-          <Portrait color={row.color}/>
-          <div><strong>{row.name}{row.id === s.activeBotId && <b className="live-light"><i/>思考中</b>}</strong>
-            <small>{row.wins} 胜 · {row.kills} 击杀</small></div>
-          <b>{i === 0 && !!s.standings.length && <Trophy/>}{+row.points.toFixed(2)} 分</b>
-        </article>)}
-      </div>
+      <aside className="live-scores">
+        <h2><Trophy/>{s.seasonId ? '实时积分榜' : '待赛阵容'}<small>胜 / 杀　　积分</small></h2>
+        <div className="live-rows">
+          {scores.map((row,i) => <article key={row.id} className={row.id === s.activeBotId ? 'speaking' : ''}>
+            <span className="row-id">{String(i+1).padStart(2,'0')}</span>
+            <i className="swatch-dot" style={{ background: row.color }}/>
+            <strong title={row.name}>{row.name}</strong>
+            <Led value={row.points} max={scores[0].points}/>
+            <small>{row.wins}/{row.kills}</small>
+            <b>{+row.points.toFixed(2)}</b>
+          </article>)}
+        </div>
+        <div className="focused">
+          <div className="focus-heading">
+            <i className="swatch-dot" style={{ background: bot?.color ?? 'var(--signal)' }}/>
+            <h3>{bot?.name ?? '模型信号'}</h3>
+            {s.activeBotId && <b className="live-light"><i/>思考中</b>}
+          </div>
+          <Signal key={speaker} running={!!s.activeBotId} signal={s.activeBotId ? .4 + Math.min(.6, Math.log10(1+s.thinking.length+s.text.length)/6) : 0}
+            title="推理终端 · 公开输出" time={new Date().toTimeString().slice(0,8)}
+            lines={[phase(s), s.thinking.trim() || '等待公开思考',
+              '思考 ' + s.thinking.length + ' 字 · 回复 ' + s.text.length + ' 字',
+              s.speech || (s.activeBotId ? '正在接收' : s.compilation ? s.compilation.fallback ? '回退上版' : '编译通过' : '等待输出')]}/>
+        </div>
+      </aside>
       <div className="studio-grid" key={s.seasonId}>
         <section className="brain" style={{ borderTopColor: bot?.color }}>
           <div className="speaker">

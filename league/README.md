@@ -28,11 +28,14 @@ npm run league:status -- --season mock-smoke
 
 ## 正式赛与独立评测
 
+默认阵容包含 12 车。直播间的「核心 4 车」从 Codex、Gemini、Doubao、CodeBuddy 各选首位。
+出生点按已完成的局数跨轮轮换。12 车自动轮任泰坦时，每 12 局每位选手在场心担任一次泰坦，在 11 个不同的外围点担任联军，每个外围点恰好空出一次。
+
 先在 `league/config.json` 确认已启用的选手、模型名和推理档位。正式赛会调用本机已登录的 CLI，可能产生费用。`--agents` 从已启用选手中过滤，顺序仍按配置。独立评测只读取正式选手目录中已有的 `bot.js`。
 
 ```sh
 npm run league:run -- --season season-01 --rounds 3
-npm run league:eval -- --season eval-01 --agents codex,doubao
+npm run league:eval -- --season eval-01 --agents gpt-6-3-astra,doubao-2-2-turbo
 npm run league:status
 ```
 
@@ -59,7 +62,7 @@ npm run league:run -- --season lab --mode mutator --rounds 2 --matches 2 --mock
 | 模式 | 规则 |
 | --- | --- |
 | `ffa` | 自由混战。存活优先，限时比较击杀与生命，阵亡车按存活时间排名。 |
-| `boss` | 每轮按配置顺序逐局轮任泰坦。泰坦初始生命和伤害倍率为 3.2 和 1.35，半径 24，自带护盾并每 14 秒补盾。联军免友伤。每击杀 1 分，泰坦胜利另得参赛人数等值的分数，联军胜利则每人另得 2 分，存活者再加 1 分。限时双方仍在或同时全灭算平局。 |
+| `boss` | 泰坦从场心出发，选手按配置顺序跨轮轮任。泰坦初始生命和伤害倍率为 3.2 和 1.35，半径 24，自带护盾并每 14 秒补盾。联军免友伤。每击杀 1 分，泰坦胜利另得参赛人数等值的分数，联军胜利则每人另得 2 分，存活者再加 1 分。限时双方仍在或同时全灭算平局。 |
 | `koth` | 独占半径 92 的据点每秒得 10 分，每 18 秒转移。争夺时停分。先得 100 分或淘汰其他车获胜。限时依次比较据点分、存活、击杀和血量。 |
 | `ricochet` | 默认可反弹 3 次，每次增加基础伤害的 35%。可搭配地图 4「折射密室」。 |
 | `mutator` | 每轮从赛季基线重新计算，按高速折射、重甲近战、迷雾雷达、狂暴连射、急速缩圈、泥潭风暴循环。起跑题面与首轮一致，终局验证进入下一组突变。 |
@@ -86,5 +89,5 @@ npm run league:run -- --season lab --mode mutator --rounds 2 --matches 2 --mock
 网页开赛示例
 
 ```json
-{"mode":"ricochet","rounds":2,"matches":2,"mock":true,"fastMock":true,"agents":["codex","doubao"],"rules":{"bounces":4},"modeConfig":{"ricochetDamageBonus":0.4}}
+{"mode":"ricochet","rounds":2,"matches":2,"mock":true,"fastMock":true,"agents":["gpt-6-3-astra","doubao-2-2-turbo"],"rules":{"bounces":4},"modeConfig":{"ricochetDamageBonus":0.4}}
 ```

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import {
-  ArrowLeft, Check, Crown, Flag, Clipboard, Code2, Cpu, Download, Gamepad2, Keyboard, Pencil,
-  Plus, Rocket, Skull, Trash2, Trophy, Upload, Warehouse, X,
+  ArrowLeft, Check, Crown, ChevronRight, Crosshair, Clipboard, Code2, Cpu, Download, Gamepad2, Keyboard, Pencil,
+  Plus, Rocket, Swords, Trash2, Upload, Warehouse, X,
 } from 'lucide-react'
+import { BattleSignal, Led } from './Signal'
 import { colors, type Bot } from '../engine/types'
 import { type Game, randomPoint } from '../game'
 import { tankPiece } from '../renderer/pieces'
@@ -18,7 +19,8 @@ export function Portrait({ color, boss }: { color: string; boss?: boolean }) {
   useEffect(() => {
     const ctx = ref.current!.getContext('2d')!
     ctx.clearRect(0, 0, 128, 128)
-    ctx.setTransform(2, 0, 0, 2, 59, 69)
+    const scale = boss ? 1.34 : 1.84
+    ctx.setTransform(scale, 0, 0, scale, 57, 71)
     tankPiece(ctx, color, -.77, -.77, 0, 0, boss ? 'boss' : 'normal')
     ctx.resetTransform()
   }, [color, boss])
@@ -96,80 +98,99 @@ export function BotDrawer({ game, refresh, copy, copied, close }: Props) {
   const selectedCard = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!edit) selectedCard.current?.scrollIntoView({ block: 'nearest' })
-  }, [edit])
+  }, [edit, game.selected])
   function create() {
     setEdit({
-      id: crypto.randomUUID(), name: '新模型', color: colors.find(c => !game.bots.some(b => b.color === c)) ?? colors[game.bots.length % 8],
+      id: crypto.randomUUID(), name: '新模型', color: colors.find(c => !game.bots.some(b => b.color === c)) ?? colors[game.bots.length % colors.length],
       code: template, enabled: true, wins: 0,
     })
   }
   if (edit) return <Editor game={game} initial={edit} exit={() => { setEdit(undefined); refresh() }}/>
-  return <aside className="drawer">
+  const selected = game.bots.find(b => b.id === game.selected)
+  const rows = game.bots.map(bot => {
+    const tanks = game.world.tanks.filter(t => t.botId === bot.id)
+    const live = tanks.filter(t => t.hp > 0)
+    const runners = (live.length ? live : tanks).map(t => game.runners.get(t.id)!)
+    return {
+      bot, live, boss: tanks.some(t => t.role === 'boss'),
+      kills: tanks.reduce((sum,t) => sum+t.kills,0),
+      hp: Math.ceil(live.reduce((sum,t) => sum+t.hp,0)),
+      max: live.reduce((sum,t) => sum+t.maxHp,0),
+      errors: [...new Set(runners.map(r => r.error).filter(Boolean))].join('\n'),
+      timeouts: runners.reduce((sum,r) => sum+r.timeouts,0),
+      ms: Math.max(0,...runners.map(r => r.ms)),
+    }
+  })
+  const active = rows.find(row => row.bot === selected)
+  const full = game.entrants.length === 12 && game.entrants.every(b => b.id.startsWith('ai-'))
+  function focus(bot: Bot) {
+    game.selected = bot.id
+    setDeleting('')
+    refresh()
+  }
+  return <aside className="drawer garage">
     <div className="drawer-title">
-      <Warehouse/><h2>模型车库</h2><span className="count">{game.bots.length}</span>
+      <Warehouse/><h2>模型车库</h2><span className="count">{String(game.bots.length).padStart(2,'0')}</span>
       <button className="primary" onClick={create}><Plus/>新建模型</button>
       <button className="icon close-mobile" aria-label="关闭车库" onClick={close}><X/></button>
     </div>
-    <div className="bot-list">
-      {game.bots.map(bot => {
-        const tanks = game.world.tanks.filter(t => t.botId === bot.id)
-        const live = tanks.filter(t => t.hp > 0)
-        const boss = tanks.some(t => t.role === 'boss')
-        const kills = tanks.reduce((sum, t) => sum + t.kills, 0)
-        const hp = Math.ceil(live.reduce((sum, t) => sum + t.hp, 0))
-        const max = live.reduce((sum, t) => sum + t.maxHp, 0) || game.rules.maxHp
-        const runners = (live.length ? live : tanks).map(t => game.runners.get(t.id)!)
-        const errors = [...new Set(runners.map(r => r.error).filter(Boolean))].join('\n')
-        const timeouts = runners.reduce((sum, r) => sum + r.timeouts, 0)
-        const ms = Math.max(0, ...runners.map(r => r.ms))
-        return <article className={'bot' + (bot.enabled ? '' : ' disabled') + (game.tool === 'drop' && game.selected === bot.id ? ' chosen' : '')}
-          key={bot.id} ref={game.selected === bot.id ? selectedCard : undefined}>
-          <div className="bot-info">
-            <button className="pick-bot" aria-label={'点选空降' + bot.name} title="选中此模型，在战场点选空降"
-              onClick={() => { game.selected = bot.id; game.useTool('drop'); refresh() }}>
-              <Portrait color={bot.color} boss={boss}/>
-            </button>
-            <div className="bot-main">
-              <div className="bot-heading">
-                <i style={{ background: bot.color }}/><h3 title={bot.name}>{bot.name}</h3>
-                {boss && <Crown className="crown" aria-label="泰坦 Boss"/>}
-                {live.length > 1 && <span>×{live.length}</span>}
-                <Switch label={bot.name + '上场'} checked={bot.enabled} toggle={() => { game.toggleBot(bot); refresh() }}/>
-              </div>
-              <div className="health">
-                <div><div style={{ width: hp / max * 100 + '%', background: bot.color }}/></div>
-                <span>{bot.enabled ? live.length ? <>{hp}<em> / {max}</em></> : '已击毁' : '未上场'}</span>
-              </div>
-              <div className="stats">
-                <span title="本局击杀"><Skull/>击杀 <b>{kills}</b></span><span title="累计胜场"><Trophy/>胜场 <b>{bot.wins}</b></span>
-                <span title="单帧脚本耗时"><Cpu/>{ms.toFixed(1)} ms</span>
-              </div>
-            </div>
-          </div>
+    <button className="lineup" title="切换基准车阵容并重开，保留已有脚本与胜场"
+      onClick={() => { game.setLineup(full ? 4 : 12); setDeleting(''); refresh() }}>
+      <Swords/>{full ? '切回 4 车基准阵容' : '填入 12 车大乱斗阵容'}<ChevronRight/>
+    </button>
+    <div className="bot-list" data-compact={rows.length > 6}>
+      {rows.map(({ bot, live, boss, hp, max, kills, timeouts, errors },i) =>
+        <article className={'bot' + (bot.enabled ? '' : ' disabled') + (bot === selected ? ' chosen' : '')}
+          key={bot.id} ref={bot === selected ? selectedCard : undefined}>
+          <button className="pick-bot" aria-label={'选中' + bot.name} onClick={() => focus(bot)}
+            aria-pressed={bot === selected} title={bot.name + ' · ' + hp + '/' + max + ' HP · 击杀 ' + kills + ' · 胜场 ' + bot.wins}>
+            <span className="row-id">{String(i+1).padStart(2,'0')}</span>
+            <i className="swatch-dot" style={{ background: bot.color }}/>
+            <strong>{bot.name}{live.length > 1 && ' ×' + live.length}</strong>
+            {boss && <Crown className="crown" aria-label="泰坦 Boss"/>}
+            <Led value={hp} max={max}/>
+            <span className={'hitpoints' + (bot.enabled && !hp ? ' loss' : '')}>{!bot.enabled ? '待命' : hp || '击毁'}</span>
+            <small>{game.mode === 'koth' && '据点 ' + Math.floor(game.world.hill.scores[bot.id] ?? 0) + '　'}
+              击杀 {kills}　胜场 {bot.wins}</small>
+          </button>
+          <Switch label={bot.name + '上场'} checked={bot.enabled} toggle={() => { game.toggleBot(bot); refresh() }}/>
           {!!timeouts && <div className="timeout">超时 {timeouts} 次 · 沿用上帧指令</div>}
           {errors && <div className="script-error" role="alert">
-            <pre>{errors}</pre><button onClick={() => copy(errors, bot.id)}><Clipboard/>{copied === bot.id ? '已复制' : '复制报错'}</button>
+            <pre>{errors}</pre><button onClick={() => copy(errors,bot.id)}><Clipboard/>{copied === bot.id ? '已复制' : '复制报错'}</button>
           </div>}
-          <div className="bot-controls">
-            {game.mode === 'boss' && deleting !== bot.id && <button className="boss-choice" disabled={boss}
-              title={boss ? '泰坦 Boss' : '设为泰坦 Boss 并重开本局'} onClick={() => { game.assignBoss(bot); refresh() }}>
-              <Crown/>{boss ? '泰坦 Boss' : '设为泰坦 Boss'}
-            </button>}
-            {game.mode === 'koth' && deleting !== bot.id && <span><Flag/> {Math.floor(game.world.hill.scores[bot.id] ?? 0)} 分</span>}
-            {deleting === bot.id ? <>
-              <span>确认删除模型？</span>
-              <button onClick={() => setDeleting('')}>取消</button>
-              <button className="danger" onClick={() => { game.deleteBot(bot); setDeleting(''); refresh() }}>删除</button>
-            </> : <>
-              <button title="立即空降一辆" onClick={() => { game.selected = bot.id; game.drop(bot, randomPoint()); refresh() }}><Plus/>空降</button>
-              <button onClick={() => setEdit(bot)}><Pencil/>编辑</button>
-              <button className="icon" title="删除模型" aria-label={'删除' + bot.name} onClick={() => setDeleting(bot.id)}><Trash2/></button>
-            </>}
-          </div>
-        </article>
-      })}
-      {!game.bots.length && <button className="empty" onClick={create}><Code2/>添加第一辆模型坦克</button>}
+        </article>)}
+      {!rows.length && <button className="empty" onClick={create}><Code2/>添加第一辆模型坦克</button>}
     </div>
+    {active && selected && <section className="focused">
+      <div className="focus-heading">
+        <i className="swatch-dot" style={{ background: selected.color }}/><h3>{selected.name}</h3>
+        <span><Cpu/>{active.ms.toFixed(2)} ms</span>
+      </div>
+      <BattleSignal key={selected.id} game={game} tank={active.live[0]}/>
+      <div className="stats">
+        <span>装甲 <b>{active.hp} HP</b></span>
+        <span>击杀 <b>{active.kills}</b></span>
+        <span>胜场 <b>{selected.wins}</b></span>
+        {game.mode === 'koth' && <span>据点 <b>{Math.floor(game.world.hill.scores[selected.id] ?? 0)}</b></span>}
+      </div>
+      <div className="bot-controls">
+        {deleting === selected.id ? <>
+          <span>确认删除模型？</span>
+          <button onClick={() => setDeleting('')}>取消</button>
+          <button className="danger" onClick={() => { game.deleteBot(selected); setDeleting(''); refresh() }}>删除</button>
+        </> : <>
+          <button title="立即空降一辆" onClick={() => { game.drop(selected, randomPoint()); refresh() }}><Plus/>空降</button>
+          <button title="点选空降" aria-label={'点选空降' + selected.name} aria-pressed={game.tool === 'drop'}
+            onClick={() => { game.useTool(game.tool === 'drop' ? 'select' : 'drop'); refresh() }}><Crosshair/>定点</button>
+          <button onClick={() => setEdit(selected)}><Pencil/>编辑</button>
+          {game.mode === 'boss' && <button className="boss-choice" disabled={active.boss}
+            title="设为泰坦 Boss 并重开本局" onClick={() => { game.assignBoss(selected); refresh() }}>
+            <Crown/>{active.boss ? '泰坦' : '设为泰坦'}
+          </button>}
+          <button className="icon" title="删除模型" aria-label={'删除' + selected.name} onClick={() => setDeleting(selected.id)}><Trash2/></button>
+        </>}
+      </div>
+    </section>}
     <section className="human">
       <div><Gamepad2/><h3>人类玩家</h3>
         {game.player.enabled && <span>{Math.ceil(game.alive.find(t => t.botId === game.player.id)?.hp ?? 0)} HP</span>}

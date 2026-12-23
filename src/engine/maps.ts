@@ -1,4 +1,4 @@
-import { COLS, ROWS, TILE, type Grid, type Tile } from './types'
+import { COLS, HEIGHT, ROWS, TILE, WIDTH, type Grid, type Tile } from './types'
 
 export const presets = ['十字要塞', '砖墙迷宫', '空旷狙击场', '四象限据点', '折射密室', '随机地图', '空白地图']
 export const mapSources = new WeakMap<Grid, number>()
@@ -12,9 +12,28 @@ export function mapIndex(value: number | string, legacy = false) {
   return presets.indexOf(value)
 }
 
+// 每对点关于场心对称，前四席分居四角。留足车身半径，避免出生时触发落点修正。
 export const spawns = [
-  [3, 3], [24, 14], [24, 3], [3, 14], [13, 2], [14, 15], [2, 8], [25, 9],
-].map(([x, y]) => ({ x: (x + .5) * TILE, y: (y + .5) * TILE }))
+  [140, 120], [WIDTH - 140, 120], [WIDTH / 2, 72],
+  [34, HEIGHT / 2], [350, 50], [WIDTH - 350, 50],
+].flatMap(([x, y]) => [{ x, y }, { x: WIDTH - x, y: HEIGHT - y }])
+
+export function startPoint(seat: number, count: number, match: number, bossSeat?: number) {
+  if (seat === bossSeat) return { x: WIDTH / 2, y: HEIGHT / 2 }
+  const turn = match % count
+  let slot = (seat + turn) % count
+  // 偶数车直接轮转，泰坦移至场心后只会空出偶数位。先让前 N-1 车轮转，
+  // 每局末车和泰坦的下一席交换，最后一局再让各车补上换走的位置。
+  if (bossSeat !== undefined && count % 2 === 0) {
+    const last = count - 1
+    const next = (turn + 1) % last
+    if (count === 2) slot = seat
+    else if (turn === last) slot = seat === last ? last : (2 * seat + last - 1) % last
+    else if (seat === next) slot = last
+    else slot = ((seat === last ? next : seat) + turn) % last
+  }
+  return spawns[slot % spawns.length]
+}
 
 export function makeMap(index: number | string): Grid {
   const grid: Grid = Array.from({ length: ROWS }, () => Array<Tile>(COLS).fill(0))

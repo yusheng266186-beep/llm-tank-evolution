@@ -61,7 +61,7 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
         <button className="icon" title="刷新赛季" aria-label="刷新赛季" disabled={busy}
           onClick={() => setRevision(n => n + 1)}><RefreshCw/></button>
       </div>
-      <select aria-label="选择赛季" value={summary?.id ?? ''} onChange={e => select(e.target.value)} disabled={!summary}>
+      <select aria-label="选择赛季" title={summary?.id} value={summary?.id ?? ''} onChange={e => select(e.target.value)} disabled={!summary}>
         {!summary && <option value="">{list.error ? '档案未连接' : list.data ? '暂无赛季' : '读取中…'}</option>}
         {list.data?.map(s => <option key={s.id} value={s.id}>{s.id}</option>)}
       </select>
@@ -81,7 +81,7 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
           const fallback = r.iterations.filter(i => i.fallback)
           return <button key={r.folder} onClick={() => choose(r.folder)} aria-pressed={r === round}>
             <span><strong>{roundName(r)}</strong>{versions(r)}</span>
-            <small>{leaders.length ? <><Trophy/>{leaders.join('、')}</> : '首版归档'}
+            <small>{leaders.length ? <><Trophy/><span title={leaders.join('、')}>{leaders.length === 1 ? leaders[0] : leaders.length + ' 车并列第一'}</span></> : '首版归档'}
               {!!fallback.length && <b className="badge warning" title={fallback.map(f => f.botId).join('、')}>
                 回退 {fallback.length}
               </b>}
@@ -105,7 +105,7 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
             onClick={() => setView(title)}><Icon/>{title}</button>)}
           <span>{roundName(round)} · {versions(round)}</span>
         </nav>
-        <div className="obs-scroll" key={season.id + view}>
+        <div className="obs-scroll" data-theater={view === '战局录像剧场'} key={season.id + view}>
           {view === '演化总览' && <EvolutionOverview season={season} round={round} choose={choose}
             copy={copy}/>}
           {view === '战局录像剧场' && (round.matches.length

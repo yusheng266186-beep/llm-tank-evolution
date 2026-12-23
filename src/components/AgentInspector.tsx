@@ -4,6 +4,7 @@ import type { AgentArchive, Competitor, RoundSummary, Season } from '../../serve
 import type { Bot } from '../engine/types'
 import { archivePath, useArchive } from '../league'
 import { Markdown, Patch, RawEvents } from './ArchiveText'
+import { Signal, timestamp } from './Signal'
 import { Switch, type Copy } from './TopBar'
 
 export interface ArchiveActions {
@@ -48,6 +49,10 @@ function AgentColumn({ season, round, bot, copy, deploy }: Props & { bot: Compet
         k + ' ' + JSON.stringify(v)).join(' · ')}</span>}
       {!meta && <span>本轮未调用模型，仅归档参赛脚本。</span>}
     </div>
+    {meta && current === '复盘思考' && <Signal key={path} title="推理终端 · 归档摘要与耗时" running={!!response}
+      signal={Math.min(1, .4+reflection.length/500)} time={timestamp(meta.durationMs*60/1000)}
+      lines={['输入战报 ' + prompt.length + ' 字', reflection || '没有公开复盘', notes || '没有战术笔记',
+        meta.fallback ? '预检失败 · 回退上版' : meta.changed ? '编译通过 · 更新脚本' : '保留当前版本']}/>}
     {meta?.error && <p className="agent-alert" role="alert">{meta.error}</p>}
     {speech && <section className="agent-notes speech"><h3><MessagesSquare/>赛后发言</h3><p>{speech}</p></section>}
     {maps && <details className="map-stats">

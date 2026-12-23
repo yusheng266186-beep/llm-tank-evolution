@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChartNoAxesCombined, Swords, TriangleAlert, Trophy } from 'lucide-react'
 import type { RoundSummary, Season } from '../../server/types'
 import { deltaText, modeLabels, roundName } from '../league'
+import { Led } from './Signal'
 import { Chronicle } from './Chronicle'
 import type { Copy } from './TopBar'
 
@@ -39,7 +40,7 @@ function Graph({ season, round, choose }: RoundProps) {
   const ceiling = Math.ceil(max / (step * 4)) * step * 4
   const format = (n: number) => unit === '%' ? percent(n) : String(+n.toFixed(6))
   const left = 67, right = 38, height = 166
-  const size = Math.max(width, left + right + (rounds.length - 1) * 86)
+  const size = width
   const gap = (size - left - right) / Math.max(1, rounds.length - 1)
   const x = (i: number) => left + gap * (rounds.length > 1 ? i : .5)
   const y = (value: number) => 15 + height * (1 - value / ceiling)
@@ -57,18 +58,18 @@ function Graph({ season, round, choose }: RoundProps) {
           {[0, 1, 2, 3, 4].map(i => {
             const value = ceiling * i / 4
             return <g key={i}>
-              <line x1={left - 8} y1={y(value)} x2={size - 15} y2={y(value)} stroke="#d9d3c6" strokeDasharray="3 4"/>
+              <line x1={left - 8} y1={y(value)} x2={size - 15} y2={y(value)} stroke="#2e3c4a" strokeDasharray="3 4"/>
               <text x={left - 16} y={y(value) + 4} textAnchor="end">{format(value)}</text>
             </g>
           })}
           <line x1={x(rounds.indexOf(active))} x2={x(rounds.indexOf(active))} y1={8} y2={190}
-            stroke="#b7ad98" strokeDasharray="4 4"/>
+            stroke="#627689" strokeDasharray="4 4"/>
           {season.config.competitors.map(bot => {
             const points = rounds.map((r, i) => [x(i), y(r.metrics.find(m => m.botId === bot.id)![key] ?? 0)])
             return <g key={bot.id} stroke={bot.color}>
-              <polyline points={points.join(' ')} strokeWidth={2.5} fill="none" strokeLinejoin="round"/>
+              <polyline points={points.join(' ')} strokeWidth={1.6} fill="none" strokeLinejoin="round"/>
               {points.map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r={rounds[i] === active ? 5 : 3.5}
-                fill={rounds[i] === active ? bot.color : '#faf8f2'} strokeWidth={2}/>)}
+                fill={rounds[i] === active ? bot.color : '#0e1217'} strokeWidth={2}/>)}
             </g>
           })}
           {rounds.map((r, i) => <g key={r.folder} className="round-point" role="button" tabIndex={0}
@@ -97,6 +98,10 @@ function Graph({ season, round, choose }: RoundProps) {
 
 function Standings({ season, round }: Omit<RoundProps, 'choose'>) {
   const previous = season.rounds[season.rounds.indexOf(round) - 1]
+  const columns = ['排名', '选手', '积分', '胜/杀/死', '命中率', '折射命中/伤害',
+    ...(round.mode === 'koth' ? ['据点分/占领秒'] : []),
+    ...(round.mode === 'boss' ? ['泰坦局/胜/杀', '联军局/胜/杀'] : []),
+    '卡墙率', '隔墙空射率', '超时/报错', '积分较上轮']
   return <section className="paper standings">
     <div className="paper-heading">
       <h3><Trophy/>本轮战绩</h3>
@@ -104,30 +109,30 @@ function Standings({ season, round }: Omit<RoundProps, 'choose'>) {
     </div>
     <div className="table-scroll">
       <table>
-        <thead><tr>{['排名', '选手', '积分', '胜 / 杀 / 死', '命中率', '折射命中 / 伤害',
-          ...(round.mode === 'koth' ? ['据点分 / 占领秒'] : []),
-          ...(round.mode === 'boss' ? ['泰坦 局 / 胜 / 杀', '联军 局 / 胜 / 杀'] : []), '卡墙率', '隔墙空射率', '超时 / 报错', '积分较上轮'].map(t =>
-          <th key={t}>{t}</th>)}</tr></thead>
+        <thead><tr>{columns.map(title => <th key={title}>{title}</th>)}</tr></thead>
         <tbody>{round.metrics.map(m => {
           const bot = season.config.competitors.find(c => c.id === m.botId)!
           const last = previous?.metrics.find(item => item.botId === m.botId)
           const delta = last && +(m.points - last.points).toFixed(4)
-          return <tr key={m.botId}>
-            <td>{m.rank}</td>
-            <td><i className="swatch-dot" style={{ background: bot.color }}/>{bot.name}</td>
-            <td><b>{m.points}</b></td><td>{m.wins} / {m.kills} / {m.deaths}</td>
-            <td>{percent(m.hitRate)}</td>
-            <td>{m.ricochetHits === undefined ? '—' : m.ricochetHits + ' / ' + m.ricochetDamage}</td>
-            {round.mode === 'koth' && <td>{m.hillScore} / {m.hillSec}</td>}
-            {round.mode === 'boss' && <>
-              <td>{m.roleStats.bossMatches} / {m.roleStats.bossWins} / {m.roleStats.bossKills}</td>
-              <td>{m.roleStats.hunterMatches} / {m.roleStats.hunterWins} / {m.roleStats.hunterKills}</td>
-            </>}
-            <td>{percent(m.stuckRatio)}</td><td>{percent(m.blockedShotRatio)}</td>
-            <td title={m.errors.join('\n')}>{m.timeouts} / {m.errors.length}</td>
-            <td className={!delta ? '' : delta > 0 ? 'gain' : 'loss'}>
+          const cells = [
+            m.rank, <><i className="swatch-dot" style={{ background: bot.color }}/>{bot.name}</>,
+            <><b>{m.points}</b><Led value={m.points} max={round.metrics[0].points}/></>,
+            [m.wins, m.kills, m.deaths].join(' / '), percent(m.hitRate),
+            m.ricochetHits === undefined ? '—' : m.ricochetHits + ' / ' + m.ricochetDamage,
+          ]
+          if (round.mode === 'koth') cells.push(m.hillScore + ' / ' + m.hillSec)
+          if (round.mode === 'boss') {
+            const roles = m.roleStats
+            cells.push([roles.bossMatches, roles.bossWins, roles.bossKills].join(' / '),
+              [roles.hunterMatches, roles.hunterWins, roles.hunterKills].join(' / '))
+          }
+          cells.push(percent(m.stuckRatio), percent(m.blockedShotRatio),
+            <span title={m.errors.join('\n')}>{m.timeouts} / {m.errors.length}</span>,
+            <span className={!delta ? '' : delta > 0 ? 'gain' : 'loss'}>
               {delta === undefined ? '首次实战' : delta > 0 ? '↑ ' + delta : delta < 0 ? '↓ ' + -delta : '持平'}
-            </td>
+            </span>)
+          return <tr key={m.botId}>
+            {cells.map((cell, i) => <td key={columns[i]} data-label={columns[i]}>{cell}</td>)}
           </tr>
         })}</tbody>
       </table>
@@ -137,20 +142,25 @@ function Standings({ season, round }: Omit<RoundProps, 'choose'>) {
 
 function Matrix({ season, round }: Omit<RoundProps, 'choose'>) {
   const bots = season.config.competitors
+  const [focus, setFocus] = useState(bots[0].id)
   return <section className="paper standings matrix">
     <div className="paper-heading">
       <h3><Swords/>两两交手矩阵</h3>
+      <select className="duel-picker" value={focus} aria-label="查看选手交手记录" onChange={e => setFocus(e.target.value)}>
+        {bots.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+      </select>
       <small>行对列 · 击杀 / 阵亡 · 造成伤害 / 承受伤害</small>
     </div>
     <div className="table-scroll"><table>
-      <thead><tr><th>选手</th>{bots.map(c => <th key={c.id}>{c.name}</th>)}</tr></thead>
-      <tbody>{bots.map(a => {
+      <thead><tr><th>选手</th>{bots.map((c,i) => <th key={c.id} title={c.name}>
+        <i className="swatch-dot" style={{ background: c.color }}/>{String(i+1).padStart(2,'0')}</th>)}</tr></thead>
+      <tbody>{bots.map((a,i) => {
         const duels = round.metrics.find(m => m.botId === a.id)!.headToHead
-        return <tr key={a.id}>
-          <td><i className="swatch-dot" style={{ background: a.color }}/>{a.name}</td>
+        return <tr key={a.id} data-focus={a.id === focus}>
+          <td><i className="swatch-dot" style={{ background: a.color }}/>{String(i+1).padStart(2,'0')} {a.name}</td>
           {bots.map(b => {
             const d = duels[b.id]
-            return <td key={b.id}>{d ? <>
+            return <td key={b.id} data-label={b.name} title={a.name + ' → ' + b.name}>{d ? <>
               <b className={d.kills > d.deaths ? 'gain' : d.kills < d.deaths ? 'loss' : ''}>{d.kills} / {d.deaths}</b>
               <small>{d.damageDealt} / {d.damageTaken}</small>
             </> : '—'}</td>

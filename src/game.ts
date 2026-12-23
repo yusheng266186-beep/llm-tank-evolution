@@ -1,6 +1,6 @@
 import { changes, modeSettings } from './engine/modes'
-import { builtins, human } from './bots/builtins'
-import { makeMap, presets, spawns } from './engine/maps'
+import { builtins, human, reinforcements } from './bots/builtins'
+import { makeMap, presets, spawns, startPoint } from './engine/maps'
 import {
   defaults, DT, WIDTH, HEIGHT, type Bot, type Command, type Layers, type Point,
   type GameMode, type ModeConfig, type SandboxRules, type Tank, type Tool,
@@ -13,12 +13,12 @@ import { Runner } from './sandbox/runner'
 const STORAGE = 'llm-tank-garage-v1'
 function loadBots(): Bot[] {
   const raw = localStorage.getItem(STORAGE)
-  if (!raw) return builtins
+  if (!raw) return structuredClone(builtins)
   try {
     return JSON.parse(raw)
   } catch (error) {
     console.error('无法读取模型车库', error)
-    return builtins
+    return structuredClone(builtins)
   }
 }
 
@@ -36,6 +36,9 @@ export class Game {
   private ruleOverrides: Partial<SandboxRules> = {}
   bossId?: string
   private roundIndex = 0
+  private extraMutations = 0
+  decisions = new Map<number, Command>()
+
   mapIndex = 0
   map = makeMap(0)
   world = makeWorld(this.map)
@@ -60,6 +63,7 @@ export class Game {
   private lastTime = 0
   private singleSteps = 0
 
+  get roundNumber() { return this.series ? this.world.scenario.matchIndex : this.roundIndex }
   get batch() { return !!this.series && this.series.completed < 5 }
   get alive() { return this.world.tanks.filter(t => t.hp > 0) }
   get entrants() { return [...this.bots, this.player].filter(b => b.enabled) }
@@ -83,18 +87,19 @@ export class Game {
     this.invalidate()
     this.runners.forEach(runner => runner.stop())
     this.runners.clear()
+    this.decisions.clear()
   }
 
   round() {
     this.dispose()
     const old = this.world
-    const n = this.batch ? this.series!.completed : this.roundIndex
-    const { mode, rules, modeConfig, mutatorName, mutatorSummary } = modeSettings(this.mode, n + 1,
+    const n = this.roundIndex
+    const { mode, rules, modeConfig, mutatorName, mutatorSummary } = modeSettings(this.mode, n + this.extraMutations + 1,
       this.baseRules, this.modeOverrides, this.ruleOverrides)
     const mapIndex = this.mapIndex
     const maxTicks = this.batch ? 60 / DT : 0
     const w = this.world = makeWorld(this.map, mode, modeConfig, { mapIndex, mapName: presets[mapIndex],
-      matchIndex: this.batch ? n + 1 : 1, totalMatches: this.batch ? 5 : 1, maxTicks, mutatorName, mutatorSummary })
+      matchIndex: this.batch ? this.series!.completed + 1 : 1, totalMatches: this.batch ? 5 : 1, maxTicks, mutatorName, mutatorSummary })
     w.rulesDelta = changes(
       { ...this.rules, ...old.modeConfig, mode: old.mode, mapIndex: old.scenario.mapIndex, maxTicks: old.scenario.maxTicks,
         totalMatches: old.scenario.totalMatches, mutatorName: old.scenario.mutatorName ?? null },
@@ -108,13 +113,30 @@ export class Game {
     updateZone(this.world, this.rules)
     if (this.rules.autoPickups) addStartingItems(this.world)
     const entrants = this.entrants
-    const boss = entrants.find(b => b.id === this.bossId) ?? entrants[this.batch ? n % entrants.length : 0]
+    const assigned = entrants.findIndex(b => b.id === this.bossId)
+    const bossSeat = mode === 'boss' ? (assigned < 0 ? n % entrants.length : assigned) : undefined
     entrants.forEach((bot, i) => {
-      const index = (i + (this.batch ? this.series!.completed : 0)) % spawns.length
-      this.addTank(bot, spawns[index], mode === 'boss' && bot === boss)
+      this.addTank(bot, startPoint(i, entrants.length, n, bossSeat), i === bossSeat)
     })
     report(this.world, presets[this.mapIndex] + ' · ' + this.alive.length + ' 辆坦克入场')
     this.checkTeams()
+  }
+
+  setLineup(count: 4 | 12) {
+    // 保留用户的脚本、名字与历史战绩。自建模型只撤场，缺席的基准车才补入。
+    const lineup = reinforcements.slice(0, count).map(base => ({
+      ...(this.bots.find(bot => bot.id === base.id) ?? base), enabled: true, color: base.color,
+    }))
+    const reserve = this.bots.filter(bot => !lineup.some(b => b.id === bot.id))
+    this.bots = [...lineup, ...reserve.map(bot => ({ ...bot, enabled: false }))]
+    this.player.enabled = false
+    this.selected = lineup[0].id
+    this.bossId = undefined
+    this.roundIndex = 0
+    this.extraMutations = 0
+    this.useTool('select')
+    this.persist()
+    this.restart()
   }
 
   restart() {
@@ -127,6 +149,7 @@ export class Game {
     this.modeOverrides = config
     this.ruleOverrides = {}
     this.roundIndex = 0
+    this.extraMutations = 0
     this.restart()
   }
 
@@ -139,7 +162,8 @@ export class Game {
 
   nextMutation() {
     const w = this.world
-    const next = modeSettings('mutator', ++this.roundIndex, this.baseRules)
+    this.extraMutations++
+    const next = modeSettings('mutator', this.roundIndex + this.extraMutations, this.baseRules)
     const previous = w.scenario.mutatorName!
     const version = w.rulesVersion
     this.changeRules(next.rules, next.modeConfig)
@@ -158,7 +182,7 @@ export class Game {
 
   resetRules() {
     this.baseRules = { ...defaults }
-    const { rules, modeConfig } = modeSettings(this.mode, this.roundIndex)
+    const { rules, modeConfig } = modeSettings(this.mode, this.roundIndex + this.extraMutations)
     this.changeRules(rules, modeConfig)
     this.ruleOverrides = {}
     this.modeOverrides = {}
@@ -374,6 +398,7 @@ export class Game {
           commands.set(t.id, cmd)
         }))
         if (gen !== this.generation) continue
+        this.decisions = commands
         step(w, this.rules, commands, this.dragging)
         if (w.tick % 30 === 0) w.effects = w.effects.filter(e => (w.tick - e.tick) * DT < (e.kind === 'blast' ? 9 : e.kind === 'banner' ? 2.5 : 1.5))
         for (const t of actors) if (t.hp <= 0) this.runners.get(t.id)?.stop()
@@ -394,7 +419,7 @@ export class Game {
   private finishRound() {
     const { winners } = outcome(this.world)
     const won = (bot: Bot) => winners.some(t => t.botId === bot.id)
-    this.result = winners.length ? winners.map(t => t.name).join('、') + ' 获胜' : '本局平局'
+    this.result = winners.length > 1 ? '联军获胜 · ' + winners.length + ' 车' : winners.length ? winners[0].name + ' 获胜' : '本局平局'
     report(this.world, this.result, winners[0]?.color)
     for (const bot of this.entrants) if (won(bot)) bot.wins++
     if (winners.length) this.persist()

@@ -6,20 +6,13 @@ import { mutators } from '../engine/modes'
 import { muted, toggleSound } from '../renderer/sound'
 import { deltaText, modeLabels, ruleText } from '../league'
 import { gameModes, type SandboxRules } from '../engine/types'
-import type { Game } from '../game'
+import { clock, type Game } from '../game'
 import { prompt } from '../sandbox/prompt'
 
 export type Page = 'sandbox' | 'live' | 'observatory'
 export type Popup = 'modes' | 'rules' | 'layers' | 'maps' | 'speed' | null
 export type TogglePopup = (p: Popup) => void
 export type Copy = (text: string, id: string) => void
-
-function Logo() {
-  return <svg width="35" height="33" viewBox="0 0 38 34" fill="currentColor" aria-hidden>
-    <path d="M10 16l3-8h12l3 5v3H10Zm14-6 12-6 2 4-12 5Z"/>
-    <path fillRule="evenodd" d="M3 18h29l3 4-4 8H6l-6-8 3-4Zm4 4a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm7 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm7 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm7 0a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/>
-  </svg>
-}
 
 interface BarProps {
   game: Game
@@ -41,7 +34,7 @@ export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onD
   const pauseLabel = game.paused ? '播放' : '暂停'
   const drawerLabel = drawer ? '收起车库' : '展开车库'
   return <header className={observing ? 'topbar observing' : 'topbar'}>
-    <h1><Logo/><span>大模型坦克沙盒</span></h1>
+    <h1 title="大模型坦克沙盒">TANK EVOLUTION</h1>
     <nav className="mode-switch" aria-label="工作模式">
       <button aria-pressed={!observing} onClick={() => switchMode('sandbox')}>自由沙盒</button>
       <button aria-pressed={page === 'live'} onClick={() => switchMode('live')}>实况直播间
@@ -69,6 +62,9 @@ export function TopBar({ game, refresh, popup, toggle, copy, copied, drawer, onD
           onClick={() => { if (game.batch) game.stopSeries(); else game.startSeries(); refresh() }}>
           <Trophy/><span>{game.batch ? '停止连跑' : '连跑 5 局'}</span>
         </button>
+      </div>
+      <div className="match-time"><time>{clock(game.world.tick)}</time>
+        <span>第 {String(game.roundNumber).padStart(2,'0')}{game.series && ' / 05'} 局</span>
       </div>
       <div className="control-set end-tools">
         <button className="copy-prompt" title="复制给大模型的 Prompt" aria-label="复制 Prompt" onClick={() => copy(prompt, 'prompt')}>

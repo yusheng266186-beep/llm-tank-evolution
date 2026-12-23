@@ -8,7 +8,10 @@ export type Pickup = Point & { type: Item }
 export type Tool = 'select' | Tile | Item | 'drop'
 export type Layers = Record<'aim' | 'vision' | 'grid' | 'speech' | 'shake', boolean>
 
-export const colors = ['#2563EB', '#DC2626', '#D97706', '#059669', '#7C3AED', '#DB2777', '#0891B2', '#27272A']
+export const colors = [
+  '#22D3EE', '#F97316', '#3B82F6', '#A855F7', '#EAB308', '#10B981',
+  '#F43F5E', '#2DD4BF', '#FB7185', '#6366F1', '#84CC16', '#E2E8F0',
+]
 export interface Bot {
   id: string
   name: string

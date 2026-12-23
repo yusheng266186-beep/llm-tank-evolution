@@ -54,7 +54,7 @@ const steer = `
 }`
 
 const patrol = start + `
-  if (tick % 140 === 0 || wall(memory.patrol, 52)) {
+  if (memory.patrol === undefined || tick % 140 === 0 || wall(memory.patrol, 52)) {
     memory.patrol = angle(zone) + (Math.random() - .5) * 2.8
   }
   heading = memory.patrol
@@ -109,9 +109,32 @@ const falcon = start + `
   if (tick % 480 === 380 && target) say = '提前量就绪'
 ` + steer
 
-export const builtins: Bot[] = [patrol, charge, ambush, falcon].map((code, index) => ({
-  id: 'ai-' + index, name: ['游荡铁罐', '狂暴贴脸', '掩体老六', '猎隼预判'][index],
-  code, color: colors[index], enabled: true, wins: 0,
+
+// 增援车共用避障探针，各自按射程、侧翼方向与提前量调整交战节奏。
+function flank(range: number, side: number, lead: number) {
+  return start + `
+  if (target) {
+    const flight = range / rules.bulletSpeed * ${lead}
+    aim = angle({ x: target.x + flight * target.vx, y: target.y + flight * target.vy })
+    heading = to + ${side} * (range < ${range} ? 1.95 : .62)
+  } else heading = angle(zone)
+  if (me.hp < me.maxHp * .55 && loot && dist(loot) < 270) heading = angle(loot)
+  if (state.hill.active && dist(state.hill) > state.hill.radius * .6) heading = angle(state.hill)
+  if (zone.active && dist(zone) > zone.radius - 60) heading = angle(zone)
+` + steer
+}
+
+const strategies: [string, string][] = [
+  ['铁卫巡弋', patrol], ['赤焰突击', charge], ['暗礁伏击', ambush], ['猎隼预判', falcon],
+  ['金雕侧袭', flank(160, 1, .7)], ['青锋穿插', flank(125, -1, .85)],
+  ['红隼游击', flank(230, 1, .9)], ['流影迂回', flank(260, -1, .6)],
+  ['蔷薇近卫', flank(95, 1, .4)], ['夜枭狙击', flank(360, -1, 1)],
+  ['苍狼追击', flank(80, -1, .3)], ['白刃压制', flank(195, 1, 1)],
+]
+
+export const reinforcements: Bot[] = strategies.map(([name, code], index) => ({
+  id: 'ai-' + index, name, code, color: colors[index], enabled: true, wins: 0,
 }))
+export const builtins = reinforcements.slice(0, 4)
 
 export const human: Bot = { id: 'human', name: '人类玩家', code: '', color: colors[4], enabled: false, wins: 0 }

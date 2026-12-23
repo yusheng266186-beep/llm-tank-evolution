@@ -37,7 +37,9 @@ export function makeWorld(map: Grid, mode: GameMode = 'ffa', config: Partial<Mod
 
 export function addStartingItems(w: World) {
   for (const [type, x, y] of [['heal', 14, 9], ['shield', 5.5, 9], ['rapid', 22.5, 9]] as const) {
-    if (!solid(w.grid[Math.floor(y)][Math.floor(x)])) w.pickups.push({ type, x: x * TILE, y: y * TILE })
+    // 场心预留给泰坦，避免出生第一帧自动消耗维修包。
+    const row = w.mode === 'boss' && type === 'heal' ? 5.5 : y
+    if (!solid(w.grid[Math.floor(row)][Math.floor(x)])) w.pickups.push({ type, x: x * TILE, y: row * TILE })
   }
 }
 
@@ -143,7 +145,7 @@ function hurt(w: World, t: Tank, damage: number, bullet?: Bullet) {
   if (bullet && t.shield) {
     t.shield = false
     w.observer?.hit(t, 0, bullet)
-    w.effects.push({ tick: w.tick, x: t.x, y: t.y, kind: 'shield' })
+    w.effects.push({ tick: w.tick, x: bullet.x, y: bullet.y, kind: 'shield' })
     report(w, t.name + ' 的护盾吸收了一发炮弹', t.color)
     return
   }
@@ -152,7 +154,7 @@ function hurt(w: World, t: Tank, damage: number, bullet?: Bullet) {
   w.observer?.hit(t, before - t.hp, bullet)
   if (bullet) {
     t.hit = .12
-    w.effects.push({ tick: w.tick, x: t.x, y: t.y, kind: 'hit', damage, count: bullet.bounces })
+    w.effects.push({ tick: w.tick, x: bullet.x, y: bullet.y, kind: 'hit', damage, count: bullet.bounces })
   }
   if (!t.hp) {
     const killer = w.tanks.find(k => k.id === bullet?.owner)
@@ -163,9 +165,14 @@ function hurt(w: World, t: Tank, damage: number, bullet?: Bullet) {
 }
 
 function shift(w: World, t: Tank, dx: number, dy: number) {
+  const { x, y } = t
   t.x = clamp(t.x + dx, t.radius, WIDTH - t.radius)
   t.y = clamp(t.y + dy, t.radius, HEIGHT - t.radius)
-  walls(w.grid, t, t.radius, true)
+  // 宽车在窄缝两侧同时接触时，第二面墙可能把车推回第一面。
+  if (walls(w.grid, t, t.radius, true) && walls(w.grid, t, t.radius - 1e-8, false)) {
+    t.x = x
+    t.y = y
+  }
 }
 
 function drive(w: World, t: Tank, cmd: Command, rules: SandboxRules) {

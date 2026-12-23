@@ -1,8 +1,10 @@
-import { DT, HEIGHT, WIDTH, type BattleEvent, type Bullet, type Point, type Tank, type World } from '../engine/types'
-import { clamp } from '../engine/world'
+import { DT, HEIGHT, TILE, WIDTH, type BattleEvent, type Bullet, type Point, type Tank, type World } from '../engine/types'
+import { clamp, solid } from '../engine/world'
+import { itemColor, randomSeries, rubble } from './pieces'
 
 type Context = CanvasRenderingContext2D
 const tau = 2 * Math.PI
+const mono = 'ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace'
 
 function arc(ctx: Context, radius: number, width: number, color: string, start = 0, span = tau) {
   ctx.beginPath()
@@ -15,34 +17,62 @@ function arc(ctx: Context, radius: number, width: number, color: string, start =
 function glow(ctx: Context, x: number, y: number, r: number, color: string, core = color) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r)
   g.addColorStop(0, core)
-  g.addColorStop(.4, color)
+  g.addColorStop(.32, color)
   g.addColorStop(1, color.slice(0, 7) + '00')
   ctx.fillStyle = g
   ctx.fillRect(x - r, y - r, r * 2, r * 2)
 }
 
-export function shell(ctx: Context, b: Bullet) {
+export function shell(ctx: Context, b: Bullet, grid: World['grid']) {
   ctx.save()
-  ctx.translate(b.x, b.y)
-  ctx.rotate(Math.atan2(b.vy, b.vx))
-  const hot = b.bounces > 0
-  const length = hot ? 52 : 35
-  const trail = ctx.createLinearGradient(-length, 0, 0, 0)
-  trail.addColorStop(0, hot ? '#8645e500' : '#d8551500')
-  trail.addColorStop(.65, hot ? '#a24bee' : '#ee6610')
-  trail.addColorStop(1, '#ffca47')
-  ctx.fillStyle = trail
-  ctx.beginPath()
-  ctx.moveTo(-length, 0)
-  ctx.lineTo(0, hot ? 6 : 4)
-  ctx.lineTo(0, hot ? -6 : -4)
-  ctx.fill()
-  glow(ctx, 0, 0, hot ? 16 : 11, hot ? '#ff641dd9' : '#ffab18d9', '#fffbe2')
-  arc(ctx, hot ? 5 : 4, 1.7, hot ? '#7532bc' : '#99350e')
-  ctx.fillStyle = '#fff8be'
-  ctx.fill()
-  ctx.fillStyle = '#ffffffd9'
-  ctx.fillRect(-length * .53, -1, length * .53, 2)
+  ctx.translate(b.x,b.y)
+  ctx.rotate(Math.atan2(b.vy,b.vx))
+  const color = !b.bounces ? '#ff8436' : b.bounces % 2 ? '#22d3ee' : '#b08aff'
+  let length = b.bounces ? 85 : 64
+  const speed = Math.hypot(b.vx,b.vy)
+  for (let d = 3; d < length; d += 4) {
+    const x = b.x - d*b.vx/speed, y = b.y - d*b.vy/speed
+    if (x<0 || y<0 || x>=WIDTH || y>=HEIGHT || solid(grid[Math.floor(y/TILE)][Math.floor(x/TILE)])) {
+      length = d
+      break
+    }
+  }
+  const beam = ctx.createLinearGradient(-length,0,5,0)
+  beam.addColorStop(0,color + '00')
+  beam.addColorStop(.44,color + 'a0')
+  beam.addColorStop(.8,b.bounces ? '#d6ffff' : '#ffb476')
+  beam.addColorStop(1,'#ffffff')
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.fillStyle = beam
+  ctx.fillRect(-length,-.65,length,1.3)
+  const tip = Math.min(17,length)
+  ctx.fillRect(-tip,-1.2,tip,2.4)
+  ctx.scale(2.5,.82)
+  glow(ctx,-2,0,9,color+'36',color+'bf')
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(-5,-.9,6,1.8)
+  ctx.restore()
+}
+
+function reticle(ctx: Context, radius: number, time: number, color: string) {
+  ctx.save()
+  arc(ctx,radius,1.15,'#e8eef5c4')
+  ctx.setLineDash([5,10])
+  ctx.lineDashOffset = -time*7
+  arc(ctx,radius+6,.95,color)
+  ctx.setLineDash([])
+  for (let i=0; i<4; i++) {
+    ctx.rotate(tau/4)
+    ctx.fillStyle = '#ebf4ffcd'
+    ctx.fillRect(radius-24,-.6,39,1.2)
+    for (let j=-4; j<=1; j++) ctx.fillRect(radius+j*5,-3,.9,6)
+  }
+  ctx.rotate(time*.09)
+  for (let i = 0; i < 48; i++) {
+    ctx.rotate(tau/48)
+    ctx.fillStyle = i%4 ? '#9cb6cb88' : color
+    ctx.fillRect(radius-13,0,i%4 ? 3 : 9,1)
+  }
   ctx.restore()
 }
 
@@ -51,203 +81,173 @@ export function field(ctx: Context, w: World, time: number) {
   if (zone.active) {
     ctx.save()
     ctx.beginPath()
-    ctx.arc(zone.x, zone.y, zone.radius, 0, tau)
-    ctx.rect(0, 0, WIDTH, HEIGHT)
+    ctx.arc(zone.x,zone.y,zone.radius,0,tau)
+    ctx.rect(0,0,WIDTH,HEIGHT)
     ctx.clip('evenodd')
-    ctx.fillStyle = '#d82a2221'
-    ctx.fillRect(0, 0, WIDTH, HEIGHT)
+    ctx.fillStyle = '#9a182a27'
+    ctx.fillRect(0,0,WIDTH,HEIGHT)
     ctx.beginPath()
-    for (let x = -HEIGHT; x < WIDTH; x += 15) {
-      ctx.moveTo(x, 0)
-      ctx.lineTo(x + HEIGHT, HEIGHT)
+    for (let x=-HEIGHT+time*9%13; x<WIDTH; x+=13) {
+      ctx.moveTo(x,0)
+      ctx.lineTo(x+HEIGHT,HEIGHT)
     }
-    ctx.strokeStyle = '#962d2730'
-    ctx.lineWidth = 1.4
+    ctx.strokeStyle = '#ef44442b'
+    ctx.lineWidth = 1
     ctx.stroke()
-    ctx.translate(zone.x, zone.y)
-    arc(ctx, zone.radius, 21 + 8 * Math.sin(time * 4), '#ff452e38')
-    arc(ctx, zone.radius, 6, '#c53a2d')
-    ctx.setLineDash([10, 8])
-    arc(ctx, zone.radius + 4, 2, '#fff6d5')
+    ctx.restore()
+    ctx.save()
+    ctx.translate(zone.x,zone.y)
+    reticle(ctx,zone.radius,time,'#ef7777')
+    arc(ctx,zone.radius+2,1.6,'#ef4444be')
     ctx.restore()
   }
   if (!h.active) return
   ctx.save()
-  ctx.translate(h.x, h.y)
+  ctx.translate(h.x,h.y)
   const owner = w.tanks.find(t => t.botId === h.ownerBotId)
-  const color = h.contested ? '#de7909' : owner?.color ?? '#147c72'
-  const pulse = Math.sin(time * (h.contested ? 9 : 3))
-  ctx.globalAlpha = .77 + .23 * pulse
-  arc(ctx, h.radius, 2.5, color)
-  ctx.fillStyle = color + '22'
-  ctx.fill()
-  arc(ctx, h.radius - 4, 11 + 4 * pulse, color + '45')
-  ctx.save()
-  ctx.rotate(time * .27)
-  for (let i = 0; i < 48; i++) {
-    ctx.rotate(tau / 48)
-    ctx.fillStyle = color
-    ctx.fillRect(-1, -h.radius, 2, i % 4 ? 5 : 11)
-  }
-  ctx.restore()
-  ctx.globalAlpha = 1
-  const score = owner?.hillScore ?? Math.max(0, ...Object.values(h.scores))
-  arc(ctx, h.radius + 5, 5, '#fff7e4bd')
-  arc(ctx, h.radius + 5, 5, color, -tau / 4, tau * clamp(score / h.targetScore, 0, 1))
+  const color = h.contested ? '#f59e0b' : owner?.color ?? '#22d3ee'
+  reticle(ctx,h.radius,time,color)
+  const score = owner?.hillScore ?? Math.max(0,...Object.values(h.scores))
+  arc(ctx,h.radius+2,2,color,-tau/4,tau*clamp(score/h.targetScore,0,1))
   const text = (h.contested ? '争夺中' : owner ? '占领' : '领先') + ' ' + Math.floor(score) + '/' + h.targetScore
-    + '  ·  ' + Math.ceil((h.nextShiftTick - w.tick) * DT) + '秒转移'
-  ctx.font = 'bold 14px sans-serif'
+    + '  ·  ' + Math.ceil((h.nextShiftTick-w.tick)*DT) + '秒转移'
+  ctx.font = '14px '+mono
   ctx.textAlign = 'center'
-  ctx.fillStyle = '#273034ed'
-  ctx.beginPath()
-  ctx.roundRect(-94, -h.radius - 36, 188, 24, 5)
-  ctx.fill()
-  ctx.fillStyle = h.contested ? '#ffd27b' : '#fff7e3'
-  ctx.fillText(text, 0, -h.radius - 19, 178)
+  ctx.fillStyle = '#090c10d9'
+  ctx.fillRect(-100,-h.radius-40,200,21)
+  ctx.fillStyle = h.contested ? color : '#e8eef5'
+  ctx.fillText(text,0,-h.radius-25,190)
   ctx.restore()
 }
 
 export function power(ctx: Context, t: Tank, time: number, regen: number) {
-  if (t.shield) {
-    const r = t.radius + 10 + 1.4 * Math.sin(time * 5)
-    arc(ctx, r, 2, '#199deabc')
-    ctx.fillStyle = '#2ba6ef24'
-    ctx.fill()
-    for (let i = 0; i < 6; i++) arc(ctx, r + 2, 3, '#b1f6ff', time * 1.5 + i * tau / 6, .7)
-  }
+  const r = t.radius*(t.role === 'boss' ? 4.1 : 2.05)
   if (t.role === 'boss') {
-    arc(ctx, t.radius + 9, 4, '#283642', .22 * tau, .56 * tau)
-    arc(ctx, t.radius + 9, 3, '#ffd265', .22 * tau, .56 * tau * clamp(1 - t.shieldRegen / regen, 0, 1))
+    reticle(ctx,r,time,'#d5e3ec')
+    arc(ctx,r-3,1.8,'#f59e0b',.25*tau,tau*clamp(1-t.shieldRegen/regen,0,1))
+  }
+  if (t.shield) {
+    arc(ctx,r+2,1,'#22d3ee91')
+    for (let i=0; i<4; i++) arc(ctx,r+3,1.8,'#8be9ff',time*1.2+i*tau/4,.65)
   }
   if (t.rapid) {
-    for (const lag of [.18, .1]) {
-      ctx.save()
-      ctx.translate(-t.vx * lag, -t.vy * lag)
-      ctx.rotate(t.angle)
-      ctx.globalAlpha = .27 - lag
-      ctx.fillStyle = '#cd6316'
-      ctx.beginPath()
-      ctx.roundRect(-t.radius - 3, -t.radius, t.radius * 2 + 6, t.radius * 2, 5)
-      ctx.fill()
-      ctx.restore()
-    }
     ctx.save()
     ctx.rotate(t.angle)
-    for (const y of [-11, 11]) {
-      glow(ctx, -t.radius, y, 14, '#ff8a13cc', '#fff0bc')
-      const len = 12 + 5 * Math.sin(time * 29 + y)
-      const trail = ctx.createLinearGradient(-t.radius - len * 2, 0, -t.radius, 0)
-      trail.addColorStop(0, '#ff8d1e00')
-      trail.addColorStop(1, '#ff8d1e')
-      ctx.fillStyle = trail
-      ctx.fillRect(-t.radius - len * 2, y - 4, len * 2, 8)
-      ctx.fillStyle = '#fff5b0'
-      ctx.fillRect(-t.radius - len, y - 1, len, 2)
+    for (const y of [-11,11]) {
+      glow(ctx,-t.radius,y,9,'#ff8120a0','#fff')
+      ctx.fillStyle = '#f59e0bbd'
+      ctx.fillRect(-t.radius-18,y,16,1.6)
     }
     ctx.restore()
   }
 }
 
-export function exhaust(ctx: Context, t: Tank, time: number) {
-  if (t.hp >= t.maxHp * .35) return
-  ctx.save()
-  ctx.translate(t.x - Math.cos(t.angle) * t.radius, t.y - Math.sin(t.angle) * t.radius)
-  for (let i = 0; i < 7; i++) {
-    const u = (time * 1.1 + i / 7 + t.id * .38) % 1
-    ctx.globalAlpha = 1 - u
-    const x = Math.sin(i * 7 + u * 3) * (3 + u * 9) - t.vx * u * .3
-    const y = -u * 46 - t.vy * u * .3
-    glow(ctx, x, y, 6 + 12 * u, '#383333ad')
-    if (i === 2) {
-      ctx.fillStyle = '#ff721b'
-      ctx.fillRect(x + 6, y, 2.5, 5)
+let cloud: HTMLCanvasElement
+function smoke(ctx: Context, x: number, y: number, r: number, opacity: number) {
+  if (!cloud) {
+    cloud = document.createElement('canvas')
+    cloud.width = cloud.height = 96
+    const painter = cloud.getContext('2d')!, random = randomSeries(941)
+    for (let i=0; i<170; i++) {
+      const a = random()*tau, d = 30*random()
+      glow(painter,48+Math.cos(a)*d,48+Math.sin(a)*d,3+random()*14,i%2 ? '#757d891e' : '#bbc3cb24')
     }
+  }
+  ctx.globalAlpha = opacity
+  ctx.drawImage(cloud,x-r,y-r,r*2,r*2)
+}
+
+export function trailSmoke(ctx: Context, age: number, tick: number) {
+  const u = age/.7
+  smoke(ctx,-22+Math.sin(tick)*4,Math.cos(tick*3)*(4+u*8),11+u*16,.26*(1-u))
+}
+
+export function exhaust(ctx: Context, t: Tank, time: number) {
+  if (t.hp >= t.maxHp*.35) return
+  ctx.save()
+  ctx.translate(t.x-Math.cos(t.angle)*t.radius*1.25,t.y-Math.sin(t.angle)*t.radius*1.25)
+  for (let i=0; i<7; i++) {
+    const u = (time*1.3+i/7+t.id*.38)%1
+    const x = Math.sin(i*7+u*3)*(2+u*9)-t.vx*u*.45
+    smoke(ctx,x,-u*45-t.vy*u*.45,9+u*19,.55*(1-u))
   }
   ctx.restore()
 }
 
 export function floatPickup(ctx: Context, p: Point, time: number) {
-  const pulse = Math.sin(time * 3 + p.x)
-  ctx.translate(p.x, p.y)
-  glow(ctx, 0, 0, 27 + pulse * 3, '#fff5b8cf')
-  ctx.translate(0, pulse * 2 - 2)
-  ctx.scale(1 + .045 * pulse, 1 + .045 * pulse)
+  ctx.translate(p.x,p.y+Math.sin(time*3+p.x)*1.1)
+  ctx.scale(.9,.9)
 }
 
-// 用事件时间解析轨迹，暂停、倍速、倒拖后同一帧仍有相同的碎片位置。
+// 用事件时间计算位置和亮度，暂停或倒拖后仍能复现同一帧。
 export function crater(ctx: Context, e: BattleEvent, age: number) {
   ctx.save()
-  ctx.translate(e.x, e.y)
-  ctx.globalAlpha = Math.max(0, 1 - age / 9)
-  glow(ctx, 0, 0, 43, '#4a392fc9', '#26211e')
-  for (let i = 0; i < 14; i++) {
-    ctx.rotate(2.4)
-    ctx.fillStyle = i % 2 ? '#322d29ab' : '#17191d98'
-    ctx.fillRect(8 + i * 17 % 31, 1, 3 + i % 6, 2 + i % 3)
+  ctx.translate(e.x,e.y)
+  ctx.globalAlpha = Math.max(0,1-age/9)
+  glow(ctx,0,0,50,'#030506ec','#010204')
+  for (let i=0; i<25; i++) {
+    const a = i*2.4+e.tick
+    const d = 11+i*17%31
+    rubble(ctx,Math.cos(a)*d,Math.sin(a)*d,1+i%5,a)
   }
   ctx.restore()
 }
 
 export function effect(ctx: Context, e: BattleEvent, age: number) {
-  if (age >= 1.45 || e.kind === 'banner') return
-  ctx.save()
-  ctx.translate(e.x, e.y)
-  const blast = e.kind === 'blast', bounce = e.kind === 'bounce', shot = e.kind === 'shot'
-  const brick = e.kind === 'brick' || e.kind === 'break'
+  const blast = e.kind === 'blast', shot = e.kind === 'shot', brick = e.kind === 'brick' || e.kind === 'break'
+  const duration = blast ? 1.45 : shot ? .68 : .54
+  if (age >= duration || e.kind === 'banner') return
   const energy = e.kind === 'shield' || e.kind === 'pickup'
-  const tint = e.kind === 'pickup' ? { heal: '#249068', shield: '#228ad9', rapid: '#ef8f12' }[e.item] : '#229fe3'
+  const tint = e.kind === 'pickup' ? itemColor[e.item] : energy ? '#22d3ee' : '#ff8737'
+  ctx.save()
+  ctx.translate(e.x,e.y)
   if (shot) {
     ctx.rotate(e.angle)
-    ctx.translate(e.boss ? 42 : 31, 0)
+    ctx.translate(e.boss ? 91 : 46,0)
   }
-  if (blast && age > .07) {
-    const u = (age - .07) / 1.38
-    ctx.globalAlpha = 1 - u
-    for (let i = 0; i < 8; i++) {
-      const a = i * 2.4 + u
-      glow(ctx, Math.sin(a) * (12 + u * 24), Math.cos(a) * 22 - u * 47, 16 + u * 28, '#3c3632da')
-    }
+  const life = age/duration
+  if (!energy) for (let i=0; i<(blast ? 10 : 4); i++) {
+    const a = i*2.4+life
+    const d = (blast ? 42 : 18)*life
+    smoke(ctx,Math.sin(a)*d+(shot ? life*24 : 0),Math.cos(a)*d-life*(blast ? 49 : 10),
+      (blast ? 23 : 9)*(1+life*1.8), (blast ? .68 : .24)*(1-life))
   }
-  const u = Math.min(1, age / (blast ? .7 : shot ? .25 : .43))
+  const u = age/(blast ? .7 : shot ? .18 : .42)
   if (u < 1) {
-    ctx.globalAlpha = 1 - u
-    if (blast || energy || shot || bounce) {
-      const r = (1 - (1 - u) ** 3) * (blast ? 84 : shot ? 16 : 44)
-      arc(ctx, r + (energy ? 17 : 4), blast ? 5 : 2.5, energy ? tint : bounce ? '#a372ff' : '#fff')
-      if (blast || bounce) glow(ctx, 0, 0, (blast ? 61 : 24) * (1 - u), '#ff922a', '#fff')
-      if (blast && u < .36) glow(ctx, 0, 0, 40 * (1 - u), '#fffcd8', '#fff')
+    ctx.globalAlpha = 1-u
+    const radius = (1-(1-u)**3)*(blast ? 78 : 33)
+    if (!shot) arc(ctx,radius+5,1,energy ? tint : '#e5eefa57')
+    ctx.globalCompositeOperation = 'lighter'
+    glow(ctx,0,0,(blast ? 61 : 23)*(1-u),tint+'80','#ffffff')
+    if (blast && u<.3) glow(ctx,0,0,36*(1-u),'#ffa020','#fff')
+    const n = blast ? 72 : shot ? 9 : energy ? 12 : 30
+    for (let i=0; i<n; i++) {
+      const a = shot ? (i-4)*.31 : i*2.4+e.tick+Math.sin(i*7)*.65
+      const d = (1-(1-u)**2)*(12+i*23%46)*(blast ? 1.72 : shot ? .45 : 1)
+      const x = Math.cos(a)*d, y = Math.sin(a)*d+u*u*(brick ? 29 : 15)
+      const len = (2+i%10)*(1-u)
+      ctx.beginPath()
+      ctx.moveTo(x,y)
+      ctx.lineTo(x+Math.cos(a)*len,y+Math.sin(a)*len)
+      ctx.strokeStyle = energy ? tint : u+i%4*.09 < .34 ? '#fff6df' : u<.57 ? '#ff9b43' : '#ff4d1f'
+      ctx.lineWidth = .55+i%4*.22
+      ctx.stroke()
     }
-    const n = blast ? 29 : e.kind === 'break' ? 19 : shot ? 6 : 10
-    for (let i = 0; i < n; i++) {
-      const a = shot ? (i - 2.5) * .45 : i * 2.4 + e.tick
-      const d = (1 - (1 - u) ** 2) * (17 + i * 23 % 40) * (blast ? 1.75 : shot ? .64 : 1)
-      ctx.save()
-      ctx.translate(Math.cos(a) * d, Math.sin(a) * d + u * u * (brick ? 36 : 11))
-      ctx.rotate(a + (brick ? 6 * u : 0))
-      if (bounce) {
-        ctx.beginPath()
-        ctx.moveTo(-10, 0)
-        ctx.lineTo(-4, 2)
-        ctx.lineTo(-6, -2)
-        ctx.lineTo(7, 0)
-        ctx.strokeStyle = i % 2 ? '#8142ea' : '#ff8028'
-        ctx.lineWidth = 2
-        ctx.stroke()
-      }
-      ctx.fillStyle = brick ? i % 2 ? '#ab4227' : '#d17550' : energy ? tint : i % 3 ? '#ff8a1a' : '#fffbd2'
-      ctx.fillRect(0, -1, 3 + i % 5, brick ? 5 : 2.3)
-      ctx.restore()
+    ctx.globalCompositeOperation = 'source-over'
+    if (brick || blast) for (let i=0; i<10; i++) {
+      rubble(ctx,Math.cos(i*4)*u*54,Math.sin(i*4)*u*54+u*u*25,1+i%4,i+u*5)
     }
   }
   ctx.restore()
 }
 
-export function popup(ctx: Context, e: BattleEvent, age: number) {
+export type Bounds = { left: number; right: number; top: number; bottom: number }
+export function popup(ctx: Context, e: BattleEvent, age: number, s: number, occupied: Bounds[]) {
   if (age >= .93) return
-  let text = '', color = '#ffeecb'
+  let text = '', color = '#e8eef5'
   if (e.kind === 'hit') {
     text = (e.count ? '反弹! ' : '') + '-' + Math.round(e.damage)
-    color = e.count ? '#ffb145' : '#fff6e0'
+    color = e.count ? '#22d3ee' : '#e8eef5'
   } else if (e.kind === 'shield') {
     text = '护盾抵挡'
     color = '#89eaff'
@@ -257,12 +257,23 @@ export function popup(ctx: Context, e: BattleEvent, age: number) {
   } else return
   ctx.save()
   ctx.globalAlpha = Math.min(1, (.93 - age) * 3)
-  ctx.translate(clamp(e.x + 31, 57, WIDTH - 57), e.y < 95 ? e.y + 25 + age * 54 : e.y - 24 - age * 54)
-  ctx.font = 'bold 19px sans-serif'
+  ctx.font = '600 14px ' + mono
+  const half = ctx.measureText(text).width/2 + 3
+  const x = clamp(e.x + (e.x > WIDTH - 95 ? -35 : 35), half, WIDTH - half)
+  const left = (x-half)/s, right = (x+half)/s
+  const dir = e.y < 125 ? 1 : -1
+  let y = e.y + dir*(21+age*46)
+  while (occupied.some(b => left<b.right && right>b.left && (y-14)/s<b.bottom && (y+3)/s>b.top)) {
+    const next = y + 17*dir
+    if (next < 14 || next > HEIGHT-3) break
+    y = next
+  }
+  occupied.push({ left, right, top: (y-14)/s, bottom: (y+3)/s })
+  ctx.translate(x,y)
   ctx.lineJoin = 'round'
   ctx.textAlign = 'center'
   ctx.lineWidth = 4
-  ctx.strokeStyle = '#302622ed'
+  ctx.strokeStyle = '#090c10'
   ctx.strokeText(text, 0, 0)
   ctx.fillStyle = color
   ctx.fillText(text, 0, 0)
@@ -277,13 +288,13 @@ export function banner(ctx: Context, text: string, age: number, reduced: boolean
   ctx.textAlign = 'center'
   ctx.font = 'bold 16px sans-serif'
   const width = Math.min(390, ctx.measureText(text).width + 48)
-  ctx.fillStyle = '#252b30ec'
+  ctx.fillStyle = '#090c10e8'
   ctx.beginPath()
-  ctx.roundRect(-width / 2, 0, width, 32, 5)
+  ctx.roundRect(-width / 2, 0, width, 32, 1)
   ctx.fill()
-  ctx.fillStyle = '#f49556'
+  ctx.fillStyle = text.startsWith('泰坦登场') ? '#f59e0b' : text.startsWith('规则突变') ? '#22d3ee' : '#ef4444'
   ctx.fillRect(-width / 2, 5, 4, 22)
-  ctx.fillStyle = '#fff5dc'
+  ctx.fillStyle = '#e8eef5'
   ctx.fillText(text, 0, 22, width - 30)
   ctx.restore()
 }

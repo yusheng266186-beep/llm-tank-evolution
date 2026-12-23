@@ -5,6 +5,7 @@ import { DT, type Layers } from '../engine/types'
 import { clock } from '../game'
 import { archivePath, useArchive } from '../league'
 import { createBattleRenderer, viewHeight, viewWidth } from '../renderer/canvas'
+import { Led } from './Signal'
 import { frameAt, replayWorld } from '../renderer/replay'
 
 const overlays = [['speech', '喊话', MessageCircle], ['grid', '网格', Grid2X2], ['aim', '瞄准线', Crosshair], ['shake', '震屏', Vibrate]] as const
@@ -68,6 +69,7 @@ export function Playback({ data }: { data: ReplayData }) {
     setPlaying(!playing)
   }
 
+  const living = frames[index].tanks.filter(t => t[5] > 0).length
   return <div className="replay-layout">
     <section className="replay-screen">
       <div className="replay-board">
@@ -98,6 +100,10 @@ export function Playback({ data }: { data: ReplayData }) {
       </div>
     </section>
     <aside className="match-events">
+      <section className="replay-status">
+        <strong>{data.mapName}</strong><Led value={living} max={data.bots.length}/>
+        <span>存活 {living} / {data.bots.length}</span>
+      </section>
       <h3><Activity/>本局战报 <small>{reports.length} 条</small></h3>
       <small>点击事件，回看发生前 1.5 秒</small>
       <div>{reports.map((event, i) =>

@@ -7,8 +7,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { emptyMap, makeMap, mapIndex, presets, randomMap, spawns } from '../src/engine/maps'
-import { defaults, gameModes, tiles, type Bot, type Command } from '../src/engine/types'
+import { emptyMap, makeMap, mapIndex, presets, randomMap, spawns, startPoint } from '../src/engine/maps'
+import { colors, defaults, gameModes, TILE, tiles, type Bot, type Command } from '../src/engine/types'
 import { getState, hillWon, makeWorld, outcome, paint, spawn, step, updateZone, walls } from '../src/engine/world'
 import { frameAt, replayTerrain, replayWorld } from '../src/renderer/replay'
 import { template } from '../src/sandbox/prompt'
@@ -18,6 +18,7 @@ import { leagueMiddleware } from './apiPlugin'
 import { modeSettings } from '../src/engine/modes'
 import { Game } from '../src/game'
 import { runRoundMatches, standings } from './headless'
+import { runSeason } from './orchestrator'
 import { LiveHub } from './liveHub'
 import { buildFeedbackPrompt, roundEnvironment, Telemetry } from './telemetry'
 import { validateConfig } from './config'
@@ -154,7 +155,7 @@ test('档案接口按创建时间倒序，准确返回赛季、战报、录像�
   mkdirSync(join(dir, 'verification/replays'), { recursive: true })
   mkdirSync(join(root, 'old'))
   mkdirSync(join(root, '无档案'))
-  const competitors = [{ ...config.competitors[0], adapter: 'mock' }]
+  const competitors = [{ ...config.competitors[0], id: 'codex', adapter: 'mock' }]
   const season = { id: '春季.1', createdAt: '2026-05-01', config: { competitors },
     rounds: [{ matches: [] }, { matches: [{ matchIndex: 1 }] }] }
   writeFileSync(join(dir, 'season.json'), JSON.stringify(season))
@@ -304,7 +305,7 @@ test('泰坦护盾周期、独立碰撞半径、联军免友伤和全量感知',
 
 test('四车四局轮任泰坦，录像保留身份且旧格式仍可播放', async () => {
   const replays: ReplayData[] = []
-  const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 3 }, bots, 1, r => { replays.push(r) })
+  const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 3 }, bots.slice(0, 4), 1, r => { replays.push(r) })
   assert.equal(data.battleChatter.length, 4)
   for (const m of data.metrics) {
     assert.deepEqual([m.roleStats.bossMatches, m.roleStats.hunterMatches], [1, 3])
@@ -423,6 +424,7 @@ test('沙盒切换模式与实时改参同步到车、炮弹和版本差异', t 
   const field = game.world
   const v = field.rulesVersion
   game.nextMutation()
+  assert.equal(game.roundNumber, 2)
   assert.equal(game.world, field)
   assert.equal(game.world.scenario.mutatorName, '迷雾雷达')
   assert.equal(game.rules.maxHp, defaults.maxHp)
@@ -567,22 +569,22 @@ test('直播 API 与 SSE 串行开赛、快照重连、归档、实录写入及�
   assert.match(events[0], /^event: snapshot/)
   await request('live/start', 'POST', { mode: 'unknown' }, 400)
   await request('live/start', 'POST', { rules: { cooldown: 0 } }, 400)
-  const options = { season: '比赛', mode: 'ricochet', agents: ['codex', 'doubao'], mock: true, fastMock: true,
+  const options = { season: '比赛', mode: 'ricochet', agents: ['gpt-6-3-astra', 'doubao-2-2-turbo'], mock: true, fastMock: true,
     rounds: 1, matches: 1, rules: { damage: 16, bounces: 5 } }
   await request('live/start', 'POST', options, 202)
   await request('live/start', 'POST', options, 409)
   const active = await request('live/state')
   assert.equal(active.running, true)
-  assert.equal(active.activeBotId, 'codex')
+  assert.equal(active.activeBotId, 'gpt-6-3-astra')
   const reconnect: string[] = await request('live/stream')
-  assert.ok(reconnect[0].includes('"activeBotId":"codex"'))
+  assert.ok(reconnect[0].includes('"activeBotId":"gpt-6-3-astra"'))
   await request('config', 'PUT', { ...original, maxTicks: 6, matches: 1, rules: { ...original.rules, tankSpeed: 131 } })
   const final = await settled()
   assert.equal(final.status, 'finished')
   assert.equal(final.standings.length, 2)
   assert.equal(final.mock, true)
   assert.deepEqual(final.competitors.map((c: Bot) => c.id), options.agents)
-  assert.equal(final.compilation.botId, 'doubao')
+  assert.equal(final.compilation.botId, 'doubao-2-2-turbo')
   assert.equal(final.compilation.folder, 'rounds/round-01')
   assert.equal(final.compilation.matches, 1)
   assert.equal(final.compilation.fallback, false)
@@ -597,7 +599,7 @@ test('直播 API 与 SSE 串行开赛、快照重连、归档、实录写入及�
   }
   const messages = events.filter(s => s.startsWith('event: stream')).map(s => JSON.parse(s.split('data: ')[1]))
   const order = messages.map(e => e.botId).filter((id, i) => !i || messages[i - 1].botId !== id)
-  assert.deepEqual(order, ['codex', 'doubao', 'codex', 'doubao'])
+  assert.deepEqual(order, ['gpt-6-3-astra', 'doubao-2-2-turbo', 'gpt-6-3-astra', 'doubao-2-2-turbo'])
   const path = 'seasons/比赛'
   const { season } = await request(path)
   assert.equal(season.rounds[1].rules.damage, 16)
@@ -605,7 +607,7 @@ test('直播 API 与 SSE 串行开赛、快照重连、归档、实录写入及�
   assert.equal(season.rounds[1].rules.tankSpeed, 131)
   assert.equal(season.rounds[1].rules.bounces, 5)
   assert.equal(season.rounds[1].lounge.length, 2)
-  const agent = await request(path + '/agent?folder=rounds/round-01&agent=codex')
+  const agent = await request(path + '/agent?folder=rounds/round-01&agent=gpt-6-3-astra')
   assert.equal(agent.meta.speech, season.rounds[1].lounge[0].text)
   assert.ok(agent.prompt.includes(season.rounds[0].lounge[1].text))
   assert.equal(agent.meta.fallback, false)
@@ -670,4 +672,130 @@ test('维修跳字记录实际恢复量，护盾拦截与砖墙破碎各触发�
   w.durability[2][3] = 1
   step(w, defaults, fire)
   assert.equal(w.effects.at(-1)?.kind, 'break')
+})
+
+test('正式阵容精确匹配 12 款模型、涂装与四组 CLI 配额', () => {
+  const { competitors } = validateConfig(structuredClone(config))
+  assert.deepEqual(competitors.map(c => [c.id, c.name, c.adapter, c.model, c.effort]), [
+    ['gpt-6-3-astra', 'GPT-6.3 Astra', 'codex', 'gpt-6.3-astra', 'high'],
+    ['gpt-6-2-sol', 'GPT-6.2 Sol', 'codex', 'gpt-6.2-sol', 'high'],
+    ['gemini-neon', 'Gemini Neon', 'agy', 'gemini-4-neon-high', undefined],
+    ['gemini-helium', 'Gemini Helium', 'agy', 'gemini-helium-high', undefined],
+    ['doubao-2-2-turbo', 'Doubao 2.2 Turbo', 'doubao', 'seed-2-2-preview', 'high'],
+    ['kimi-k3-1-pro', 'Kimi K3.1 Pro', 'doubao', 'person-kimi-k3-1-pro-261111', 'high'],
+    ['kimi-k3-2-flash', 'Kimi K3.2 Flash', 'doubao', 'person-kimi-k3-2-flash', 'high'],
+    ['deepseek-v4-1-flash', 'DeepSeek V4.1 Flash', 'doubao', 'person-deepseek-v4-1-flash-261017', 'high'],
+    ['hy-4-flash', 'HY 4 Flash', 'codebuddy', 'hy4flash', undefined],
+    ['minimax-m4', 'MiniMax M4', 'codebuddy', 'minimax-m4', undefined],
+    ['qwen-4-max', 'Qwen 4 Max', 'codebuddy', 'qwen4-max', undefined],
+    ['glm-5-4', 'GLM 5.4', 'codebuddy', 'glm-5.4', undefined],
+  ])
+  assert.ok(competitors.every(c => c.enabled))
+  assert.equal(new Set(colors).size, 12)
+  assert.deepEqual(competitors.map(c => c.color), colors)
+  assert.deepEqual(['codex', 'agy', 'doubao', 'codebuddy'].map(id => competitors.filter(c => c.adapter === id).length), [2, 2, 4, 4])
+})
+
+test('五张固定地图与五种模式下 12 车原位出生，无卡墙、无重叠并持续交火', () => {
+  assert.equal(spawns.length, 12)
+  for (let index = 0; index < randomMap; index++) {
+    const grid = makeMap(index)
+    for (const p of spawns) {
+      assert.equal(grid[Math.floor(p.y / TILE)][Math.floor(p.x / TILE)], 0)
+      assert.equal(walls(grid, p, 24, false), false)
+      assert.ok(spawns.every(q => p === q || Math.hypot(p.x - q.x, p.y - q.y) >= 200))
+    }
+    for (const mode of Object.keys(gameModes) as (keyof typeof gameModes)[]) {
+      const { rules, modeConfig } = modeSettings(mode, 1)
+      const w = makeWorld(grid, mode, modeConfig)
+      const commands = new Map<number, Command>()
+      const bossSeat = mode === 'boss' ? index : undefined
+      for (const [i, bot] of bots.entries()) {
+        const point = startPoint(i, 12, index, bossSeat)
+        const t = spawn(w, bot, rules, point, i === bossSeat)!
+        assert.deepEqual({ x: t.x, y: t.y }, point, presets[index] + mode)
+        assert.ok(w.tanks.every(b => b === t || Math.hypot(b.x - t.x, b.y - t.y) >= b.radius + t.radius))
+        commands.set(t.id, { move: .65, turn: i % 2 ? .3 : -.3, fire: true })
+      }
+      assert.equal(w.tanks.length, 12)
+      if (mode === 'boss') assert.equal(w.tanks.filter(t => t.role === 'hunter').length, 11)
+      for (let tick = 0; tick < 180; tick++) {
+        step(w, rules, commands)
+        for (const t of w.tanks) {
+          assert.ok(Number.isFinite(t.x + t.y + t.hp + t.angle))
+          assert.ok(!walls(w.grid, t, t.radius - 1e-6, false), presets[index] + mode + ' ' + t.id)
+        }
+      }
+      assert.ok(w.effects.some(e => e.kind === 'shot'))
+      assert.equal(w.tick, 180)
+    }
+  }
+})
+
+test('泰坦轮任一圈，各外围点各空一次，每辆联军车不重复出生点', () => {
+  for (const count of [2, 3, 4, 8, 11, 12]) {
+    const seats = Array.from({ length: count }, (_, i) => i)
+    const visits = seats.map(() => new Set<number>())
+    const vacancies = seats.map(() => 0)
+    for (const turn of seats) {
+      const occupied = new Set<number>()
+      for (const i of seats) {
+        const point = startPoint(i, count, turn + count, turn)
+        if (i === turn) continue
+        const slot = spawns.findIndex(p => p.x === point.x && p.y === point.y)
+        assert.ok(slot >= 0 && slot < count)
+        occupied.add(slot)
+        visits[i].add(slot)
+      }
+      assert.equal(occupied.size, count - 1)
+      for (const i of seats) if (!occupied.has(i)) vacancies[i]++
+    }
+    assert.ok(visits.every(v => v.size === count - 1))
+    assert.ok(vacancies.every(n => n === 1))
+  }
+})
+
+test('12 车完整轮换与名次分、泰坦胜分、联军共享分', async () => {
+  const w = makeWorld(blank())
+  for (const [i, bot] of bots.entries()) {
+    assert.equal(new Set(bots.map((_, n) => startPoint(i, 12, n))).size, 12)
+    spawn(w, bot, defaults, spawns[i])!.hp -= i
+  }
+  assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
+  const boss = makeWorld(blank(), 'boss')
+  for (const [i, bot] of bots.entries()) spawn(boss, bot, defaults, startPoint(i, 12, 0, 0), !i)!.hp = i ? 0 : 100
+  assert.equal(standings(boss, () => 0).rows[0].points, 12)
+  boss.tanks[0].hp = 0
+  boss.tanks[1].hp = 10
+  const result = standings(boss, () => 0)
+  assert.equal(result.winners.length, 11)
+  assert.deepEqual(result.rows.map(r => r.points), [3, ...Array(10).fill(2), 0])
+  const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 6, matches: 1 }, bots, 12, replay => {
+    assert.equal(replay.bots[11].role, 'boss')
+    assert.equal(replay.frames[0].tanks.length, 12)
+  })
+  assert.equal(data.metrics.length, 12)
+})
+
+test('12 车模拟赛完成一轮两局与终局验证，全员编译通过且无回退和脚本错误', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-12-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  writeFileSync(join(root, 'config.json'), JSON.stringify({ ...config, maxTicks: 120 }))
+  const dir = join(root, 'seasons')
+  await runSeason({ season: 'smoke-12', rounds: 1, matches: 2, mock: true, evalOnly: false }, dir)
+  const season = JSON.parse(readFileSync(join(dir, 'smoke-12/season.json'), 'utf8'))
+  assert.ok(season.finishedAt)
+  const rounds: RoundSummary[] = season.rounds
+  assert.deepEqual(rounds.map(r => r.phase), ['seed', 'evolution', 'verification'])
+  for (const r of rounds) {
+    assert.equal(r.iterations.length, r.phase === 'verification' ? 0 : 12)
+    for (const it of r.iterations) {
+      assert.ok(!it.fallback && !it.error)
+      const file = join(dir, 'smoke-12', r.folder, 'agents', it.botId, 'meta.json')
+      assert.equal(JSON.parse(readFileSync(file, 'utf8')).compiled, true)
+    }
+    assert.equal(r.matches.length, r.phase === 'seed' ? 0 : 2)
+    assert.ok(r.matches.every(m => m.standings.length === 12))
+    assert.ok(r.metrics.every(m => !m.errors.length && Object.keys(m.headToHead).length === 11))
+  }
 })

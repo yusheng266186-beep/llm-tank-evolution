@@ -102,9 +102,18 @@ export function replayWorld(data: ReplayData) {
     data.frames[i].tanks.forEach(([, x, y, angle], j) => {
       const before = motion[i - 1][j].trackDistance
       const phase = motion[i][j].trackDistance += before
-      if (Math.floor(phase / 6) !== Math.floor(before / 6)) tracks.push({ x, y, angle, tick: data.frames[i].tick })
+      // 录像每三帧采样一次。按经过的履带节距重建中间位置，保留高速段的尾烟。
+      const count = Math.abs(Math.floor(phase / 6) - Math.floor(before / 6))
+      const prev = data.frames[i - 1]
+      const [,px,py,pa] = prev.tanks[j]
+      for (let n = 1; n <= count; n++) {
+        const u = n / count
+        tracks.push({ x: px + (x-px)*u, y: py + (y-py)*u, angle: pa + angleDiff(angle,pa)*u,
+          tick: prev.tick + (data.frames[i].tick-prev.tick)*u })
+      }
     })
   }
+  tracks.sort((a,b) => a.tick - b.tick)
   const bots = new Map(data.bots.map(b => [b.tankId, b]))
   return (index: number, tick = data.frames[index].tick) => {
     const w = terrain(index)
@@ -149,6 +158,8 @@ export function replayWorld(data: ReplayData) {
         y += (target[2] - y) * u
         angle += angleDiff(target[3], angle) * u
         turretAngle += angleDiff(target[4], turretAngle) * u
+        movement.vx += (motion[index + 1][i].vx - movement.vx) * u
+        movement.vy += (motion[index + 1][i].vy - movement.vy) * u
         movement.trackDistance += (motion[index + 1][i].trackDistance - movement.trackDistance) * u
         flash = Math.max(0, flash - elapsed)
         hit = Math.max(0, hit - elapsed)

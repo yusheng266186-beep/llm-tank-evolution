@@ -1,4 +1,4 @@
-import { makeMap, presets, spawns } from '../src/engine/maps'
+import { makeMap, presets, startPoint } from '../src/engine/maps'
 import { addStartingItems, getState, hillWon, makeWorld, outcome, report, spawn, step, teamCount, updateZone } from '../src/engine/world'
 import type { Bot, Command, Report, Tank, World } from '../src/engine/types'
 import { roundEnvironment, roundTo, Telemetry } from './telemetry'
@@ -44,6 +44,7 @@ export function standings(w: World, survival: (t: Tank) => number) {
 }
 
 interface MatchUpdates {
+  completedMatches?: number
   signal?: AbortSignal
   match?: (index: number) => void
   result?: (summary: MatchSummary) => void
@@ -72,10 +73,11 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
     w.rulesDelta = environmentDelta
     updateZone(w, rules)
     if (rules.autoPickups) addStartingItems(w)
-    const offset = mode === 'boss' ? Math.floor(n / bots.length) : n
+    const offset = (liveUpdates.completedMatches ?? (round - 1) * config.matches) + n
+    const bossSeat = mode === 'boss' ? offset % bots.length : undefined
     for (const [i, bot] of bots.entries()) {
-      const point = spawns[((i + offset) % bots.length) % spawns.length]
-      if (!spawn(w, bot, rules, point, mode === 'boss' && i === n % bots.length)) throw new Error(`${mapName} 无法放置 ${bot.name}`)
+      const point = startPoint(i, bots.length, offset, bossSeat)
+      if (!spawn(w, bot, rules, point, i === bossSeat)) throw new Error(`${mapName} 无法放置 ${bot.name}`)
     }
     const commands = new Map<number, Command>()
     const { events, afterStep, lookup } = telemetry.track(w, matchIndex, commands)

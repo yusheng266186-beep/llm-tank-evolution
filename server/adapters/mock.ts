@@ -3,7 +3,19 @@ import { defaults, gameModes, type GameMode, type SandboxRules } from '../../src
 import type { AdapterInput, AdapterResult, Metrics } from '../types'
 import { percent, roundTo } from '../telemetry'
 
-const styles = {
+const styles: Record<string, { tactic: string; range: number; side: number; arc: number }> = {
+  'gpt-6-3-astra': { tactic: '侧翼压制', range: 185, side: 1, arc: .68 },
+  'gpt-6-2-sol': { tactic: '中程牵制', range: 245, side: -1, arc: .82 },
+  'gemini-neon': { tactic: '远距游击', range: 295, side: -1, arc: .95 },
+  'gemini-helium': { tactic: '轻装穿插', range: 140, side: 1, arc: .56 },
+  'doubao-2-2-turbo': { tactic: '贴身突击', range: 95, side: -1, arc: .39 },
+  'kimi-k3-1-pro': { tactic: '长距封锁', range: 320, side: 1, arc: .76 },
+  'kimi-k3-2-flash': { tactic: '快速侧切', range: 125, side: -1, arc: .66 },
+  'deepseek-v4-1-flash': { tactic: '绕后伏击', range: 205, side: -1, arc: 1.25 },
+  'hy-4-flash': { tactic: '绕圈牵制', range: 220, side: 1, arc: 1.17 },
+  'minimax-m4': { tactic: '正面强攻', range: 110, side: 1, arc: .32 },
+  'qwen-4-max': { tactic: '斜向追击', range: 170, side: -1, arc: .48 },
+  'glm-5-4': { tactic: '后撤狙击', range: 340, side: 1, arc: .88 },
   codex: { tactic: '侧翼压制', range: 185, side: 1, arc: .68 },
   antigravity: { tactic: '远距游击', range: 295, side: -1, arc: .95 },
   doubao: { tactic: '贴身突击', range: 95, side: -1, arc: .39 },
@@ -13,7 +25,7 @@ type Plan = { lead: number; probe: number; dodge: number; heal: number; checkSte
 
 export async function mock({ competitor, prompt, onStream, fastMock, signal }: AdapterInput): Promise<AdapterResult> {
   const start = performance.now()
-  const style = styles[competitor.id as keyof typeof styles] ?? styles.codex
+  const style = styles[competitor.id] ?? styles.codex
   const round = Number(prompt.match(/^# 第 (\d+) 轮/)?.[1] ?? 0)
   const mode = (prompt.match(/^当前模式 (\w+)/m)?.[1] ?? 'ffa') as GameMode
   const rules: SandboxRules = JSON.parse(prompt.match(/^rules (\{.*\})$/m)?.[1] ?? JSON.stringify(defaults))

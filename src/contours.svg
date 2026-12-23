@@ -7,7 +7,7 @@
       <use href="#hill" transform="scale(.52)"/><use href="#hill" transform="scale(.44)"/><use href="#hill" transform="scale(.36)"/>
     </g>
   </defs>
-  <g stroke="#948463" opacity=".105" stroke-width="1.15">
+  <g stroke="#4e5e70" opacity=".19" stroke-width=".9">
     <use href="#lines" transform="translate(0 0) rotate(-25)"/>
     <use href="#lines" transform="translate(654 0) rotate(-25)"/>
     <use href="#lines" transform="translate(0 486) rotate(-25)"/>
