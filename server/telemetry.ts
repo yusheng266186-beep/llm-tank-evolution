@@ -260,9 +260,9 @@ export class Telemetry {
   }
 }
 
-const rankPoints = 'N 车首名得 N 分，第 k 名（k≥2）得 N−k 分，并列平分占用名次的分数，每击杀另加 1 分。首名并列算平局。'
-const regularWin = '最后存活者获胜。到时存活车优先，依次比击杀、剩余血量，阵亡车按存活时长排序。全灭平局。'
-const hillWin = '先达目标分或提前淘汰所有对手即胜。到时依次比据点分、存活、击杀、血量。'
+const rankPoints = 'N 车仅独占首名的胜者得 N 分。平局首名仅得 N-1 分，无吃鸡加分。其余第 k 名得 N-k 分，并列平分占用名次的分数，每击杀 +1 分。'
+const regularWin = '仅清场成为唯一存活者记 1 胜。超时多车存活或全灭均为平局，本局无胜者，无人加胜场。存活车优先，依次比击杀、剩余血量，阵亡车按存活时长排序。'
+const hillWin = '先达目标分或提前淘汰所有对手即胜。限时据点分唯一领先者胜，最高分并列则平局。名次依次比据点分、存活、击杀、血量。'
 const bossWin = '每击杀 1 分。泰坦消灭联军另加 N 分。联军击毁泰坦全员共享胜利，各加 2 分，存活者再加 1 分。到时双方仍在或同时全灭为平局，只算击杀。'
 export const scoring = `常规模式${regularWin}${rankPoints}山丘之王${hillWin}沿用名次积分。泰坦讨伐${bossWin}`
 export const percent = (n: number) => roundTo(n * 100) + '%'
@@ -281,13 +281,17 @@ function values(env: Omit<RoundEnvironment, 'environmentDelta' | 'rulesVersion'>
 }
 
 export function roundEnvironment(config: LeagueConfig, round: number, previous?: RoundEnvironment): RoundEnvironment {
-  const settings = (n: number) => ({
-    ...modeSettings(config.schedule?.[Math.max(0, n - 1)] ?? config.schedule?.at(-1) ?? config.mode ?? 'ffa', n, config.rules, config.modeConfig, config.ruleOverrides),
-    mapIndices: [...config.mapIndices], maxTicks: config.maxTicks, totalMatches: config.matches,
-  })
+  const settings = (n: number) => {
+    const mode = config.schedule?.[Math.max(0, n - 1)] ?? config.schedule?.at(-1) ?? config.mode ?? 'ffa'
+    const maps = config.mapIndices
+    const mapIndices = mode === 'ricochet' && maps.length >= 2 && maps.includes(2) && !maps.includes(4)
+      ? [4, ...maps.filter(i => i !== 2)] : [...maps]
+    return { ...modeSettings(mode, n, config.rules, config.modeConfig, config.ruleOverrides, config.modeOverrides),
+      mapIndices, maxTicks: config.maxTicks, totalMatches: config.matches }
+  }
   const current = settings(round)
-  const prior = previous ?? (round > 1 ? settings(round - 1) : undefined)
-  const environmentDelta = prior ? changes(values(prior), values(current)) : []
+  const prior = previous ?? (round > 1 ? settings(round - 1) : { ...current, mapIndices: config.mapIndices })
+  const environmentDelta = changes(values(prior), values(current))
   const version = previous?.rulesVersion ?? (current.mode === 'mutator' && round > 1 ? round - 1 : 1)
   return { ...current, environmentDelta, rulesVersion: version + Number(!!environmentDelta.length) }
 }
@@ -313,7 +317,7 @@ function upcomingBriefing(nextRound: number, next: RoundEnvironment, final: bool
     `逐局地图顺序　${maps.join(' → ')}`,
   ]
   if (mode === 'mutator') lines.push(`本轮突变「${mutatorName}」${mutatorSummary}`)
-  if (mode === 'boss') lines.push(`每局 1 辆泰坦（role=team="boss"）从场心出发，生命 ${roundTo(r.maxHp * m.bossHpMultiplier)}，伤害 ${roundTo(r.damage * m.bossDamageMultiplier)}，半径 ${m.bossRadius}px，开局带盾，每 ${m.bossShieldRegenSec} 秒补盾。其余车为联军（role="hunter", team="hunters"），免友伤。`)
+  if (mode === 'boss') lines.push(`每局由当前总榜前 ${totalMatches} 名轮流担任泰坦，其余车组成联军，联军免友伤。泰坦（role=team="boss"）从场心出发，生命 ${roundTo(r.maxHp * m.bossHpMultiplier)}，伤害 ${roundTo(r.damage * m.bossDamageMultiplier)}，半径 ${m.bossRadius}px，开局带盾，每 ${m.bossShieldRegenSec} 秒补盾。联军身份为 role="hunter", team="hunters"。`)
   if (mode === 'koth') lines.push(`据点初始在场心，半径 ${m.hillRadius}px，每 ${m.hillShiftSec} 秒转移。车心独占每秒 +${m.kothPointsPerSec} 分，争夺停分，目标 ${m.targetScore} 分。`)
   lines.push(
     `基础参数　生命 ${r.maxHp}，车速 ${r.tankSpeed} px/s，弹速 ${r.bulletSpeed} px/s，冷却 ${r.cooldown}s，单发伤害 ${r.damage}，最多反弹 ${r.bounces} 次，视野 ${r.vision ? r.vision + 'px' : '全图'}，泥地移速 ×${m.mudSpeedScale}，控制器单帧限时 ${r.timeout}ms。`,

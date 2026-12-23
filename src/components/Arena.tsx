@@ -133,7 +133,7 @@ function Scoreboard({ game, refresh }: Props) {
       <button className="icon" title={game.batch ? '停止测分' : '关闭战绩榜'} onClick={() => { game.stopSeries(); refresh() }}><X/></button></div>
     <div className="score-row"><span>模型</span><span>胜场</span><span>击杀</span></div>
     {scores.map(s => <div className="score-row" key={s.bot.id}><span><i style={{ background: s.bot.color }}/>{s.bot.name}</span><b>{s.wins}</b><b>{s.kills}</b></div>)}
-    <small>每局限时 60 秒，{game.mode === 'boss' ? '双方均存活则平局。' : game.mode === 'koth' ? '超时按据点得分优先判定。' : '超时按击杀数、剩余生命依次判定。'}</small>
+    <small>每局限时 90 秒，{game.mode === 'boss' ? '双方均存活则平局。' : game.mode === 'koth' ? '超时据点分唯一领先者胜，并列平局。' : '仅清场获胜，超时多方存活则平局。'}</small>
   </section>
 }
 

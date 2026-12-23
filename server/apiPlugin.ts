@@ -30,9 +30,9 @@ async function listSeasons(root: string) {
     if (!entry.isDirectory() || !leagueId.test(entry.name)) continue
     const text = await read(join(root, entry.name, 'season.json'), true)
     if (!text) continue
-    const { id, createdAt, finishedAt, stoppedAt, config, rounds }: Season = JSON.parse(text)
+    const { id, createdAt, finishedAt, stoppedAt, awaiting, config, rounds }: Season = JSON.parse(text)
     summaries.push({
-      id, createdAt, finishedAt: finishedAt ?? null, ...(stoppedAt && { stoppedAt }), roundsCount: rounds.length,
+      id, createdAt, finishedAt: finishedAt ?? null, ...(awaiting && { awaiting }), ...(stoppedAt && { stoppedAt }), roundsCount: rounds.length,
       matchesCount: rounds.reduce((sum, r) => sum + r.matches.length, 0),
       competitors: config.competitors, isMock: config.competitors.every(c => c.adapter === 'mock'),
     })
@@ -134,7 +134,8 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
       if (demo || live === 'start' || live === 'resume') {
         const input = demo ? { rounds: 3, matches: 4, mock: true, fastMock: true } : await body(req)
         if (hub.state.running) return send({ error: '已有赛季运行中' }, 409)
-        const { mode, schedule, rounds = Array.isArray(schedule) ? Math.max(1, schedule.length - 1) : 1, matches, mock = true, agents, rules, modeConfig, fastMock = false } = input
+        const { mode, schedule, rounds = Array.isArray(schedule) ? Math.max(1, schedule.length - 1) : 1, matches, mock = true, agents, rules, modeConfig, manualGate, fastMock = false } = input
+        if (manualGate !== undefined && typeof manualGate !== 'boolean') throw new RangeError('manualGate 必须为布尔值')
         if (typeof mock !== 'boolean' || typeof fastMock !== 'boolean') throw new RangeError('mock 与 fastMock 必须为布尔值')
         const id = input.season ?? input.seasonId ?? ((demo ? 'demo-' : 'live-') + Date.now())
         if (live === 'resume') {
@@ -143,7 +144,7 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
           if (!saved.config.competitors.every(c => c.adapter === 'mock')) checkCommands(initLeague(directory), saved.config)
           if (hub.state.running) return send({ error: '已有赛季运行中' }, 409)
         }
-        const options: Options = { season: id, mode, schedule, resume: live === 'resume', rounds, matches, agents, rules, modeConfig, mock, fastMock, evalOnly: false }
+        const options: Options = { season: id, mode, schedule, resume: live === 'resume', rounds, matches, agents, rules, modeConfig, mock, manualGate, fastMock, evalOnly: false }
         const task = runSeason(options, directory, hub)
         if (demo) {
           await task
@@ -207,7 +208,7 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
           const telemetry = JSON.parse(await read(join(round, 'telemetry.json')))
           const lounge = await read(join(round, 'lounge.json'), true)
           if (lounge) telemetry.lounge = JSON.parse(lounge)
-          return send({ telemetry, summary: await read(join(round, 'round-summary.md')) })
+          return send({ telemetry, summary: await read(join(round, 'round-summary.md'), true) })
         }
         case 'replay': {
           // 逐帧录像已原子写成 JSON，直接传给播放器，避免再次解析和序列化整局。

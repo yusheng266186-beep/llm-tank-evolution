@@ -3,11 +3,12 @@ import { Activity, BrainCircuit, CheckCircle2, FastForward, MessagesSquare, Radi
 import type { LiveReplayRef, LiveState } from '../../server/liveHub'
 import type { ReplayData } from '../../server/types'
 import { displaySpeech } from '../botStream'
+import { shortDraw } from '../engine/world'
 import { clock } from '../game'
 import { archivePath, leagueRequest, modeLabels } from '../league'
 import { livePhaseLabel, liveStatuses, type LiveFocus } from '../liveStream'
 import { Portrait } from './BotDrawer'
-import { LiveRows, liveThought, ModelSignal, StreamTabs, TextStream } from './LiveStudio'
+import { ApprovalBanner, LiveRows, liveThought, ModelSignal, StreamTabs, TextStream } from './LiveStudio'
 import { ReplayScreen, useReplaySettings } from './ReplayPlayer'
 
 const pathOf = (r?: LiveReplayRef) => r ? archivePath(r.seasonId, r.folder, 'replay', { match: String(r.matchIndex) }) : ''
@@ -172,6 +173,7 @@ export function LiveArena({ live, focus, error, drawer, setDrawer }: Props) {
           <select aria-label="选择实况局次" value={path} onChange={e => select(e.target.value)}>
             {queue.map(r => <option key={pathOf(r)} value={pathOf(r)}>
               {roundLabel(r)} · {r.matchIndex} · {r.mapName}
+              {r.winnerBotIds?.length === 0 && ' · ' + shortDraw(r.standings.filter(t => t.hp > 0).length)}
             </option>)}
           </select>
           <button aria-pressed={auto} onClick={() => setAuto(a => !a)}>自动连播</button>
@@ -180,6 +182,7 @@ export function LiveArena({ live, focus, error, drawer, setDrawer }: Props) {
           </button>
         </div>}
       </div>
+      <ApprovalBanner live={live}/>
       {(error || live.error) && <p className="agent-alert" role="alert">{error || live.error}</p>}
       {!current ? <StandbyGrid live={live} focus={focus}/> : replay.data ? <ReplayScreen
         data={replay.data} round={current.round} settings={settings}

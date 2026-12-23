@@ -18,13 +18,13 @@ export const mutators: {
 
 // 每轮从赛季基线重算，避免上轮突变残留。显式的单次开赛参数可以覆盖预设。
 export function modeSettings(mode: GameMode, round: number, base = defaults,
-  config: Partial<ModeConfig> = {}, overrides: Partial<SandboxRules> = {}) {
+  config: Partial<ModeConfig> = {}, overrides: Partial<SandboxRules> = {}, modeOverrides: Partial<ModeConfig> = {}) {
   const preset = gameModes[mode]
   const mutation = mode === 'mutator' ? mutators[(Math.max(1, round) - 1) % mutators.length] : undefined
   const rules = { ...base, ...preset.rules, ...mutation?.rules, ...overrides }
   if (mode === 'ricochet' && base.bounces !== defaults.bounces && overrides.bounces === undefined) rules.bounces = base.bounces
   if (mode === 'boss') rules.friendlyFire = false
-  return { mode, rules, modeConfig: { ...preset.modeConfig, ...mutation?.config, ...config },
+  return { mode, rules, modeConfig: { ...preset.modeConfig, ...config, ...mutation?.config, ...modeOverrides },
     mutatorName: mutation?.name, mutatorSummary: mutation?.summary }
 }
 

@@ -67,6 +67,7 @@ export function validateConfig(config: LeagueConfig) {
   validateParams(config.rules, defaults)
   if (Object.keys(defaults).some(key => !Object.hasOwn(config.rules, key))) throw new RangeError('规则字段不完整')
   if (config.modeConfig !== undefined) validateParams(config.modeConfig, modeDefaults)
+  if (config.modeOverrides !== undefined) validateParams(config.modeOverrides, modeDefaults)
   if (config.ruleOverrides !== undefined) validateParams(config.ruleOverrides, defaults)
   return config
 }
@@ -81,6 +82,7 @@ export function initLeague(directory = seasons) {
   return config
 }
 
+// 续跑时保留 manualGate 的缺省状态，由存档决定是否需要逐阶段放行。
 export type Options = SeasonPlan & {
   season: string
   resume?: boolean
@@ -108,8 +110,8 @@ export function selectConfig(options: Options, directory = seasons) {
 export function nextRoundConfig(start: LeagueConfig, options: Options, directory: string) {
   const file = join(dirname(directory), 'config.json')
   const saved = existsSync(file) ? validateConfig(JSON.parse(readFileSync(file, 'utf8'))) : start
-  const { mode, modeConfig, rules, ruleOverrides, mapIndices, maxTicks, matches } = saved
-  return applyOptions({ ...start, mode, modeConfig, rules, ruleOverrides, mapIndices, maxTicks, matches }, options)
+  const { mode, modeConfig, modeOverrides, rules, ruleOverrides, mapIndices, maxTicks, matches } = saved
+  return applyOptions({ ...start, mode, modeConfig, modeOverrides, rules, ruleOverrides, mapIndices, maxTicks, matches }, options)
 }
 
 function applyOptions(config: LeagueConfig, options: Options) {
@@ -123,7 +125,7 @@ function applyOptions(config: LeagueConfig, options: Options) {
   }
   if (options.modeConfig !== undefined) {
     validateParams(options.modeConfig, modeDefaults)
-    config.modeConfig = { ...config.modeConfig, ...options.modeConfig }
+    config.modeOverrides = { ...config.modeOverrides, ...options.modeConfig }
   }
   validateConfig(config)
   if ((config.schedule?.length ? config.schedule.includes('boss') : config.mode === 'boss') && config.competitors.length < 2) throw new RangeError('泰坦讨伐至少需要两辆车')

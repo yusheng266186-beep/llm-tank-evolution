@@ -10,7 +10,7 @@ async function main() {
   const [command, ...args] = process.argv.slice(2)
   const { values } = parseArgs({
     args, options: {
-      schedule: { type: 'string' }, resume: { type: 'boolean' },
+      schedule: { type: 'string' }, resume: { type: 'boolean' }, 'manual-gate': { type: 'boolean' },
       season: { type: 'string' }, rounds: { type: 'string' }, matches: { type: 'string' },
       agents: { type: 'string' }, mode: { type: 'string' }, mock: { type: 'boolean' },
     },
@@ -46,7 +46,7 @@ async function main() {
         mode: values.mode as GameMode | undefined,
         rounds: positive(Number(values.rounds ?? Math.max(1, (schedule?.length ?? 0) - 1)), 'rounds'),
         matches: values.matches === undefined ? undefined : Number(values.matches),
-        agents, schedule, signal: controller.signal, resume: values.resume,
+        agents, schedule, signal: controller.signal, resume: values.resume, manualGate: values['manual-gate'],
         evalOnly: command === 'eval', mock: command === 'run' && !!values.mock,
       })
       break

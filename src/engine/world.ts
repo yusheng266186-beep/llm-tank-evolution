@@ -179,6 +179,8 @@ function drive(w: World, t: Tank, cmd: Command, rules: SandboxRules) {
   t.angle = (t.angle + (cmd.turn ?? 0) * DT * physics.chassisTurnRate) % (2 * Math.PI)
   const max = physics.turretTurnRate * DT
   t.turretAngle += cmd.aimAngle === undefined ? (cmd.turretTurn ?? 0) * max : clamp(angleDiff(cmd.aimAngle, t.turretAngle), -max, max)
+  t.turretAngle = angleDiff(t.turretAngle, 0)
+  if (t.turretAngle === -Math.PI) t.turretAngle = Math.PI
   const { x, y } = t
   shift(w, t, Math.cos(t.angle) * speed * DT, Math.sin(t.angle) * speed * DT)
   t.vx = (t.x - x) / DT
@@ -255,15 +257,22 @@ function advanceBullet(w: World, b: Bullet, rules: SandboxRules) {
     }
     // 将车心投影到本段弹道，擦过圆周时也能命中。
     const dx = x - b.x, dy = y - b.y
-    b.x = x
-    b.y = y
+    let target: Tank | undefined, nearest = Infinity
     for (const t of w.tanks) {
       if (!t.hp || t.id === b.owner || ((w.mode === 'boss' || !rules.friendlyFire) && t.team === b.team)) continue
-      const u = clamp(((x - t.x) * dx + (y - t.y) * dy) / (dx * dx + dy * dy), 0, 1)
-      if (Math.hypot(x - u * dx - t.x, y - u * dy - t.y) <= t.radius + physics.bulletRadius) {
-        hurt(w, t, b.damage, b)
-        return false
+      const u = ((t.x - b.x) * dx + (t.y - b.y) * dy) / (dx * dx + dy * dy)
+      if (u >= nearest) continue
+      const along = clamp(u, 0, 1)
+      if (Math.hypot(b.x + along * dx - t.x, b.y + along * dy - t.y) <= t.radius + physics.bulletRadius) {
+        target = t
+        nearest = u
       }
+    }
+    b.x = x
+    b.y = y
+    if (target) {
+      hurt(w, target, b.damage, b)
+      return false
     }
   }
   return b.life > 0
@@ -289,7 +298,7 @@ export function step(w: World, rules: SandboxRules, commands: Map<number, Comman
     const t = alive[i]
     for (let j = 0; j < i; j++) {
       const b = alive[j], d = distance(t, b)
-      if (d >= t.radius + b.radius) continue
+      if (t.hp <= 0 || b.hp <= 0 || d >= t.radius + b.radius) continue
       const force = (t.radius + b.radius - d) * physics.separation
       const dx = d ? (t.x - b.x) / d * force : force, dy = d ? (t.y - b.y) / d * force : 0
       shift(w, t, dx, dy)
@@ -306,13 +315,29 @@ export function step(w: World, rules: SandboxRules, commands: Map<number, Comman
       w.effects.push({ tick: w.tick, x: t.x, y: t.y, kind: 'pickup', item: p.type, heal: t.hp - before })
       return false
     })
-    if (w.zone.active && distance(w.zone, t) > w.zone.radius) hurt(w, t, w.modeConfig.zoneDamagePerSec * DT)
+  }
+  if (w.zone.active) for (const t of alive) {
+    if (t.hp > 0 && distance(w.zone, t) > w.zone.radius) hurt(w, t, w.modeConfig.zoneDamagePerSec * DT)
   }
   w.bullets = w.bullets.filter(b => advanceBullet(w, b, rules))
   if (w.hill.active) updateHill(w, rules)
   w.tracks = w.tracks.filter(p => (w.tick - p.tick) * DT < 4.5)
-  if (rules.autoPickups && w.tick % (physics.pickupIntervalSec / DT) === 0) {
-    const p = landing(w, { x: Math.random() * WIDTH, y: Math.random() * HEIGHT })
+  const pickupInterval = Math.max(1, Math.round(physics.pickupIntervalSec / DT))
+  if (rules.autoPickups && w.tick % pickupInterval === 0 && w.pickups.length < physics.maxPickups) {
+    const zone = w.zone
+    let p: Point | undefined
+    if (zone.active) {
+      // 落点修正可能把道具移出圈，重试后仍无空位则跳过本次投放。
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const r = Math.sqrt(Math.random()) * Math.max(0, zone.radius - 20)
+        const angle = Math.random() * Math.PI * 2
+        const spot = landing(w, { x: zone.x + r * Math.cos(angle), y: zone.y + r * Math.sin(angle) })
+        if (spot && distance(spot, zone) <= zone.radius) {
+          p = spot
+          break
+        }
+      }
+    } else p = landing(w, { x: Math.random() * WIDTH, y: Math.random() * HEIGHT })
     if (p) dropItem(w, (['heal', 'rapid', 'shield'] as const)[Math.floor(Math.random() * 3)], p)
   }
 }
@@ -349,21 +374,55 @@ export function hillWon(w: World) {
 }
 
 // 网页和联赛共用胜负顺序。联军全员共享胜场，限时双方仍在则平局。
-export function outcome(w: World, survival: (t: Tank) => number = () => 0) {
+export function outcome(w: World, survival: (t: Tank) => number = () => 0, rules?: SandboxRules) {
   const live = w.tanks.filter(t => t.hp > 0)
   const boss = w.mode === 'boss'
   const byScore = w.hill.active && (hillWon(w) || (w.scenario.maxTicks > 0 && w.tick >= w.scenario.maxTicks))
-  const winningTeam = boss && new Set(live.map(t => t.team)).size === 1 ? live[0].team : null
+  const teams = rules ? teamCount(w, rules, live) : new Set(live.map(t => t.team)).size
+  const winningTeam = teams === 1 ? live[0].team : null
   const compare = (a: Tank, b: Tank) => {
-    if (boss) return Number(b.team === winningTeam) - Number(a.team === winningTeam)
     const alive = Number(b.hp > 0) - Number(a.hp > 0)
     const strength = b.kills - a.kills || b.hp - a.hp
+    if (boss) return Number(b.team === winningTeam) - Number(a.team === winningTeam)
+      || alive || strength || survival(b) - survival(a)
     if (byScore) return b.hillScore - a.hillScore || alive || strength
     return alive || (a.hp ? strength : survival(b) - survival(a))
   }
   const sorted = [...w.tanks].sort(compare)
-  const tie = sorted[1] && sorted[0].botId !== sorted[1].botId && compare(sorted[0], sorted[1]) === 0
-  const winners = boss ? w.tanks.filter(t => t.team === winningTeam)
-    : (byScore || live.length) && !tie ? sorted.slice(0, 1) : []
-  return { winners, sorted, compare }
+  let winners = live.length && teams === 1 ? live : []
+  if (boss) winners = w.tanks.filter(t => t.team === winningTeam)
+  else if (byScore) {
+    const first = sorted[0]
+    const tie = sorted.some(t => t.botId !== first.botId && t.hillScore === first.hillScore)
+    winners = first && !tie ? [first] : []
+  }
+  return { winners, sorted, compare, live }
+}
+
+// 并列平分占用名次的基础分。只有独占第一的胜者能拿到额外的吃鸡分。
+export function placements(w: World, { sorted, compare, winners }: ReturnType<typeof outcome>) {
+  const rows: { tank: Tank; rank: number; points: number }[] = []
+  for (let i = 0; i < sorted.length;) {
+    let end = i + 1
+    while (end < sorted.length && compare(sorted[i], sorted[end]) === 0) end++
+    const bonus = i === 0 && end === 1 && winners.includes(sorted[0])
+    const base = sorted.length - 1 - (i + end - 1) / 2 + Number(bonus)
+    for (const tank of sorted.slice(i, end)) {
+      const points = w.mode === 'boss'
+        ? tank.kills + (winners.includes(tank) ? (tank.role === 'boss' ? sorted.length : 2 + Number(tank.hp > 0)) : 0)
+        : tank.kills + base
+      rows.push({ tank, rank: i + 1, points })
+    }
+    i = end
+  }
+  return rows
+}
+
+export function resultText(winners: Tank[], survivors: number) {
+  if (winners.length) return winners.map(t => t.name).join('、') + ' 获胜'
+  return survivors ? `超时仍有 ${survivors} 车存活 · 本局平局（无胜者）` : '全员阵亡 · 本局平局'
+}
+
+export function shortDraw(survivors: number) {
+  return survivors ? `超时余 ${survivors} 车 · 平局无胜者` : '全灭平局'
 }

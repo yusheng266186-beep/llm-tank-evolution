@@ -4,12 +4,13 @@ import {
 import { dirname, join } from 'node:path'
 import { acquireLock, archiveRoot, checkId, nextRoundConfig, positive, replace, seasons, selectConfig, validateConfig, type Options } from './config'
 import type { LiveHub } from './liveHub'
+import { shortDraw } from '../src/engine/world'
 import type { Bot } from '../src/engine/types'
 import { runRoundMatches, type MatchProgress } from './headless'
 import type { runAdapter } from './adapters'
 import { iterate } from './iteration'
 import { buildFeedbackPrompt, percent, rivalFacts, roundEnvironment, scoring, trend } from './telemetry'
-import type { AgentArchive, LeagueConfig, RoundSummary, RoundTelemetry, Season } from './types'
+import type { AgentArchive, ApprovalGate, LeagueConfig, RoundSummary, RoundTelemetry, Season } from './types'
 
 export { initLeague, leagueId, positive } from './config'
 
@@ -33,7 +34,7 @@ function saveRound(dir: string, season: Season, summary: RoundSummary) {
     const change = trend(m, previous?.metrics.find(p => p.botId === m.botId))
     return `| ${m.rank} | ${m.botId} | ${m.points} | ${m.wins} | ${m.kills}/${m.deaths} | ${percent(m.hitRate)} | ${m.avgSurvivalSec} | ${percent(m.stuckRatio)} | ${m.timeouts}/${m.errors.length} | ${change} |`
   })
-  const results = matches.map(m => `${m.mapName}（${m.durationTicks} 帧）${m.winnerBotIds.join('、') || '平局'}`)
+  const results = matches.map(m => `${m.mapName}（${m.durationTicks} 帧）${m.winnerBotIds.join('、') || shortDraw(m.standings.filter(t => t.hp > 0).length)}`)
   const facts = metrics.map(m => `${m.botId} ${m.points} 分 ${m.wins} 胜 ${m.kills} 杀`).join('，')
   const changes = iterations.map(i => `- [${i.botId}](agents/${i.botId}/reflection.md) · ${i.fallback ? '回退：' + i.error : i.changed ? '已更新' : '无变化'}`)
   const heading = title(summary)
@@ -74,7 +75,8 @@ export function runSeason(options: Options, directory = seasons, hub?: LiveHub, 
     const prior = saved.rounds.at(-1)
     const legacy = { ...options, mock: saved.config.competitors.every(c => c.adapter === 'mock'),
       rounds: Math.max(options.rounds, prior?.round ?? 0, 1), matches: saved.config.matches, mode: saved.config.mode }
-    options = { ...(saved.plan ?? legacy), season: id, resume: true }
+    options = { ...(saved.plan ?? legacy), season: id, resume: true,
+      manualGate: options.manualGate ?? saved.plan?.manualGate ?? false }
     positive(options.rounds, 'rounds')
   } else if (existsSync(dir)) throw new RangeError(`赛季 ${id} 已存在，请使用新的赛季 ID 或 --resume`)
   const config = saved?.config ?? selectConfig(options, directory)
@@ -133,7 +135,9 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
   const { season: id, resume: _resume, agents: _agents, signal: _signal, ...plan } = options
   const directory = dirname(dir)
   const competitorDir = (id: string) => join(dirname(directory), 'competitors', id)
-  const season: Season = saved ?? { id, config, plan, createdAt: new Date().toISOString(), rounds: [] }
+  const season: Season = saved ?? { id, config, createdAt: new Date().toISOString(), rounds: [] }
+  const approvedGate = saved?.awaiting
+  season.plan = { ...plan, manualGate: plan.manualGate ?? false }
   const lastRound = season.rounds.at(-1)
   const startFile = join(dir, 'start.json')
   const initial = saved && existsSync(startFile) ? load<{ code: string; notes: string }[]>(startFile)
@@ -157,9 +161,17 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
     for (const match of r.matches) hub?.result(match, true, r)
     for (const msg of [...(r.battleChatter ?? []), ...(r.lounge ?? [])]) hub?.message(msg, r.round)
   }
+  delete season.awaiting
   delete season.stoppedAt
   replace(join(dir, 'season.json'), json(season))
   console.log(`${saved ? '续跑' : '赛季'} ${id} · ${config.schedule?.join(' → ') || config.mode} · ${bots.length} 车 · 每轮 ${config.matches} 局${options.mock ? ' · 本地模拟' : ''}`)
+  function pause(round: number, stage: ApprovalGate['stage'], reason: string) {
+    season.awaiting = { round, stage, reason, pausedAt: new Date().toISOString() }
+    replace(join(dir, 'season.json'), json(season))
+    hub?.update({ awaiting: season.awaiting })
+    console.log(reason)
+  }
+
   const last = options.evalOnly ? 1 : options.rounds + 1
   const first = lastRound ? lastRound.round + 1 : options.evalOnly ? 1 : 0
   try {
@@ -173,8 +185,8 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
       const previous = season.rounds.at(-1)
       const frozen = join(path, 'settings.json')
       if (existsSync(frozen)) {
-        const { mode, rules, ruleOverrides, modeConfig, mapIndices, maxTicks, matches } = load<LeagueConfig>(frozen)
-        config = validateConfig({ ...season.config, mode, rules, ruleOverrides, modeConfig, mapIndices, maxTicks, matches })
+        const { mode, rules, ruleOverrides, modeConfig, modeOverrides, mapIndices, maxTicks, matches } = load<LeagueConfig>(frozen)
+        config = validateConfig({ ...season.config, mode, rules, ruleOverrides, modeConfig, modeOverrides, mapIndices, maxTicks, matches })
       } else {
         if (previous) config = nextRoundConfig(season.config, options, directory)
         replace(frozen, json(config))
@@ -229,11 +241,14 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
       const lounge = join(path, 'lounge.json')
       if (archived && existsSync(lounge)) data.lounge = load(lounge)
       if (archived) for (const msg of data.lounge) hub?.message(msg, round)
-      if (!archived) {
-        replace(telemetry, json(data))
-        replace(lounge, json(data.lounge))
-      }
+      if (!archived) replace(telemetry, json(data))
+      if (!archived || !existsSync(lounge)) replace(lounge, json(data.lounge))
       rmSync(progressFile, { force: true })
+      signal?.throwIfAborted()
+      const approved = approvedGate?.round === round && approvedGate.stage === 'evolution'
+      if (plan.manualGate && upgrade && round > 0 && !approved) {
+        return pause(round, 'evolution', `第 ${round} 轮对战已完赛，等待人工审阅战况后放行大模型复盘`)
+      }
       const iterations: RoundSummary['iterations'] = []
       if (!upgrade) {
         for (const bot of bots) {
@@ -291,6 +306,10 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
         ...summary, folder, phase, iterations,
         playedVersion: options.evalOnly || !round ? null : round, outputVersion: upgrade ? round + 1 : null,
       })
+      // 包括第 0 轮生成 v1 后的首次开赛，以及进化完成后的终局验证。
+      if (plan.manualGate && round < last) {
+        return pause(round + 1, 'next_round', `第 ${round} 轮已归档，等待人工审阅后放行开打第 ${round + 1} 轮`)
+      }
     }
   } catch (error) {
     season.stoppedAt = new Date().toISOString()
@@ -312,7 +331,11 @@ export function printStatus(id?: string) {
     if (!existsSync(path)) throw new Error('找不到赛季：' + name)
     const s: Season = JSON.parse(read(path))
     const bots = s.config.competitors.map(c => c.id)
-    console.log(`赛季 ${s.id} · ${s.stoppedAt ? '已停止' : s.finishedAt ? '已完成' : '尚未完成'} · ${s.rounds.flatMap(r => r.matches).length} 局`)
+    const count = s.rounds.flatMap(r => r.matches).length
+    const pending = s.awaiting?.stage === 'evolution'
+      ? load<RoundTelemetry>(join(seasons, name, roundFolder(s.awaiting.round), 'telemetry.json')).matches.length : 0
+    console.log(`赛季 ${s.id} · ${s.awaiting ? '待审批暂停' : s.stoppedAt ? '已停止' : s.finishedAt ? '已完成' : '尚未完成'} · ${count + pending} 局`)
+    if (s.awaiting) console.log(`${s.awaiting.reason}（${s.awaiting.stage} · ${s.awaiting.pausedAt}）`)
     console.log(['轮次（名次/积分/胜/杀）', ...bots, '回退'].join(' | '))
     for (const r of s.rounds) {
       const scores = bots.map(bot => {

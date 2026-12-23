@@ -7,15 +7,38 @@ import type { Compilation, LiveState } from '../../server/liveHub'
 import type { AgentArchive, DoctorResult, LeagueConfig, ReplayData } from '../../server/types'
 import { displaySpeech, emptyStream } from '../botStream'
 import { gameModes, type GameMode } from '../engine/types'
+import { shortDraw } from '../engine/world'
 import { clock } from '../game'
 import { archivePath, deltaText, leagueRequest, modeLabels, thinkingLabel, useArchive } from '../league'
-import { livePhaseLabel as phase, liveStatuses as statuses, type LiveFeed, type LiveFocus } from '../liveStream'
+import { approvalLabel, livePhaseLabel as phase, liveStatuses as statuses, type LiveFeed, type LiveFocus } from '../liveStream'
 import { Led, Signal } from './Signal'
 import { Patch } from './ArchiveText'
 import { Portrait } from './BotDrawer'
 import { Chronicle } from './Chronicle'
 import { Offline } from './Observatory'
 import { Playback } from './ReplayPlayer'
+
+export function ApprovalBanner({ live }: { live: LiveState }) {
+  const [submitted, setSubmitted] = useState<string>()
+  const [error, setError] = useState('')
+  if (live.status !== 'waiting_approval' || !live.awaiting) return null
+  const gate = live.awaiting
+  async function approve() {
+    setSubmitted(gate.pausedAt)
+    setError('')
+    try {
+      await leagueRequest('/live/resume', { method: 'POST', body: JSON.stringify({ season: live.seasonId }) })
+    } catch (err) {
+      setError(String(err))
+      setSubmitted(undefined)
+    }
+  }
+  return <section className="approval-banner" aria-label="阶段审批">
+    <span>{gate.reason}</span>
+    <button className="primary" disabled={submitted === gate.pausedAt} onClick={approve}>{approvalLabel(gate)}</button>
+    {error && <span role="alert">{error}</span>}
+  </section>
+}
 
 const championship: GameMode[] = ['ffa', 'ffa', 'ricochet', 'boss', 'mutator', 'ffa']
 const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAgents }: {
@@ -30,6 +53,7 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
   useEffect(() => () => doctor?.abort(), [doctor])
   const [matches, setMatches] = useState(String(initial.matches))
   const [mock, setMock] = useState(true)
+  const [manualGate, setManualGate] = useState(false)
   const [open, setOpen] = useState(!running)
   useEffect(() => { if (running) setOpen(false) }, [running])
   const [dirty, setDirty] = useState(false)
@@ -96,7 +120,7 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
         if (task === 'save') setMessage('选手配置已保存')
       }
       if (task === 'start') {
-        await leagueRequest('/live/start', { method: 'POST', body: JSON.stringify({ mode, schedule, rounds, matches: +matches, agents, mock }) })
+        await leagueRequest('/live/start', { method: 'POST', body: JSON.stringify({ mode, schedule, rounds, matches: +matches, agents, mock, manualGate }) })
         setOpen(false)
       }
       if (task === 'stop') await leagueRequest('/live/stop', { method: 'POST' })
@@ -137,6 +161,9 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
         <label>运行方式<select value={mock ? 'mock' : 'cli'} onChange={e => { setMock(e.target.value === 'mock'); setHealth([]) }}>
           <option value="mock">本地模拟演练</option><option value="cli">真实 CLI 联赛</option>
         </select></label>
+        <label className="gate-option"><input type="checkbox" checked={manualGate} onChange={e => setManualGate(e.target.checked)}/>
+          每阶段完成后暂停（人工审阅放行）
+        </label>
       </div>
       <div className="presets" role="group" aria-label="快捷阵容">
         {presets.map(({ label, seats }) => <button key={label} disabled={!seats.length}
@@ -213,7 +240,7 @@ type Destination = { folder: string; agent?: string; match?: number; matches: nu
 type Inspect = (destination: Destination) => void
 function CompileBadge({ result, inspect, name }: { result: Compilation; inspect: Inspect; name: string }) {
   return <div className={'compile-badge' + (result.fallback ? ' fallback' : '')} title={result.error}>
-    <span>{name} · {result.fallback ? '编译异常 · 回退上版' : '编译通过 · 进入下一轮'}</span>
+    <span>{name} · {result.fallback ? '编译异常 · 回退上版' : '编译通过 · 已归档'}</span>
     <button onClick={() => inspect({ folder: result.folder, agent: result.botId, matches: result.matches })}><FileDiff/>代码 Diff</button>
     {!!result.matches && <button onClick={() => inspect({ folder: result.folder, match: 1, matches: result.matches })}><Film/>本轮录像</button>}
     {result.error && <small>{result.error}</small>}
@@ -238,7 +265,9 @@ const Channel = memo(function Channel({ live, inspect }: { live: LiveState; insp
             name={label + ' · ' + nameOf(live, entry.result.botId)}/>
           const winners = entry.type === 'match' && entry.winners.map(id => nameOf(live, id)).join('、')
           return <div className="bulletin" key={index}><Radio/>{label} · {entry.type === 'match'
-            ? '第 ' + entry.matchIndex + ' 局 · ' + entry.map + ' · ' + (winners ? winners + ' 获胜' : '平局')
+            ? '第 ' + entry.matchIndex + ' 局 · ' + entry.map + ' · ' + (winners ? winners + ' 获胜' :
+              shortDraw(entry.survivors ?? live.replays.find(r => r.round === entry.round && r.matchIndex === entry.matchIndex)
+                ?.standings.filter(t => t.hp > 0).length ?? 0))
             : [entry.mutation && '突变 · ' + entry.mutation, deltaText(entry.delta)].filter(Boolean).join(' · ')}</div>
         }
         return <article className="chat" key={index}>
@@ -365,9 +394,10 @@ function Stage({ live: s, focus, error, initial, onOpenArena }: LiveView & {
           {s.environment?.mutatorName && <span className="badge" title={s.environment.mutatorSummary}>{s.environment.mutatorName}</span>}
           <span>{s.mock ? '本地演练' : '真实 CLI'} · {s.rounds} 轮</span>
           <code>{s.seasonId}</code>
-          {(s.running || s.replays.length > 0) && <button className="outline studio-arena-btn" onClick={onOpenArena}><Tv/>大屏实况转播</button>}
+          {(s.running || s.awaiting || s.replays.length > 0) && <button className="outline studio-arena-btn" onClick={onOpenArena}><Tv/>大屏实况转播</button>}
         </>}
         <small>{error || '直播信号已连接'}</small>
+        <ApprovalBanner live={s}/>
       </div>
       {s.error && <p className="agent-alert" role="alert">{s.error}</p>}
       <aside className="live-scores">

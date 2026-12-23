@@ -21,16 +21,20 @@ export function zoneBrief(config: ModeConfig, maxTicks?: number) {
   const initial = Math.hypot(WIDTH, HEIGHT) / 2
   const duration = maxTicks && maxTicks * DT
   const end = duration ? Math.max(physics.zoneMinRadius, initial - duration * config.zoneShrinkRate) : undefined
+  const reachSec = config.zoneShrinkRate > 0 ? (initial - physics.zoneMinRadius) / config.zoneShrinkRate : Infinity
+  const closing = duration && duration > reachSec
+    ? `约 ${reachSec.toFixed(1)} 秒收紧至最低半径 ${physics.zoneMinRadius}px（直径 ${2 * physics.zoneMinRadius}px），随后约 ${(duration - reachSec).toFixed(1)} 秒极限贴脸决战`
+    : `最低 ${physics.zoneMinRadius}px`
   const rate = maxTicks ? config.zoneShrinkRate : 'modeConfig.zoneShrinkRate（默认 ' + config.zoneShrinkRate + '）'
   const damage = maxTicks ? config.zoneDamagePerSec : 'modeConfig.zoneDamagePerSec（默认 ' + config.zoneDamagePerSec + '）'
-  return `安全区中心固定在 (${WIDTH / 2}, ${HEIGHT / 2})，初始半径 ${initial.toFixed(1)}px。shrinking=true 时从第 1 帧（开局 0 秒）立刻以 ${rate} px/s 连续缩圈，最低 ${physics.zoneMinRadius}px${end === undefined ? '' : `，打满时半径 ${end.toFixed(1)}px`}。车心出圈后每帧持续扣血（${damage} 点/秒），无视护盾。`
+  return `安全区中心固定在 (${WIDTH / 2}, ${HEIGHT / 2})，初始半径 ${initial.toFixed(1)}px。shrinking=true 时从第 1 帧（开局 0 秒）立刻以 ${rate} px/s 连续缩圈，${closing}${end === undefined ? '' : `，打满时半径 ${end.toFixed(1)}px`}。车心出圈后每帧持续扣血（${damage} 点/秒），无视护盾。`
 }
 
 export function pickupBrief(mode?: GameMode) {
   const [heal, shield, rapid] = startingItems(mode ?? 'ffa')
   const pos = (p: typeof heal) => `(${p.x}, ${p.y})`
   const boss = mode ? '' : `（泰坦模式改在 ${pos(startingItems('boss')[0])}）`
-  return `开局第 0 帧投放 3 个道具，维修包 ${pos(heal)}${boss}、护盾 ${pos(shield)}、极速 ${pos(rapid)}。此后每 ${physics.pickupIntervalSec} 秒随机补刷 1 个。`
+  return `开局第 0 帧投放 3 个道具，维修包 ${pos(heal)}${boss}、护盾 ${pos(shield)}、极速 ${pos(rapid)}。此后每 ${physics.pickupIntervalSec} 秒尝试随机补刷 1 个。缩圈开启时补刷只落在当前安全区内，场上最多同时保留 ${physics.maxPickups} 个道具。`
 }
 
 export const controllerSpec = `入口 think(state, memory)，每秒调用 60 次。memory 每辆车独享，每局重置。state 是当帧快照。
@@ -41,7 +45,8 @@ self、enemies[]（视野内存活敌人）、allies[]（全部存活队友，�
 bullets[] 含 x,y,vx,vy,owner(车id),botId,team,bounces(已反弹次数),maxBounces,damage(当前伤害),life。炮弹不伤发射者。pickups[] 有 x,y,type(heal 按最大血量维修40%、rapid 缩短冷却至50%持续8秒、shield 抵挡一发且不叠加)。炮弹和道具按视野可见。车心距道具不超过自身半径 + ${physics.pickupRadius}px 时拾取。
 zone{active,x,y,radius} 给出当前安全区。hill{active,x,y,radius,ownerBotId,ownerTeam,contested,scores(按botId),targetScore,nextShiftTick} 给出据点状态。
 rules 有 maxHp,tankSpeed,bulletSpeed,cooldown,damage,bounces,shrinking,vision(0全图),autoPickups,friendlyFire(同模型友伤),timeout(单帧毫秒)。
-mode 和 modeConfig 决定专属机制。constants 含固定物理常量和 modeConfig 全部字段。
+mode 和 modeConfig 决定专属机制。constants 含固定物理常量（如 maxPickups=${physics.maxPickups}）和 modeConfig 全部字段。默认 zoneShrinkRate=${modeDefaults.zoneShrinkRate}、zoneDamagePerSec=${modeDefaults.zoneDamagePerSec}，以当局配置为准。
+ffa、ricochet、mutator 仅清场成为唯一存活方才记 1 胜。超时多方存活或全灭均平局，无人加胜场。koth 达标或提前清场获胜，限时据点分唯一领先者胜。上述模式 N 车第 k 名得 N-k 分，并列平分占用名次分，只有独占首名的胜者额外 +1 得 N 分，每击杀 +1。boss 须全灭敌方且己方有人存活才胜。
 每帧检查 rulesVersion。rulesDelta 是最近一次变化的 [{key,from,to}]。首帧和版本变化时根据实际 rules、constants、modeConfig 与地形重新计算射程、提前量、避险和占点时机，清除过期路径。以当帧值为准。
 返回 {move,turn,aimAngle,fire,say}。move 前进/负值倒车，turn 底盘转向，均为 [-1,1]。aimAngle 是炮塔世界角，也可省略它改用 turretTurn ∈ [-1,1]。fire 为布尔值，say 可选，限24字。
 考虑避墙脱困、预判弹道、拾取道具、躲弹和安全区。`
@@ -50,7 +55,7 @@ export const prompt = `为 2D 坦克混战写一个 JavaScript 控制器，只�
 ${controllerSpec}
 ${zoneBrief(modeDefaults)}shrinking=false 时不缩圈，也没有圈伤。
 rules.autoPickups=true 时，${pickupBrief()}自绘地图上落点被墙挡住时跳过该道具。
-ffa 自由混战各自为战。boss 泰坦 team=boss，默认血量×3.2、伤害×1.35、半径24，开局有盾并每14秒补盾。联军 role=hunter,team=hunters，免友伤，击毁泰坦共享胜利。koth 山丘之王，车心独占据点每秒默认10分，多方争夺停分，达100即胜，限时依次比较据点分、存活、击杀、血量。ricochet 弹射暗室，默认3次反弹，伤害=基础伤害×(1+bounces×ricochetDamageBonus)，默认加成0.35。mutator 每轮按预设改变参数。
+ffa 自由混战各自为战。boss 泰坦 team=boss，默认血量×3.2、伤害×1.35、半径24，开局有盾并每14秒补盾。联军 role=hunter,team=hunters，免友伤，击毁泰坦共享胜利。koth 山丘之王，车心独占据点每秒默认10分，多方争夺停分，达100即胜，限时据点分并列第一则平局。ricochet 弹射暗室，默认3次反弹，伤害=基础伤害×(1+bounces×ricochetDamageBonus)，默认加成0.35。mutator 每轮按预设改变参数。
 constants 默认值 ${JSON.stringify({...physics, ...modeDefaults})}
 参考模板如下：
 ${template}`

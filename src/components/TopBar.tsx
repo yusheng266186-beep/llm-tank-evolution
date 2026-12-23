@@ -120,6 +120,8 @@ const settings = [
   ['bossShieldRegenSec', '护盾再生', 1, 60, 1, ' 秒'],
   ['targetScore', '据点目标分', 10, 500, 5, ' 分'],
   ['hillShiftSec', '据点转移', 5, 60, 1, ' 秒'],
+  ['zoneShrinkRate', '缩圈速度', 0, 30, 1, ' px/s'],
+  ['zoneDamagePerSec', '圈外伤害', 0, 50, 1, ' 点/秒'],
   ['ricochetDamageBonus', '每次反弹增伤', 0, 2, .05, '×'],
 ] as const
 const flags = [['shrinking', '安全区缩圈'], ['autoPickups', '道具自动刷新'], ['friendlyFire', '同模型友伤']] as const
@@ -141,7 +143,9 @@ export function RulesPopover({ game, refresh, close }: { game: Game; refresh: ()
       {!!rulesDelta.length && <small>最近变更 · {deltaText(rulesDelta)}</small>}
     </div>
     {settings.map(([key, title, min, max, step, unit]) => {
-      if (key.startsWith('boss') ? mode !== 'boss' : key !== 'ricochetDamageBonus' && mode !== 'koth') return null
+      if (key.startsWith('boss') && mode !== 'boss') return null
+      if ((key === 'targetScore' || key === 'hillShiftSec') && mode !== 'koth') return null
+      if (key.startsWith('zone') && !rules.shrinking && mode !== 'mutator') return null
       return <label className="mode-param" key={key}>
         {title}
         <input type="range" min={min} max={max} step={step} aria-label={title} value={modeConfig[key]}

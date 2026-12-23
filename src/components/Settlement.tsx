@@ -41,7 +41,7 @@ export function MatchSettlementOverlay({ game, refresh, openLeaderboard }: Match
       <div className="settlement-body">
         {mvp && <aside className="mvp-panel" style={{ '--accent': mvp.color } as React.CSSProperties}>
           <div className="mvp-badge">
-            <Crown/><span>{s.winners.length > 1 ? '联军核心 MVP' : s.winners.length ? '本局冠军 MVP' : '最高战力'}</span>
+            <Crown/><span>{s.winners.length > 1 ? '联军核心 MVP' : s.winners.length ? '本局冠军 MVP' : '平局 · 名次领先'}</span>
             {mvp.badge && <b>{mvp.badge}</b>}
           </div>
           <div className="mvp-portrait">
@@ -174,7 +174,7 @@ export function SeriesPodiumOverlay({ game, refresh }: { game: Game; refresh: ()
         <div>
           <span className="settlement-kicker">CHAMPIONSHIP PODIUM · 5 局测分终局</span>
           <h2><Trophy/>锦标赛荣耀领奖台</h2>
-          <p>共 5 局轮换出生点实战统计 · 总积分 = 名次分 + 击杀分</p>
+          <p>共 5 局轮换出生点 · {game.mode === 'boss' ? '阵营胜利分 + 击杀分' : '名次分 + 击杀分，独占首名且获胜再加 1 分'}</p>
         </div>
         <div className="settlement-actions">
           <button className="primary" onClick={() => { game.startSeries(); refresh() }}><RotateCcw/>再来 5 局</button>

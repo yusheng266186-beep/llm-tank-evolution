@@ -1,12 +1,12 @@
 import type { ServerResponse } from 'node:http'
 import type { Bot, GameMode, RuleChange } from '../src/engine/types'
 import { applyLiveChunk, emptyStream, outputFields } from '../src/botStream'
-import type { BattleChatter, LiveBotStream, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary, ThinkingInfo } from './types'
+import type { ApprovalGate, BattleChatter, LiveBotStream, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary, ThinkingInfo } from './types'
 
 export type Compilation = RoundSummary['iterations'][number] & { round: number; matches: number; folder: string }
 type Notice = { round: number } & (
   | { type: 'environment'; delta: RuleChange[]; mutation?: string }
-  | { type: 'match'; matchIndex: number; winners: string[]; map: string }
+  | { type: 'match'; matchIndex: number; winners: string[]; survivors: number; map: string }
   | { type: 'compile'; result: Compilation }
 )
 type Standing = { botId: string; matches: number; wins: number; points: number; kills: number }
@@ -26,7 +26,8 @@ export interface LiveReplayRef {
 export interface LiveState extends ThinkingInfo {
   fromCli?: boolean
   running: boolean
-  status: 'idle' | 'running' | 'stopping' | 'stopped' | 'finished' | 'failed'
+  awaiting?: ApprovalGate | null
+  status: 'idle' | 'waiting_approval' | 'running' | 'stopping' | 'stopped' | 'finished' | 'failed'
   seasonId: string | null
   mode: GameMode
   phase: RoundSummary['phase'] | 'idle'
@@ -116,6 +117,7 @@ export class LiveHub {
     let status: LiveState['status'] = 'finished'
     try {
       await work(signal)
+      if (this.state.awaiting) status = 'waiting_approval'
     } catch (error) {
       if (!signal.aborted) {
         status = 'failed'
@@ -186,10 +188,11 @@ export class LiveHub {
     const folder = meta?.folder ?? (this.state.phase === 'verification' ? 'verification' : 'rounds/round-' + String(round).padStart(2, '0'))
     // 恢复断点和实时推送共用一个局次标识，重复推送不能再次累加积分。
     if (replays.some(r => r.folder === folder && r.matchIndex === match.matchIndex)) return
+    const winnerBotIds = match.winnerBotIds ?? (match.winnerBotId ? [match.winnerBotId] : [])
     const replay = seasonId ? {
       seasonId, round, folder, mode: meta?.mode ?? this.state.mode, totalMatches: meta?.totalMatches ?? this.state.matches,
       matchIndex: match.matchIndex, mapIndex: match.mapIndex, mapName: match.mapName, durationTicks: match.durationTicks,
-      winnerBotIds: match.winnerBotIds, standings: match.standings,
+      winnerBotIds, standings: match.standings,
     } : undefined
     if (replay) replays.push(replay)
     for (const row of match.standings) {
@@ -201,12 +204,12 @@ export class LiveHub {
       total.matches++
       total.points += row.points
       total.kills += row.kills
-      total.wins += Number(match.winnerBotIds.includes(row.botId))
+      total.wins += Number(winnerBotIds.includes(row.botId))
     }
     standings.sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)
+    this.message({ type: 'match', round, map: match.mapName, survivors: match.standings.filter(t => t.hp > 0).length,
+      matchIndex: match.matchIndex, winners: winnerBotIds }, restore ? round : undefined)
     if (restore) return
-    this.message({ type: 'match', round: this.state.round, map: match.mapName,
-      matchIndex: match.matchIndex, winners: match.winnerBotIds })
     this.emit('match', { round, match, standings, replay })
   }
 }

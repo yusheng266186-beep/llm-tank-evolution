@@ -2,8 +2,10 @@ import { useState } from 'react'
 import {
   Archive, ChartLine, Download, Play, FileCode2, Film, FlaskConical, ListTree, RefreshCw, ServerOff, Trophy,
 } from 'lucide-react'
-import type { Season, SeasonSummary } from '../../server/types'
-import { leagueRequest, roundName, useArchive, versions } from '../league'
+import type { LiveState } from '../../server/liveHub'
+import type { RoundSummary, RoundTelemetry, Season, SeasonSummary } from '../../server/types'
+import { archivePath, leagueRequest, roundName, useArchive, versions } from '../league'
+import { approvalLabel } from '../liveStream'
 import { AgentInspector, type ArchiveActions } from './AgentInspector'
 import { EvolutionOverview } from './EvolutionOverview'
 import { ReplayPlayer } from './ReplayPlayer'
@@ -19,7 +21,8 @@ export function Offline({ error }: { error: string }) {
   </section>
 }
 
-export function Observatory({ copy, deploy }: ArchiveActions) {
+export function Observatory({ copy, deploy, live }: ArchiveActions & { live?: LiveState }) {
+  const [manualGate, setManualGate] = useState(false)
   const [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState('')
   const [folder, choose] = useState('')
@@ -27,19 +30,27 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [demoError, setDemoError] = useState('')
-  const refresh = revision ? '?refresh=' + revision : ''
+  const refresh = '?refresh=' + revision + '&status=' + encodeURIComponent(live?.awaiting?.pausedAt ?? live?.status ?? '')
   const list = useArchive<SeasonSummary[]>('/seasons' + refresh)
   const summary = list.data?.find(s => s.id === selected) ?? list.data?.[0]
   const path = summary ? '/seasons/' + encodeURIComponent(summary.id) : ''
   const detail = useArchive<{ season: Season; chronicle: string }>(path && path + refresh)
-  const season = detail.data?.season
-  const firstMatch = season?.rounds.find(r => r.matches.length)
-  const round = season?.rounds.find(r => r.folder === folder) ?? firstMatch ?? season?.rounds[0]
+  const saved = detail.data?.season
+  const gate = saved?.awaiting
+  // 审批前只有遥测和录像，临时展示本轮战绩，不提前归档或请求尚未生成的复盘。
+  const pendingFolder = gate?.stage === 'evolution' ? 'rounds/round-' + String(gate.round).padStart(2, '0') : ''
+  const review = useArchive<{ telemetry: RoundTelemetry }>(saved && pendingFolder ? archivePath(saved.id, pendingFolder, 'round') : '')
+  const pending: RoundSummary | undefined = review.data && { ...review.data.telemetry, folder: pendingFolder,
+    phase: 'evolution', playedVersion: review.data.telemetry.round, outputVersion: null, iterations: [] }
+  const season = saved && pending ? { ...saved, rounds: [...saved.rounds, pending] } : saved
+  const firstMatch = saved?.rounds.find(r => r.matches.length)
+  const round = season?.rounds.find(r => r.folder === folder) ?? pending ?? (gate && season?.rounds.at(-1)) ?? firstMatch ?? season?.rounds[0]
 
   function select(id: string) {
     setNotice('')
     setDemoError('')
     setSelected(id)
+    setManualGate(false)
     choose('')
     setView('演化总览')
   }
@@ -50,8 +61,10 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
     setDemoError('')
     try {
       if (resume) {
-        await leagueRequest('/live/resume', { method: 'POST', body: JSON.stringify({ season: season.id }) })
-        setNotice('已从断点续跑，可在实况直播间查看进度。')
+        await leagueRequest('/live/resume', { method: 'POST', body: JSON.stringify({
+          season: season.id, manualGate: !gate && manualGate ? true : undefined,
+        }) })
+        setNotice(gate ? '已放行，可在实况转播查看进度。' : '已从断点续跑，可在实况转播查看进度。')
         setRevision(n => n + 1)
       } else {
         const kit = await leagueRequest<{ path: string; highlights: number }>(path + '/export-video-kit', { method: 'POST' })
@@ -91,18 +104,25 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
       </select>
       {summary && <div className="season-info">
         <span className="badge">{summary.isMock ? '模拟赛' : '联赛'}</span>
-        <span>{summary.competitors.length} 车 · {summary.matchesCount} 局</span>
-        <span>{summary.stoppedAt ? '已停止' : summary.finishedAt ? '已归档' : '进行中'}</span>
+        <span>{summary.competitors.length} 车 · {summary.matchesCount + (pending?.matches.length ?? 0)} 局</span>
+        <span>{summary.awaiting ? '待审批暂停' : summary.stoppedAt ? '已停止' : summary.finishedAt ? '已归档' : '进行中'}</span>
       </div>}
       <button className="primary wide" onClick={generate} disabled={busy || !list.data}>
         <FlaskConical/>生成 3 轮模拟演示
       </button>
       {season && <div className="season-actions">
-        {!season.finishedAt && <button disabled={busy} onClick={() => operate(true)}><Play/>从断点续跑</button>}
+        {season.awaiting && <output>{season.awaiting.reason}</output>}
+        {!season.finishedAt && !gate && !season.plan?.manualGate && <label className="gate-option">
+          <input type="checkbox" checked={manualGate} disabled={busy || live?.running} onChange={e => setManualGate(e.target.checked)}/>
+          续跑后每阶段暂停，人工放行
+        </label>}
+        {!season.finishedAt && <button disabled={busy || live?.running} onClick={() => operate(true)}><Play/>
+          {season.awaiting ? approvalLabel(season.awaiting) : '从断点续跑'}
+        </button>}
         <button disabled={!firstMatch || busy} onClick={() => operate(false)}><Download/>一键导出剪辑素材包</button>
         {notice && <output>{notice}</output>}
       </div>}
-      {demoError && <p role="alert" className="agent-alert">{demoError}</p>}
+      {(demoError || review.error) && <p role="alert" className="agent-alert">{demoError || review.error}</p>}
       {season && <nav className="round-rail" aria-label="轮次时间轴">
         <h3><ListTree/>轮次时间轴</h3>
         <div>{season.rounds.map(r => {
@@ -143,7 +163,9 @@ export function Observatory({ copy, deploy }: ArchiveActions) {
               <Film/><h2>第 0 轮仅生成脚本，没有对局录像</h2>
               {firstMatch && <button className="primary" onClick={() => choose(firstMatch.folder)}>前往{roundName(firstMatch)}</button>}
             </section>)}
-          {view === '思维与代码 Diff 透视' && <AgentInspector season={season} round={round} copy={copy} deploy={deploy}/>}
+          {view === '思维与代码 Diff 透视' && (round === pending
+            ? <p className="obs-message">本轮战况待审阅，放行后才会生成复盘与代码差异。</p>
+            : <AgentInspector season={season} round={round} copy={copy} deploy={deploy}/>)}
         </div>
       </>}
     </main>

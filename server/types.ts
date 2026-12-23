@@ -15,6 +15,7 @@ export interface LeagueConfig {
   modeConfig?: Partial<ModeConfig>
   mapVersion?: 2
   ruleOverrides?: Partial<SandboxRules>
+  modeOverrides?: Partial<ModeConfig>
   matches: number
   mapIndices: number[]
   maxTicks: number
@@ -210,7 +211,15 @@ export interface RoundSummary extends Omit<RoundTelemetry, 'deathMoments'> {
   iterations: { botId: string; fallback: boolean; changed: boolean; error?: string }[]
 }
 
+export type ApprovalGate = {
+  round: number
+  stage: 'evolution' | 'next_round'
+  reason: string
+  pausedAt: string
+}
+
 export interface SeasonPlan {
+  manualGate?: boolean
   rounds: number
   matches?: number
   mode?: GameMode
@@ -223,6 +232,7 @@ export interface SeasonPlan {
 }
 
 export interface Season {
+  awaiting?: ApprovalGate | null
   id: string
   createdAt: string
   finishedAt?: string
@@ -232,7 +242,7 @@ export interface Season {
   rounds: RoundSummary[]
 }
 
-export interface SeasonSummary extends Pick<Season, 'id' | 'createdAt'> {
+export interface SeasonSummary extends Pick<Season, 'id' | 'createdAt' | 'awaiting'> {
   finishedAt: string | null
   stoppedAt?: string
   roundsCount: number

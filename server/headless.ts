@@ -1,6 +1,6 @@
 import { makeMap, presets, startPoint } from '../src/engine/maps'
-import { addStartingItems, getState, hillWon, makeWorld, outcome, report, spawn, step, teamCount, updateZone } from '../src/engine/world'
-import type { Bot, Command, Report, Tank, Track, World } from '../src/engine/types'
+import { addStartingItems, getState, hillWon, makeWorld, outcome, placements, report, resultText, spawn, step, teamCount, updateZone } from '../src/engine/world'
+import type { Bot, Command, Report, SandboxRules, Tank, Track, World } from '../src/engine/types'
 import { roundEnvironment, roundTo, Telemetry, type Checkpoint } from './telemetry'
 import type { BattleChatter, LeagueConfig, MatchSummary, ReplayData, ReplayFrame, RoundEnvironment, RoundTelemetry, TileDiff } from './types'
 import { WorkerRunner } from './workerPool'
@@ -17,29 +17,13 @@ function frame(w: World, tileDiffs: TileDiff[]): ReplayFrame {
   }
 }
 
-export function standings(w: World, survival: (t: Tank) => number) {
-  const { sorted, compare, winners } = outcome(w, survival)
-  const rows: MatchSummary['standings'] = []
-  let i = 0
-  while (i < sorted.length) {
-    let end = i + 1
-    let score = i === 0 ? sorted.length : sorted.length - i - 1
-    while (end < sorted.length && compare(sorted[i], sorted[end]) === 0) {
-      score += sorted.length - 1 - end
-      end++
-    }
-    for (const t of sorted.slice(i, end)) {
-      let points = score / (end - i) + t.kills
-      if (w.mode === 'boss') {
-        points = t.kills
-        if (winners.includes(t)) points += t.role === 'boss' ? sorted.length : 2 + Number(t.hp > 0)
-      }
-      rows.push({ botId: t.botId, rank: i + 1, points, role: t.role, team: t.team, hillScore: roundTo(t.hillScore),
-        kills: t.kills, hp: roundTo(t.hp), survivalTicks: survival(t) })
-    }
-    i = end
-  }
-  return { rows, winners }
+export function standings(w: World, survival: (t: Tank) => number, rules?: SandboxRules) {
+  const result = outcome(w, survival, rules)
+  const rows = placements(w, result).map(({ tank: t, rank, points }) => ({
+    botId: t.botId, rank, points, role: t.role, team: t.team, hillScore: roundTo(t.hillScore),
+    kills: t.kills, hp: roundTo(t.hp), survivalTicks: survival(t),
+  }))
+  return { rows, winners: result.winners }
 }
 
 export interface MatchProgress { matches: MatchSummary[]; counters: Checkpoint }
@@ -100,7 +84,7 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
         patches.push([c, r, w.grid[r][c], hp])
       },
     }
-    const runners = new Map(w.tanks.map((t, i) => [t.id, new WorkerRunner(bots[i].code)]))
+    const runners = new Map(w.tanks.map((t, i) => [t.id, new WorkerRunner(bots[i].code, rules.timeout)]))
     try {
       let live = w.tanks
       while (w.tick < maxTicks && !hillWon(w) && (teamCount(w, rules, live) > 1 || (bots.length === 1 && live.length))) {
@@ -119,9 +103,9 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
         for (let i = first; i < w.tracks.length; i++) tracks.push(w.tracks[i])
       }
       signal?.throwIfAborted()
-      const { rows, winners } = standings(w, t => lookup.get(t.id)!.deathTick || w.tick)
+      const { rows, winners } = standings(w, t => lookup.get(t.id)!.deathTick || w.tick, rules)
       const winnerBotIds = winners.map(t => t.botId)
-      report(w, winners.length ? winners.map(t => t.name).join('、') + ' 获胜' : '本局平局', winners[0]?.color)
+      report(w, resultText(winners, live.length), winners[0]?.color)
       for (const tank of w.tanks) {
         const row = rows.find(r => r.botId === tank.botId)!
         telemetry.finishTank(tank, runners.get(tank.id)!, row.points, winners.includes(tank), mapName)

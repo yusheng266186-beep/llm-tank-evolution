@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Activity, CircleDashed, Crosshair, Grid2X2, MessageCircle, Pause, Play, RotateCcw, StepBack, StepForward, Tv, Trophy, Vibrate } from 'lucide-react'
 import type { ReplayData, RoundSummary, Season } from '../../server/types'
 import { DT, type Layers } from '../engine/types'
+import { shortDraw } from '../engine/world'
 import { clock } from '../game'
 import { archivePath, useArchive } from '../league'
 import { createBattleRenderer, viewHeight, viewWidth } from '../renderer/canvas'
@@ -131,7 +132,7 @@ export function ReplayScreen({ data, round, settings, live }: {
         <canvas ref={canvas} width={viewWidth} height={viewHeight} aria-label={live ? '实况转播战场' : '战局录像'} onClick={toggle}/>
         {live && status === 'ended' && <div className="live-finish-banner">
           <strong><Trophy/>{winners.length > 1 ? '联军获胜' : winners.length
-            ? (data.bots.find(b => b.id === winners[0])?.name ?? winners[0]) + ' 获胜' : '本局平局'}</strong>
+            ? (data.bots.find(b => b.id === winners[0])?.name ?? winners[0]) + ' 获胜' : shortDraw(frames[last].tanks.filter(t => t[5] > 0).length)}</strong>
           <button className="outline" onClick={() => seek(0, true)}><RotateCcw/>重播本局</button>
           {live.next && <button className="primary" onClick={live.next}>播放下一局</button>}
         </div>}
@@ -196,10 +197,11 @@ export function ReplayPlayer({ season, round }: { season: Season; round: RoundSu
   return <>
     <nav className="matches" aria-label="本轮局次">
       {round.matches.map(m => {
-        const winner = m.winnerBotIds?.length > 1 ? '联军' : season.config.competitors.find(c => c.id === m.winnerBotId)?.name
+        const ids = m.winnerBotIds ?? (m.winnerBotId ? [m.winnerBotId] : [])
+        const winner = ids.length > 1 ? '联军' : season.config.competitors.find(c => c.id === ids[0])?.name ?? ids[0]
         return <button key={m.matchIndex} aria-pressed={m.matchIndex === match} onClick={() => setMatch(m.matchIndex)}>
           <strong>第 {m.matchIndex} 局 · {m.mapName}</strong>
-          <small><Trophy/>{winner ? winner + ' 获胜' : '平局'}</small>
+          <small><Trophy/>{winner ? winner + ' 获胜' : shortDraw(m.standings.filter(t => t.hp > 0).length)}</small>
         </button>
       })}
     </nav>

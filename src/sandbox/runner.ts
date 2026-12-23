@@ -1,8 +1,8 @@
-import type { Command, State } from '../engine/types'
+import { defaults, type Command, type State } from '../engine/types'
 import { workerCode } from './workerCode'
 
 const url = URL.createObjectURL(new Blob([workerCode], { type: 'text/javascript' }))
-type Reply = { id: number; command?: Command; error?: string; ms: number; compile?: boolean; ready?: boolean }
+type Reply = { id: number; compiled?: boolean; command?: Command; error?: string; ms: number; compile?: boolean; ready?: boolean }
 
 export class Runner {
   ms = 0
@@ -20,7 +20,7 @@ export class Runner {
   private finish?: (cmd: Command) => void
   private code: string
 
-  constructor(code: string) {
+  constructor(code: string, private timeout = defaults.timeout) {
     this.code = code
     this.start()
   }
@@ -33,18 +33,28 @@ export class Runner {
     this.worker = new Worker(url)
     this.worker.onmessage = ({ data }: MessageEvent<Reply>) => {
       if (data.ready) {
-        this.notify(true)
+        const limit = Math.max(500, this.timeout * 20)
+        this.watchdog = window.setTimeout(() => {
+          this.error = `预编译超时（${limit} ms）`
+          this.failed = true
+          this.stop()
+        }, limit)
+        this.pending = ++this.serial
+        this.worker.postMessage({ id: this.pending, code: this.code, compileOnly: true })
         return
       }
       if (data.id !== this.pending) return
       clearTimeout(this.watchdog)
       this.pending = 0
-      this.ms = data.ms
-      if (data.error) this.error = data.error
-      if (data.compile) {
-        this.failed = true
-        this.worker.terminate()
+      if (data.error !== undefined) this.error = data.error || '脚本抛出了空错误消息'
+      if (data.compile || data.compiled) {
+        if (data.compile) {
+          this.failed = true
+          this.stop()
+        } else this.notify(true)
+        return
       }
+      this.ms = data.ms
       // 超时后到达的结果只能解除忙碌状态，不能替换有效指令。
       const late = this.streak > 0
       this.streak = 0
@@ -78,7 +88,7 @@ export class Runner {
       }
       if (this.pending) return
       this.pending = ++this.serial
-      this.worker.postMessage({ id: this.pending, code: this.serial === 1 ? this.code : undefined, state })
+      this.worker.postMessage({ id: this.pending, state })
     })
   }
 

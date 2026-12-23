@@ -52,13 +52,13 @@ export const tiles = {
 export const physics = {
   dt: DT, tankRadius: RADIUS, bulletRadius: 3, chassisTurnRate: 3.8, turretTurnRate: 6.5,
   bulletLifeSec: 5, pickupRadius: 12, healRatio: .4, rapidDurationSec: 8, rapidCooldownScale: .5,
-  shieldBlocks: 1, zoneMinRadius: 55, pickupIntervalSec: 7, spawnCooldownSec: .35,
+  shieldBlocks: 1, zoneMinRadius: 55, pickupIntervalSec: 7, maxPickups: 6, spawnCooldownSec: .35,
   muzzleInset: 1, bulletStep: 4, recoilSec: .14, separation: .56,
 }
 export const modeDefaults = {
   bossHpMultiplier: 3.2, bossDamageMultiplier: 1.35, bossRadius: 24, bossShieldRegenSec: 14,
   hillRadius: 92, hillShiftSec: 18, targetScore: 100, kothPointsPerSec: 10,
-  ricochetDamageBonus: 0, zoneShrinkRate: 6, zoneDamagePerSec: 8, mudSpeedScale: tiles.mudSpeedScale,
+  ricochetDamageBonus: 0, zoneShrinkRate: 10, zoneDamagePerSec: 14, mudSpeedScale: tiles.mudSpeedScale,
 }
 export type ModeConfig = typeof modeDefaults
 export const gameModes: Record<GameMode, {

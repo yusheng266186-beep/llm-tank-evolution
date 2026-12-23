@@ -22,7 +22,7 @@ export default function App() {
   const feed = useLiveStream()
   const live = feed.live
   const liveRunning = Boolean(live?.running)
-  const hasLiveFeed = Boolean(live && (live.running || live.replays.length > 0))
+  const hasLiveFeed = Boolean(live && (live.running || live.status === 'waiting_approval' || live.replays.length > 0))
   const sandboxActive = page === 'sandbox'
   const previousFeed = useRef<{ id: string | null; running: boolean }>({ id: null, running: false })
   const resume = useRef(false)
@@ -170,7 +170,7 @@ export default function App() {
       feed={feed}
       onOpenArena={() => switchMode('arena')}
     />
-    {page === 'observatory' && <Observatory copy={copy} deploy={deploy}/>}
+    {page === 'observatory' && <Observatory copy={copy} deploy={deploy} live={live}/>}
     {hasLiveFeed && live && <Activity mode={page === 'arena' ? 'visible' : 'hidden'}>
       <LiveArena key={live.seasonId} live={live} focus={feed.focus} error={feed.error} drawer={drawer}
         setDrawer={setDrawer}/>

@@ -354,6 +354,13 @@
 .on-air strong { font-size: 16px; color: var(--ink); }
 .on-air code { font-size: 12px; overflow-wrap: anywhere; }
 .on-air small { margin-left: auto; color: var(--ok); }
+.approval-banner {
+  display: flex; flex: none; align-items: center; gap: 8px 16px; flex-wrap: wrap;
+  padding: 7px 12px; border: 1px solid #806533; background: #2a241a; color: #ffda91; font-size: 13px;
+}
+.on-air .approval-banner { flex-basis: 100%; }
+.approval-banner button { margin-left: auto; }
+.approval-banner [role=alert] { flex-basis: 100%; color: #ff9494; overflow-wrap: anywhere; }
 .broadcast > .agent-alert { grid-column: 1/-1; background: #35181a; }
 .desk-head,.desk-options,.desk-foot,.on-air,.speaker,.compile-badge,.chat,.live-scores .live-rows button,.seat label,.presets {
   display: flex; gap: 10px; align-items: center;
@@ -471,6 +478,9 @@
   .command-desk { padding-inline: 8px; }
 }
 
+.season-actions .gate-option { display: flex; gap: 6px; font-size: 12px; align-items: center; }
+.desk-options .gate-option { grid-column: 1/-1; flex-direction: row; align-items: center; }
+.desk-options .gate-option input { width: auto; accent-color: var(--signal); }
 .season-actions, .desk-check { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; grid-column: 1/-1; }
 .season-actions button { flex: 1 0 auto; border: 1px solid var(--edge); }
 .season-actions output { width: 100%; overflow-wrap: anywhere; font-size: 12px; color: var(--signal); user-select: text; }

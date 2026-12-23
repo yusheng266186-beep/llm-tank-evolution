@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { LiveReplayRef, LiveState } from '../server/liveHub'
-import type { LiveStreamChunk } from '../server/types'
+import type { ApprovalGate, LiveStreamChunk } from '../server/types'
 import { applyLiveChunk, emptyStream, outputFields } from './botStream'
 import { leagueRequest } from './league'
 
@@ -18,11 +18,16 @@ export type LiveFeed = {
 
 export const liveStatuses: Record<LiveState['status'], string> = {
   idle: '等待开赛',
+  waiting_approval: '待审批暂停',
   stopping: '正在停止',
   stopped: '已停止',
   finished: '赛季已归档',
   failed: '赛季异常',
   running: '进行中',
+}
+
+export function approvalLabel(gate: ApprovalGate) {
+  return gate.stage === 'evolution' ? '允许大模型开始复盘' : `放行开打第 ${gate.round} 轮`
 }
 
 export function livePhaseLabel(s: LiveState) {

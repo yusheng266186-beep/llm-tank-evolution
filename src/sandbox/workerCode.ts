@@ -39,13 +39,19 @@ function workerMain() {
 
   self.onmessage = async ({ data }) => {
     const start = performance.now()
+    let compiling = data.code !== undefined
     try {
-      if (data.code !== undefined) think = compile(data.code)
+      if (compiling) think = compile(data.code)
+      if (data.compileOnly) {
+        self.postMessage({ id: data.id, compiled: true, ms: performance.now() - start })
+        return
+      }
+      compiling = false
       const command = normalize(await think(data.state, memory))
       self.postMessage({ id: data.id, command, ms: performance.now() - start })
     } catch (error) {
       const message = error instanceof Error ? error.stack || error.message : String(error)
-      self.postMessage({ id: data.id, error: message, ms: performance.now() - start, compile: !think })
+      self.postMessage({ id: data.id, error: message, ms: performance.now() - start, compile: compiling })
     }
   }
   self.postMessage({ ready: true })

@@ -6,7 +6,7 @@ import {
   type GameMode, type ModeConfig, type SandboxRules, type Tank, type Tool,
 } from './engine/types'
 import {
-  addStartingItems, angleDiff, bulletDamage, clamp, getState, hillWon, landing, makeWorld, outcome, report, spawn, step, teamCount, updateZone,
+  addStartingItems, angleDiff, bulletDamage, clamp, getState, hillWon, landing, makeWorld, outcome, placements, report, resultText, spawn, step, teamCount, updateZone,
 } from './engine/world'
 import { Runner } from './sandbox/runner'
 
@@ -215,9 +215,9 @@ export class Game {
     const old = this.world
     const n = this.roundIndex
     const { mode, rules, modeConfig, mutatorName, mutatorSummary } = modeSettings(this.mode, n + this.extraMutations + 1,
-      this.baseRules, this.modeOverrides, this.ruleOverrides)
+      this.baseRules, {}, this.ruleOverrides, this.modeOverrides)
     const mapIndex = this.mapIndex
-    const maxTicks = this.batch ? 60 / DT : 0
+    const maxTicks = this.batch ? 90 / DT : 0
     const w = this.world = makeWorld(this.map, mode, modeConfig, { mapIndex, mapName: presets[mapIndex],
       matchIndex: this.batch ? this.series!.completed + 1 : 1, totalMatches: this.batch ? 5 : 1, maxTicks, mutatorName, mutatorSummary })
     w.rulesDelta = changes(
@@ -377,7 +377,7 @@ export class Game {
 
   private addTank(bot: Bot, point: Point, boss?: boolean) {
     const t = spawn(this.world, bot, this.rules, point, boss)
-    if (t && bot.id !== human.id) this.runners.set(t.id, new Runner(bot.code))
+    if (t && bot.id !== human.id) this.runners.set(t.id, new Runner(bot.code, this.rules.timeout))
     if (t && this.batch && !this.series!.scores.some(s => s.bot.id === bot.id))
       this.series!.scores.push({ bot, wins: 0, kills: 0, damage: 0, points: 0, shots: 0, hits: 0 })
     return t
@@ -450,7 +450,7 @@ export class Game {
       t.color = bot.color
       t.say = ''
       this.runners.get(t.id)?.stop()
-      this.runners.set(t.id, new Runner(bot.code))
+      this.runners.set(t.id, new Runner(bot.code, this.rules.timeout))
     }
     if (!tanks.length) this.drop(bot, spawns[this.alive.length % spawns.length])
     else report(this.world, bot.name + ' 脚本已更新', bot.color)
@@ -576,20 +576,24 @@ export class Game {
 
   private finishRound() {
     const w = this.world
-    const { winners } = outcome(w)
+    const result = outcome(w, t => this.tracker.get(t.botId)?.deathTick || w.tick, this.rules)
+    const { winners, live } = result
     const wonId = new Set(winners.map(t => t.botId))
-    this.result = winners.length > 1 ? '联军获胜 · ' + winners.length + ' 车' : winners.length ? winners[0].name + ' 获胜' : '本局平局'
+    this.result = resultText(winners, live.length)
     report(w, this.result, winners[0]?.color)
 
     // 按 botId 汇总本局明细并排定名次与积分
-    const grouped = new Map<string, Tank[]>()
-    for (const t of w.tanks) {
-      const list = grouped.get(t.botId) ?? []
-      list.push(t)
-      grouped.set(t.botId, list)
+    const grouped = new Map<string, ReturnType<typeof placements>>()
+    for (const row of placements(w, result)) {
+      const id = row.tank.botId
+      const list = grouped.get(id) ?? []
+      list.push(row)
+      grouped.set(id, list)
     }
-    const total = grouped.size
-    const rows: MatchRow[] = [...grouped.entries()].map(([botId, list]) => {
+    const rows: MatchRow[] = [...grouped.entries()].map(([botId, places]) => {
+      const list = places.map(p => p.tank)
+      const rank = places[0].rank
+      const points = places.reduce((sum, p) => sum + p.points, 0)
       const stat = this.tracker.get(botId)
       const hp = Math.ceil(list.reduce((s, t) => s + Math.max(0, t.hp), 0))
       const maxHp = Math.ceil(list.reduce((s, t) => s + t.maxHp, 0))
@@ -599,21 +603,14 @@ export class Game {
       const role = list.some(t => t.role === 'boss') ? 'boss' : list[0].role
       const survivalTicks = hp > 0 ? w.tick : (stat?.deathTick || w.tick)
       return {
-        botId, name: list[0].name, color: list[0].color, role, rank: 1, points: 0, kills, deaths,
+        botId, name: list[0].name, color: list[0].color, role, rank, points, kills, deaths,
         shots: stat?.shots ?? 0, hits: stat?.hits ?? 0, ricochetHits: stat?.ricochetHits ?? 0,
         damage: Math.round(stat?.damage ?? 0), taken: Math.round(stat?.taken ?? 0),
         hp, maxHp, hillScore, survivalSec: Number((survivalTicks * DT).toFixed(1)),
         won: wonId.has(botId), firstBlood: Boolean(stat?.firstBlood), badge: '',
       }
     })
-    rows.sort((a, b) => Number(b.won) - Number(a.won)
-      || (w.mode === 'koth' ? b.hillScore - a.hillScore : 0)
-      || Number(b.hp > 0) - Number(a.hp > 0)
-      || b.kills - a.kills || b.damage - a.damage || b.hp - a.hp || b.survivalSec - a.survivalSec)
-    rows.forEach((row, i) => {
-      row.rank = i + 1
-      const placePts = row.won ? Math.max(3, total) : Math.max(0, total - i - 1)
-      row.points = placePts + row.kills
+    rows.forEach(row => {
       if (row.won && row.role === 'boss') row.badge = '不败泰坦'
       else if (row.won && w.mode === 'boss') row.badge = '泰坦终结者'
       else if (row.ricochetHits >= 2) row.badge = '折射狙神'

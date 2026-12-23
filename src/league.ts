@@ -10,7 +10,7 @@ export function roundName(round: RoundSummary) {
 export function versions(round: RoundSummary) {
   switch (round.phase) {
     case 'seed': return '起跑 v1'
-    case 'evolution': return `v${round.playedVersion} → v${round.outputVersion}`
+    case 'evolution': return round.outputVersion ? `v${round.playedVersion} → v${round.outputVersion}` : `v${round.playedVersion} · 待复盘`
     case 'verification': return 'v' + round.playedVersion
     case 'eval': return '当前脚本'
   }
