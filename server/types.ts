@@ -200,6 +200,7 @@ export interface Metrics {
   botId: string
   rank: number
   wins: number
+  rawPoints?: number
   points: number
   kills: number
   deaths: number

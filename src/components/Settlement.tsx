@@ -4,6 +4,7 @@ import {
 } from 'lucide-react'
 import type { Season } from '../../server/types'
 import { type CareerRecord, type Game, tierOf } from '../game'
+import { roundPointPool } from '../engine/world'
 import { Portrait } from './BotDrawer'
 import { Led } from './Signal'
 
@@ -116,6 +117,11 @@ export function MatchSettlementOverlay({ game, refresh, openLeaderboard }: Match
   </div>
 }
 
+export function EliminationBadge({ season, id }: { season: Season; id: string }) {
+  const record = season.eliminated?.find(e => e.botId === id)
+  return record ? <span className="unit-badge" title={record.reason}>R{record.afterRound} 淘汰</span> : null
+}
+
 interface PodiumEntry {
   id: string
   name: string
@@ -128,7 +134,7 @@ interface PodiumEntry {
   tier: ReturnType<typeof tierOf>
 }
 
-function PodiumStage({ entries }: { entries: PodiumEntry[] }) {
+function PodiumStage({ entries, season }: { entries: PodiumEntry[]; season?: Season }) {
   // 视觉阶梯顺序：2（银）- 1（金）- 3（铜）
   const slots = [
     { pos: 2, cls: 'silver', label: 'RUNNER-UP · 亚军', item: entries[1] },
@@ -143,7 +149,7 @@ function PodiumStage({ entries }: { entries: PodiumEntry[] }) {
         <span>{label}</span>
       </div>
       <div className="podium-avatar"><Portrait color={item!.color}/></div>
-      <h4><i style={{ background: item!.color }}/>{item!.name}</h4>
+      <h4><i style={{ background: item!.color }}/>{item!.name}{season && <EliminationBadge season={season} id={item!.id}/>}</h4>
       <span className={'tier-badge ' + item!.tier.cls}>{item!.tier.code} · {item!.tier.label}</span>
       <div className="podium-pedestal">
         <strong className="pedestal-rank">0{pos}</strong>
@@ -318,7 +324,7 @@ export function LeaderboardModal({ game, refresh, close }: { game: Game; refresh
 export function SeasonPodium({ season }: { season: Season }) {
   const played = season.rounds.filter(r => r.metrics.length > 0)
   if (!played.length) return null
-  const totals = season.config.competitors.map(bot => {
+  const totals = season.config.competitors.filter(bot => played.some(r => r.metrics.some(m => m.botId === bot.id))).map(bot => {
     let points = 0, wins = 0, kills = 0, deaths = 0, shots = 0, hits = 0, damage = 0, matches = 0
     for (const r of played) {
       const m = r.metrics.find(item => item.botId === bot.id)
@@ -343,8 +349,8 @@ export function SeasonPodium({ season }: { season: Season }) {
   return <section className="paper season-podium-panel">
     <div className="paper-heading">
       <h3><Shield/>{season.finishedAt ? '赛季总冠军领奖台' : '当前赛季总榜领跑三强'}</h3>
-      <small>累计 {played.length} 个实战阶段 · 共 {played.reduce((s, r) => s + r.matches.length, 0)} 局总积分</small>
+      <small>每轮固定 {roundPointPool} 分池 · 累计 {played.length} 个实战阶段 · 共 {played.reduce((s, r) => s + r.matches.length, 0)} 局总积分</small>
     </div>
-    <PodiumStage entries={totals}/>
+    <PodiumStage entries={totals} season={season}/>
   </section>
 }

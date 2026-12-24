@@ -62,7 +62,7 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
     }
   }
   const batchSize = Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2) || 1))
-  const { totalMatches, pointScale } = environment
+  const { totalMatches } = environment
   const matches = liveUpdates.progress?.matches ?? []
   if (liveUpdates.progress) telemetry.restore(liveUpdates.progress.counters)
   for (let n = matches.length; n < totalMatches; n++) {
@@ -150,5 +150,5 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
       await Promise.all([...runners.values()].map(runner => runner.stop()))
     }
   }
-  return { ...environment, round, roster, matches, lounge: [], ...telemetry.summarize(matches.length, pointScale) }
+  return { ...environment, round, roster, matches, lounge: [], ...telemetry.summarize(matches.length) }
 }

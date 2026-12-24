@@ -21,8 +21,11 @@ const tabs = ['复盘思考', '代码 Diff', '完整回复与原始流', '输入
 
 function AgentColumn({ season, round, bot, copy, deploy }: Props & { bot: Competitor }) {
   const [tab, setTab] = useState<typeof tabs[number]>('复盘思考')
-  const path = archivePath(season.id, round.folder, 'agent', { agent: bot.id })
+  const out = season.eliminated?.find(e => e.botId === bot.id && e.afterRound < (round.outputVersion ?? round.round)
+    && !round.iterations.some(i => i.botId === bot.id))
+  const path = out ? '' : archivePath(season.id, round.folder, 'agent', { agent: bot.id })
   const { data, error } = useArchive<AgentArchive>(path)
+  if (out) return <p className="obs-message">{bot.name} 已于 R{out.afterRound} 淘汰，本轮没有新的脚本和复盘。</p>
   if (!data) return <p className="obs-message">{error || '正在读取选手档案…'}</p>
   const { meta, reflection, notes, diff, response, rawStream, prompt, botCode } = data
   const speech = meta?.speech || round.lounge?.find(entry => entry.botId === bot.id)?.text
@@ -60,7 +63,7 @@ function AgentColumn({ season, round, bot, copy, deploy }: Props & { bot: Compet
     {maps && <details className="map-stats">
       <summary>每张地图得分明细 · {Object.keys(maps).length} 张</summary>
       <div className="table-scroll"><table>
-        <thead><tr>{['地图', '局数', '均分', '胜场', '击杀', '命中率', '卡墙率'].map(k => <th key={k}>{k}</th>)}</tr></thead>
+        <thead><tr>{['地图', '局数', '原始均分', '胜场', '击杀', '命中率', '卡墙率'].map(k => <th key={k}>{k}</th>)}</tr></thead>
         <tbody>{Object.entries(maps).map(([map, m]) => <tr key={map}>
           <td>{map}</td><td>{m.matches}</td><td>{m.avgPoints}</td><td>{m.wins}</td><td>{m.kills}</td>
           <td>{+(m.hitRate * 100).toFixed(2)}%</td><td>{+(m.stuckRatio * 100).toFixed(2)}%</td>

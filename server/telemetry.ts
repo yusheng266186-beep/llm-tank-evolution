@@ -1,9 +1,9 @@
 import { DT, HEIGHT, gameModes, physics, tiles, TILE, WIDTH, type Bot, type Bullet, type Command, type Tank, type World } from '../src/engine/types'
 import { changes, isSquadMode, modeSettings } from '../src/engine/modes'
 import { presets } from '../src/engine/maps'
-import { distance, solid, walls } from '../src/engine/world'
+import { distance, normalizeRoundPoints, solid, walls } from '../src/engine/world'
 import { charter } from './charter'
-import { bossWin, controllerSpec, hillPoints, pickupBrief, rankPoints, squadWin, zoneBrief } from '../src/sandbox/prompt'
+import { bossWin, controllerSpec, hillPoints, pickupBrief, rankPoints, roundScoring, squadWin, zoneBrief } from '../src/sandbox/prompt'
 import type { BattleChatter, DeathMoment, GroupChatArchive, LeagueConfig, Metrics, RoundEnvironment, RoundSummary, RoundTelemetry, Snapshot } from './types'
 import type { WorkerRunner } from './workerPool'
 
@@ -228,7 +228,7 @@ export class Telemetry {
     for (const error of runner.errors) stats.errors.add(error)
   }
 
-  summarize(matches: number, pointScale = 1) {
+  summarize(matches: number) {
     const metrics: Metrics[] = []
     const deathMoments: Record<string, DeathMoment[]> = Object.create(null)
     for (const s of this.totals.values()) {
@@ -246,7 +246,7 @@ export class Telemetry {
         honors: [...s.honors, ...(!s.deaths && matches ? ['零阵亡完赛'] : [])],
         perMap, headToHead: s.headToHead, roleStats: s.roleStats, hillScore: roundTo(s.hillScore), hillSec: roundTo(s.hillTicks * DT),
         ricochetHits: s.ricochetHits, ricochetDamage: roundTo(s.ricochetDamage),
-        botId: s.botId, rank: 0, wins: s.wins, points: roundTo(s.points * pointScale, 4), kills: s.kills, deaths: s.deaths,
+        botId: s.botId, rank: 0, wins: s.wins, rawPoints: roundTo(s.points), points: s.points, kills: s.kills, deaths: s.deaths,
         avgSurvivalSec: roundTo(s.ticks * DT / matches), shotsFired: s.shotsFired, shotsHit: s.shotsHit,
         hitRate: roundTo(s.shotsHit / (s.shotsFired || 1), 4), damageDealt: roundTo(s.damageDealt),
         damageTaken: roundTo(s.damageTaken), bricksBroken: s.bricksBroken, pickups: s.pickups,
@@ -262,12 +262,15 @@ export class Telemetry {
       const prev = metrics[i - 1]
       m.rank = prev && prev.points === m.points && prev.wins === m.wins && prev.kills === m.kills ? prev.rank : i + 1
     }
+    // 先用未舍入的原始分排定名次，再兑换，避免不同成绩因显示精度而并列。
+    const points = normalizeRoundPoints(metrics)
+    metrics.forEach((m, i) => { m.points = points[i] })
     return { metrics, deathMoments, battleChatter: this.battleChatter }
   }
 }
 
 const regularWin = '仅清场成为唯一存活者记 1 胜。超时多车存活或全灭均为平局，本局无胜者，无人加胜场。存活车优先，依次比击杀、剩余血量，阵亡车按存活时长排序。'
-export const scoring = `常规模式${regularWin}${rankPoints}山丘之王${hillPoints}泰坦讨伐${bossWin}`
+export const scoring = `常规模式${regularWin}${rankPoints}山丘之王${hillPoints}泰坦讨伐${bossWin}${roundScoring}`
 export const percent = (n: number) => roundTo(n * 100) + '%'
 
 export function trend(m: Metrics, previous?: Metrics) {
@@ -292,8 +295,7 @@ export function roundEnvironment(config: LeagueConfig, round: number, previous?:
       : mode === 'ricochet' && maps.length >= 2 && maps.includes(2) && !maps.includes(4)
         ? [4, ...maps.filter(i => i !== 2)] : [...maps]
     return { ...modeSettings(mode, n, config.rules, config.modeConfig, config.ruleOverrides, config.modeOverrides),
-      mapIndices, maxTicks: config.maxTicks, totalMatches,
-      ...(totalMatches !== config.matches && { pointScale: config.matches / totalMatches }) }
+      mapIndices, maxTicks: config.maxTicks, totalMatches }
   }
   const current = settings(round)
   const prior = previous ?? (round > 1 ? settings(round - 1) : { ...current, mapIndices: config.mapIndices, totalMatches: config.matches })
@@ -327,12 +329,10 @@ export function upcomingBriefing(nextRound: number, next: RoundEnvironment, fina
   if (mode === 'boss') {
     const hp = r.maxHp * m.bossHpMultiplier
     const ratio = m.bossHealRatio ?? physics.healRatio
-    const base = Math.round(totalMatches * (next.pointScale ?? 1))
     lines.push(
       `全员 ${totalMatches} 车轮庄，每人担任 1 次泰坦，其余 ${totalMatches - 1} 局担任联军。全轮共享同一空投随机序列，联军免友伤（role="hunter", team="hunters"）。`,
       `泰坦（role=team="boss"）从场心出发，生命 ${roundTo(hp)}，伤害 ${roundTo(r.damage * m.bossDamageMultiplier)}，射击冷却 ${roundTo(r.cooldown * (m.bossCooldownMultiplier ?? 1), 2)} 秒，移速 ${roundTo(r.tankSpeed * (m.bossSpeedMultiplier ?? 1))} px/s，半径 ${m.bossRadius}px，开局带盾，每 ${m.bossShieldRegenSec} 秒补盾。`,
       `泰坦拾取维修包按 bossHealRatio 回复最大生命的 ${percent(ratio)}（${roundTo(hp * ratio)} HP），联军回复 ${percent(physics.healRatio)}（${roundTo(r.maxHp * physics.healRatio)} HP）。`,
-      `单局保留原始积分，轮次总分按 ×(${base}/${totalMatches})（基础局数/实际局数）等权折算计入赛季总榜。`,
     )
     if (r.autoPickups) lines.push('空投按初始地形确定落点，道具满额时替换最早投放的一个。')
   }
@@ -349,6 +349,7 @@ export function upcomingBriefing(nextRound: number, next: RoundEnvironment, fina
     r.shrinking ? zoneBrief(m, maxTicks) : 'shrinking=false，本轮不缩圈，全图无圈伤。',
     r.autoPickups ? pickupBrief(mode) : 'autoPickups=false，本轮没有初始道具，也不补刷。',
     '胜负与计分　' + (isSquadMode(mode) ? squadWin(mode) : mode === 'boss' ? bossWin : (mode === 'koth' ? hillPoints : regularWin) + rankPoints),
+    roundScoring,
     `rulesVersion ${next.rulesVersion}`,
     ...(!environmentDelta.length ? [nextRound === 1 ? '首轮起跑。' : '下一轮规则参数与刚结束的比赛一致。']
       : ['环境与参数变更（刚结束的比赛 → 下一轮）', ...environmentDelta.map(d =>

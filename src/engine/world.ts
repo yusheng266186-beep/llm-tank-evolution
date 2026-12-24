@@ -6,6 +6,13 @@ import {
   type SandboxRules, type State, type Tank, type Tile, type World,
 } from './types'
 
+export const roundPointPool = 400
+
+export function normalizeRoundPoints<T extends { points: number }>(rows: T[], pool = roundPointPool): number[] {
+  const total = rows.reduce((sum, row) => sum + Math.max(0, row.points), 0)
+  return rows.map(({ points }) => total > 0 ? Number((Math.max(0, points) / total * pool).toFixed(2)) : 0)
+}
+
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 export const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
 export const angleDiff = (to: number, from: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))

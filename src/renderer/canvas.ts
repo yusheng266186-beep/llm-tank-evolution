@@ -1,4 +1,4 @@
-import { COLS, DT, HEIGHT, RADIUS, ROWS, TILE, WIDTH, type Layers, type Point, type Tank, type World } from '../engine/types'
+import { COLS, DT, HEIGHT, isSquadMode, RADIUS, ROWS, squadTeamCount, squadTeams, TILE, WIDTH, type Layers, type Point, type Tank, type World } from '../engine/types'
 import { clamp, distance } from '../engine/world'
 import type { Game } from '../game'
 import { banner, crater, effect, exhaust, field, floatPickup, popup, power, shell, trailSmoke, type Bounds } from './fx'
@@ -216,10 +216,35 @@ function drawLayers(ctx: Context, tanks: Tank[], layers: Layers, vision: number)
   ctx.restore()
 }
 
-function label(ctx: Context, t: Tank, speech: boolean, s: number, occupied: Bounds[]) {
+// HUD 使用棋盘上方的坐标轴留白，战报始终在棋盘内。
+function squadHud(ctx: Context, w: World, alive: Tank[]) {
+  const count = squadTeamCount(w.mode)
+  const { teamScores, targetScore } = w.hill
+  const width = count === 2 ? 220 : 240
+  ctx.save()
+  ctx.translate((WIDTH - count * width) / 2, -TOP)
+  ctx.textAlign = 'center'
+  ctx.font = '600 16px ' + font
+  for (let i = 0; i < count; i++) {
+    const team = squadTeams[i]
+    const living = alive.filter(t => t.team === team.id).length
+    const score = teamScores?.[team.id] ?? 0
+    ctx.fillStyle = '#090e14'
+    ctx.fillRect(0, 0, width, TOP - 3)
+    ctx.fillStyle = '#2c3945'
+    ctx.fillRect(4, TOP - 7, width - 8, 4)
+    ctx.fillStyle = team.color
+    ctx.fillRect(4, TOP - 7, (width - 8) * clamp(score / targetScore, 0, 1), 4)
+    ctx.fillText(`${team.name} ${living}活 · 据点 ${Math.floor(score)}/${targetScore}`, width / 2, 19, width - 14)
+    ctx.translate(width, 0)
+  }
+  ctx.restore()
+}
+
+function label(ctx: Context, t: Tank, speech: boolean, s: number, occupied: Bounds[], teamColor?: string) {
   const name = t.name.replace(/ (Astra|Sol|Flash|Pro|Turbo|Max)$/, '').slice(0, 15)
   const talk = speech && t.speechTime > 0 && t.say
-  const gap = (t.role === 'boss' ? 4.55 : 1.85) * t.radius
+  const gap = (t.role === 'boss' ? 4.55 : teamColor ? 2.05 : 1.85) * t.radius
   const muzzle = Math.sin(t.turretAngle) * t.radius * 2.8
   ctx.save()
   ctx.scale(s,s)
@@ -255,14 +280,16 @@ function label(ctx: Context, t: Tank, speech: boolean, s: number, occupied: Boun
   ctx.lineWidth = .7
   ctx.strokeStyle = '#60718488'
   ctx.strokeRect(0,0,width,18)
-  ctx.fillStyle = t.color
-  ctx.fillRect(2,2,3,10)
+  ctx.fillStyle = teamColor ?? t.color
+  if (teamColor) ctx.fillRect(0,0,4,18)
+  else ctx.fillRect(2,2,3,10)
   ctx.fillStyle = '#e8eef5'
   ctx.fillText(name,8,7,width-10)
-  const unit = (width-4)/10
+  const start = teamColor ? 6 : 2
+  const unit = (width-start-2)/10
   for (let i=0; i<10; i++) {
     ctx.fillStyle = i >= t.hp/t.maxHp*10 ? '#34414f' : t.hp/t.maxHp <= .25 ? '#ef4444' : t.color
-    ctx.fillRect(2+i*unit,14,unit-1,2)
+    ctx.fillRect(start+i*unit,14,unit-1,2)
   }
   if (talk) {
     ctx.font = '11px ' + font
@@ -378,6 +405,8 @@ export function createBattleRenderer(canvas: HTMLCanvasElement, broadcast = fals
     ctx.drawImage(base, 0, 0)
     ctx.scale(sx, sy)
     ctx.translate(LEFT, TOP)
+    const squad = isSquadMode(w.mode)
+    if (squad) squadHud(ctx, w, alive)
     ctx.beginPath()
     ctx.rect(0, 0, WIDTH, HEIGHT)
     ctx.clip()
@@ -413,6 +442,15 @@ export function createBattleRenderer(canvas: HTMLCanvasElement, broadcast = fals
         ctx.lineWidth = 2
         ctx.stroke()
       }
+      if (squad) {
+        circle(ctx, t, t.radius + 15)
+        ctx.lineWidth = 5
+        ctx.strokeStyle = '#060a10cc'
+        ctx.stroke()
+        ctx.lineWidth = 2.8
+        ctx.strokeStyle = squadTeams.find(team => team.id === t.team)!.color
+        ctx.stroke()
+      }
       ctx.save()
       ctx.translate(t.x, t.y)
       power(ctx, t, time, w.modeConfig.bossShieldRegenSec, !broadcast)
@@ -427,11 +465,13 @@ export function createBattleRenderer(canvas: HTMLCanvasElement, broadcast = fals
     // 车标使用屏幕尺寸，先在同一坐标系中预留车体与战报的位置。
     const s = clamp(1 / scale, .9, 1.6)
     const occupied = alive.map(t => {
-      const r = t.radius * (t.role === 'boss' ? 3.35 : 1.5)
+      const r = t.radius * (t.role === 'boss' ? 3.35 : squad ? 1.9 : 1.5)
       return { left: (t.x-r)/s, right: (t.x+r)/s, top: (t.y-r)/s, bottom: (t.y+r)/s }
     })
     if (message && since < 2.5) occupied.push({ left: (WIDTH/2-195)/s, right: (WIDTH/2+195)/s, top: 0, bottom: 46/s })
-    if (!broadcast) for (const t of alive) label(ctx, t, layers.speech, s, occupied)
+    if (!broadcast || squad) for (const t of alive) {
+      label(ctx, t, layers.speech, s, occupied, squad ? squadTeams.find(team => team.id === t.team)!.color : undefined)
+    }
     for (const e of w.effects) popup(ctx, e, time - e.tick * DT, s, occupied)
     banner(ctx, message, since, motion.matches)
     if (editor) preview(ctx, editor)

@@ -3,10 +3,11 @@ import { Activity, BrainCircuit, CheckCircle2, FastForward, MessagesSquare, Radi
 import type { LiveReplayRef, LiveState } from '../../server/liveHub'
 import type { ReplayData } from '../../server/types'
 import { displaySpeech } from '../botStream'
-import { shortDraw } from '../engine/world'
+import { roundPointPool, shortDraw } from '../engine/world'
 import { clock } from '../game'
 import { archivePath, leagueRequest, modeLabels } from '../league'
 import { livePhaseLabel, liveStatuses, type LiveFocus } from '../liveStream'
+import { GroupChatRoom } from './GroupChatRoom'
 import { Portrait } from './BotDrawer'
 import { ApprovalBanner, LiveRows, liveThought, ModelSignal, StreamTabs, TextStream } from './LiveStudio'
 import { ReplayScreen, useReplaySettings } from './ReplayPlayer'
@@ -114,7 +115,7 @@ function Overview({ live, focus }: Pick<Props, 'live' | 'focus'>) {
   const thought = liveThought(live, focus.id)
   return <div className="live-drawer-body">
     <section className="live-drawer-scores">
-      <div className="live-subhead"><strong>实时积分榜</strong><small>胜 / 杀　　积分</small></div>
+      <div className="live-subhead"><strong>实时积分榜</strong><small>每轮固定 {roundPointPool} 分池 · 胜 / 杀　积分</small></div>
       <LiveRows live={live} focus={focus}/>
     </section>
     <section className="live-drawer-brain">
@@ -144,7 +145,8 @@ function Lounge({ live }: { live: LiveState }) {
 export function LiveArena({ live, focus, error, drawer, setDrawer }: Props) {
   const [selected, select] = useState('')
   const [auto, setAuto] = useState(true)
-  const [tab, setTab] = useState<'overview' | 'chat' | 'events'>('overview')
+  const [selectedTab, setTab] = useState<'overview' | 'chat' | 'group' | 'events'>('overview')
+  const tab = selectedTab === 'group' && !live.groupChat.length ? 'overview' : selectedTab
   const [events, setEvents] = useState<HTMLDivElement | null>(null)
   const settings = useReplaySettings()
   const queue = live.replays
@@ -194,14 +196,17 @@ export function LiveArena({ live, focus, error, drawer, setDrawer }: Props) {
     {drawer && <aside className="drawer live-drawer">
       <div className="drawer-title">
         <nav className="live-drawer-tabs" aria-label="实况侧栏">
-          <button aria-pressed={tab === 'overview'} onClick={() => setTab('overview')}><Trophy/>积分与思潮</button>
-          <button aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}><MessagesSquare/>休息室</button>
-          <button aria-pressed={tab === 'events'} onClick={() => setTab('events')}><Activity/>局内战报</button>
+          <button aria-pressed={tab === 'overview'} onClick={() => setTab('overview')}><Trophy/>战况</button>
+          <button aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}><MessagesSquare/>发言</button>
+          {!!live.groupChat.length && <button aria-pressed={tab === 'group'} onClick={() => setTab('group')}>群聊 {live.groupChat.length}</button>}
+          <button aria-pressed={tab === 'events'} onClick={() => setTab('events')}><Activity/>事件</button>
         </nav>
         <button className="icon close-mobile" aria-label="收起侧栏" onClick={() => setDrawer(false)}><X/></button>
       </div>
       {tab === 'overview' && <Overview live={live} focus={focus}/>}
       {tab === 'chat' && <Lounge live={live}/>}
+      {tab === 'group' && <GroupChatRoom live key={live.groupChat[0].targetRound}
+        messages={live.groupChat} roster={live.squadRoster} competitors={live.competitors}/>}
       {tab === 'events' && <div className="live-drawer-events" ref={setEvents}>
         {!replay.data && <p className="empty-feed">等待对局战报…</p>}
       </div>}

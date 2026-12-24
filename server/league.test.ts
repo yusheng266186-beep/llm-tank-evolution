@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { emptyMap, makeMap, mapIndex, presets, randomMap, spawns, squadStartPoint, startPoint } from '../src/engine/maps'
 import { colors, defaults, DT, gameModes, HEIGHT, physics, RADIUS, startingItems, TILE, WIDTH, tiles, type Bot, type Command } from '../src/engine/types'
-import { addStartingItems, distance, getState, hillWon, makeWorld, outcome, paint, spawn, step, teamCount, updateZone, walls } from '../src/engine/world'
+import { addStartingItems, distance, getState, hillWon, makeWorld, normalizeRoundPoints, outcome, paint, spawn, step, teamCount, updateZone, walls } from '../src/engine/world'
 import { battleAudio } from '../src/renderer/canvas'
 import { frameAt, replayTerrain, replayWorld } from '../src/renderer/replay'
 import { template } from '../src/sandbox/prompt'
@@ -415,7 +415,60 @@ test('同种子泰坦空投的帧、类型和坐标独立于车位、拆墙与�
   assert.equal(makeWorld(blank()).rng, undefined)
 })
 
-test('三车泰坦同图同空投，单局保留原始积分，实时、恢复与归档同按 4/3 折算', async t => {
+test('固定分池逐车保留两位，零分和负分不参与分配，舍入同分仍按原始表现排名', () => {
+  assert.deepEqual(normalizeRoundPoints([{ points: -2 }, { points: 0 }]), [0, 0])
+  assert.deepEqual(normalizeRoundPoints([{ points: -1 }, { points: 2 }, { points: 1 }], 100), [0, 66.67, 33.33])
+  const telemetry = new Telemetry(bots.slice(0, 2))
+  const w = makeWorld(blank())
+  for (const [i, bot] of bots.slice(0, 2).entries()) spawn(w, bot, defaults, spawns[i])
+  telemetry.track(w, 1, new Map())
+  const state = telemetry.checkpoint()
+  state.totals[0].wins = 1
+  telemetry.restore(state)
+  assert.deepEqual(telemetry.summarize(1).metrics.map(m => m.points), [0, 0])
+  state.totals[0].points = 500
+  state.totals[1].points = 500.01
+  telemetry.restore(state)
+  assert.deepEqual(telemetry.summarize(1).metrics.map(m => [m.rank, m.rawPoints, m.points, m.wins]),
+    [[1, 500.01, 200, 0], [2, 500, 200, 1]])
+})
+
+function checkRoundPool(round: Pick<RoundTelemetry, 'metrics' | 'matches' | 'mode'>) {
+  const total = round.metrics.reduce((sum, m) => sum + m.rawPoints!, 0)
+  const pool = round.metrics.reduce((sum, m) => sum + m.points, 0)
+  assert.ok(Math.abs(pool - (total ? 400 : 0)) <= .05, round.mode + ' 总分 ' + pool)
+  for (const m of round.metrics) {
+    const raw = round.matches.reduce((sum, match) => sum + match.standings.find(r => r.botId === m.botId)!.points, 0)
+    assert.equal(m.rawPoints, Number(raw.toFixed(2)))
+    assert.equal(m.points, total ? Number((raw / total * 400).toFixed(2)) : 0)
+  }
+}
+
+test('2、3、12、13 车在各模式的非零战局都按全场原始分共享 400 分', async t => {
+  const runner = new WorkerRunner('()=>({})')
+  t.after(() => runner.stop())
+  for (const mode of ['ffa', 'boss', 'squad2', 'squad4', 'ricochet', 'koth', 'mutator'] as const) {
+    for (const count of [2, 3, 12, 13]) {
+      const entrants = bots.slice(0, count)
+      const w = makeWorld(blank(), mode)
+      entrants.forEach((bot, i) => spawn(w, bot, defaults, spawns[i]))
+      const telemetry = new Telemetry(entrants)
+      telemetry.track(w, 1, new Map())
+      const { rows, winners } = standings(w, () => 1, defaults, tank => tank.id * 10)
+      for (const tank of w.tanks) {
+        const row = rows.find(r => r.botId === tank.botId)!
+        telemetry.finishTank(tank, runner, row.points, winners.includes(tank), w.scenario.mapName)
+      }
+      const { metrics } = telemetry.summarize(1)
+      assert.equal(metrics.length, count)
+      assert.ok(metrics[0].points > 0)
+      checkRoundPool({ mode, metrics, matches: [{ matchIndex: 1, mapIndex: emptyMap, mapName: w.scenario.mapName,
+        winnerBotId: winners[0]?.botId ?? null, winnerBotIds: winners.map(t => t.botId), durationTicks: 1, standings: rows }] })
+    }
+  }
+})
+
+test('三车泰坦同图同空投，单局保留原始积分，实时、恢复与归档同按 400 分池兑换', async t => {
   const root = mkdtempSync(join(tmpdir(), 'league-boss-'))
   t.after(() => rmSync(root, { recursive: true }))
   const competitors = config.competitors.slice(0, 3)
@@ -435,7 +488,8 @@ test('三车泰坦同图同空投，单局保留原始积分，实时、恢复�
   const round = season.rounds[0]
   assert.deepEqual(round.mapIndices, [emptyMap])
   assert.deepEqual(round.environmentDelta.find(d => d.key === 'mapIndices')?.to, [emptyMap])
-  assert.deepEqual([round.totalMatches, round.matches.length, hub.state.matches, round.pointScale], [3, 3, 3, 4 / 3])
+  assert.deepEqual([round.totalMatches, round.matches.length, hub.state.matches, round.pointScale], [3, 3, 3, undefined])
+  checkRoundPool(round)
   const restored = new LiveHub()
   const sequences = round.matches.map(m => {
     restored.result(m, true, round)
@@ -456,12 +510,13 @@ test('三车泰坦同图同空投，单局保留原始积分，实时、恢复�
     const raw = rows.reduce((sum, r) => sum + r.points, 0)
     assert.ok(raw > 0)
     for (const row of rows) assert.equal(row.points, Number((row.damageDealt! / 100 * 2).toFixed(2)))
-    assert.equal(m.points, Number((raw * 4 / 3).toFixed(4)))
+    assert.equal(m.rawPoints, Number(raw.toFixed(2)))
     assert.equal(hub.state.standings.find(s => s.botId === m.botId)!.points, m.points)
   }
+  restored.result(round.matches[0], true, round)
   assert.deepEqual(restored.state.standings, hub.state.standings)
 
-  // 后续 13 局逐局取整会有尾差，按整轮折算后应恰好增加 4 分。
+  // 旧档案中的 pointScale 不再生效，后续 13 局均分同一个分池。
   for (let matchIndex = 1; matchIndex <= 13; matchIndex++) {
     const match = round.matches[0]
     restored.result({ ...match, matchIndex, standings: match.standings.map(row => ({ ...row, points: 1 })) },
@@ -469,7 +524,7 @@ test('三车泰坦同图同空投，单局保留原始积分，实时、恢复�
   }
   for (const row of restored.state.standings) {
     const first = round.metrics.find(m => m.botId === row.botId)!
-    assert.equal(row.points, Number((first.points + 4).toFixed(4)))
+    assert.equal(row.points, Number((first.points + 133.33).toFixed(2)))
   }
 })
 
@@ -1178,7 +1233,8 @@ test('13 车完整轮换与名次分、泰坦胜分、联军共享分', async ()
   })
   assert.equal(data.metrics.length, 13)
   assert.equal(data.matches.length, 13)
-  assert.equal(data.pointScale, 1 / 13)
+  assert.equal(data.pointScale, undefined)
+  checkRoundPool(data)
   assert.ok(data.metrics.every(m => m.roleStats.bossMatches === 1 && m.roleStats.hunterMatches === 12))
 })
 
@@ -1554,10 +1610,10 @@ test('起跑、跨模式和终局简报只预告下一轮环境，逐局列图�
     assert.match(brief, /护盾 \(220, 360\).*极速 \(900, 360\).*每 7 秒/)
     assert.match(brief, /基础参数.*车速.*弹速.*冷却.*伤害/)
     assert.match(brief, /胜负与计分/)
+    assert.ok(brief.includes('个人原始分 / 全场原始总分 × 400'))
     if (round === 2) assert.match(brief, /最多反弹 3 次[\s\S]*35%/)
     if (round === 3) {
       assert.match(brief, /全员 13 车.*每人担任 1 次泰坦.*12 局担任联军.*共享同一空投随机序列.*免友伤[\s\S]*共享胜利/)
-      assert.ok(brief.includes('×(4/13)'))
       assert.ok(brief.includes('12%（38.4 HP）'))
     }
     if (round === 4) assert.match(brief, /狂暴连射[\s\S]*冷却 0.23s/)
@@ -1861,15 +1917,15 @@ test('自由混战实战仅清场记胜，超时领先、同帧全灭均无吃�
   }
   const draw = await battle(100, 1)
   assert.deepEqual(draw.match.winnerBotIds, [])
-  assert.deepEqual(draw.metrics.map(t => [t.wins, t.points]), [[0, 9], [0, 0]])
+  assert.deepEqual(draw.metrics.map(t => [t.wins, t.rawPoints, t.points]), [[0, 9, 400], [0, 0, 0]])
   assert.equal(draw.report, '超时仍有 2 车存活 · 本局平局（无胜者）')
   const clear = await battle(1, 1)
   assert.deepEqual(clear.match.winnerBotIds, [bots[0].id])
-  assert.deepEqual(clear.metrics.map(t => [t.wins, t.points]), [[1, 12], [0, 0]])
+  assert.deepEqual(clear.metrics.map(t => [t.wins, t.rawPoints, t.points]), [[1, 12, 400], [0, 0, 0]])
   assert.equal(clear.report, bots[0].name + ' 获胜')
   const dead = await battle(1, 0)
   assert.deepEqual(dead.match.winnerBotIds, [])
-  assert.deepEqual(dead.metrics.map(t => [t.wins, t.points]), [[0, 4.5], [0, 4.5]])
+  assert.deepEqual(dead.metrics.map(t => [t.wins, t.rawPoints, t.points]), [[0, 4.5, 200], [0, 4.5, 200]])
   assert.equal(dead.report, '全员阵亡 · 本局平局')
 })
 
@@ -2424,6 +2480,7 @@ test('两种蛇形选秀按总榜定队长，逐条提交后断点续聊，升�
   const telemetry = await runRoundMatches({ ...config, competitors, maxTicks: 1, matches: 1 }, bots.slice(0, 12), 2, () => {})
   const prior: RoundSummary = { ...structuredClone(telemetry), round: 1, phase: 'evolution', folder: 'rounds/round-01',
     playedVersion: 1, outputVersion: 2, iterations: [] }
+  for (const m of [...prior.metrics, ...telemetry.metrics]) m.points = 0
   prior.metrics[7].points = 10
   for (const i of [6, 8, 9, 10]) telemetry.metrics[i].points = 9
   telemetry.metrics[8].wins = 1
@@ -2662,6 +2719,27 @@ test('季中淘汰后走完 boss → squad2 → squad4，群聊 SSE 和重连、
   }
   const final = load<Season>('season.json')
   assert.equal(hub.state.status, 'finished')
+  // 整轮恢复和中途接入逐局推送应与归档逐分一致，包括已淘汰选手。
+  const resumed = new LiveHub()
+  resumed.update({ seasonId: season })
+  const expected = new Map<string, number>()
+  for (const round of final.rounds.filter(r => r.matches.length)) {
+    checkRoundPool(round)
+    const raw = new Map<string, number>()
+    for (const match of round.matches) {
+      resumed.result(match, match.matchIndex <= 2, round)
+      for (const row of match.standings) raw.set(row.botId, (raw.get(row.botId) ?? 0) + row.points)
+      const total = [...raw.values()].reduce((s, v) => s + v, 0)
+      for (const row of resumed.state.standings) {
+        const share = total ? Number(((raw.get(row.botId) ?? 0) / total * 400).toFixed(2)) : 0
+        assert.equal(row.points, Number(((expected.get(row.botId) ?? 0) + share).toFixed(2)))
+      }
+    }
+    for (const m of round.metrics) expected.set(m.botId, (expected.get(m.botId) ?? 0) + m.points)
+  }
+  assert.deepEqual(resumed.state.standings, hub.state.standings)
+  for (const row of hub.state.standings) assert.equal(row.points, Number(expected.get(row.botId)!.toFixed(2)))
+  assert.deepEqual((await get<{ chatFolders: string[] }>(`seasons/${season}`)).chatFolders, [first, 'rounds/round-02'])
   assert.deepEqual(final.eliminated, saved.eliminated)
   assert.deepEqual(final.config.competitors, saved.config.competitors)
   assert.deepEqual(final.rounds.map(r => r.iterations.length), [13, 12, 12, 0])

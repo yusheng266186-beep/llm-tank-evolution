@@ -7,13 +7,14 @@ import type { Compilation, LiveState } from '../../server/liveHub'
 import type { AgentArchive, DoctorResult, LeagueConfig, ReplayData } from '../../server/types'
 import { displaySpeech, emptyStream } from '../botStream'
 import { gameModes, type GameMode } from '../engine/types'
-import { shortDraw } from '../engine/world'
+import { roundPointPool, shortDraw } from '../engine/world'
 import { clock } from '../game'
 import { archivePath, deltaText, leagueRequest, modeLabels, thinkingLabel, useArchive } from '../league'
 import { approvalLabel, livePhaseLabel as phase, liveStatuses as statuses, type LiveFeed, type LiveFocus } from '../liveStream'
 import { Led, Signal } from './Signal'
 import { Patch } from './ArchiveText'
 import { Portrait } from './BotDrawer'
+import { GroupChatRoom } from './GroupChatRoom'
 import { Chronicle } from './Chronicle'
 import { Offline } from './Observatory'
 import { Playback } from './ReplayPlayer'
@@ -40,9 +41,9 @@ export function ApprovalBanner({ live }: { live: LiveState }) {
   </section>
 }
 
-const championship: GameMode[] = ['ffa', 'ffa', 'ricochet', 'boss', 'mutator', 'ffa']
-const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAgents }: {
-  initial: LeagueConfig; running: boolean; agents: string[]; setAgents: (ids: string[]) => void
+const championship: GameMode[] = ['ffa', 'ffa', 'ricochet', 'boss', 'squad2', 'squad4', 'mutator', 'ffa']
+const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAgents, hasChat }: {
+  initial: LeagueConfig; running: boolean; hasChat: boolean; agents: string[]; setAgents: (ids: string[]) => void
 }) {
   const [config, setConfig] = useState(initial)
   const [mode, setMode] = useState<GameMode>(initial.mode ?? 'ffa')
@@ -54,7 +55,7 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
   const [matches, setMatches] = useState(String(initial.matches))
   const [mock, setMock] = useState(true)
   const [manualGate, setManualGate] = useState(false)
-  const [open, setOpen] = useState(!running)
+  const [open, setOpen] = useState(!running && !hasChat)
   useEffect(() => { if (running) setOpen(false) }, [running])
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -166,7 +167,7 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
           每阶段完成后暂停（人工审阅放行）
         </label>
       </div>
-      {hasBoss && agents.length >= 2 && <small>泰坦轮共 {agents.length} 局，每车担任一次泰坦。轮次积分按 ×({matches}/{agents.length}) 计入总榜。</small>}
+      {hasBoss && agents.length >= 2 && <small>泰坦轮共 {agents.length} 局，每车担任一次泰坦。每轮固定 {roundPointPool} 分池。</small>}
       <div className="presets" role="group" aria-label="快捷阵容">
         {presets.map(({ label, seats }) => <button key={label} disabled={!seats.length}
           aria-pressed={seats.length === agents.length && seats.every(c => agents.includes(c.id))}
@@ -251,16 +252,26 @@ function CompileBadge({ result, inspect, name }: { result: Compilation; inspect:
 
 const nameOf = (s: LiveState, id: string) => s.competitors.find(c => c.id === id)?.name ?? id
 const Channel = memo(function Channel({ live, inspect }: { live: LiveState; inspect: Inspect }) {
-  const [notes, setNotes] = useState(false)
+  const [manual, setManual] = useState<string>()
   const id = live.seasonId
+  const hasChat = !!live.groupChat.length || !!live.squadRoster
+  const tab = manual ?? (live.groupChat.length ? '群聊室' : '综合')
+  const messages = live.messages.filter(entry => tab === '综合' ||
+    tab === ('type' in entry ? '赛事日志' : 'tick' in entry ? '无线电' : '休息室'))
   return <aside className="lounge">
-    <nav>
-      <button aria-pressed={!notes} onClick={() => setNotes(false)}><MessagesSquare/>交流频道</button>
-      <button aria-pressed={notes} onClick={() => setNotes(true)}><NotebookPen/>观察者笔记</button>
+    <nav aria-label="直播动态">
+      {hasChat && <button className="group-tab" aria-pressed={tab === '群聊室'} onClick={() => setManual('群聊室')}>
+        <MessagesSquare/>群聊室 <code>{live.groupChat.length}</code>
+      </button>}
+      {['综合', '休息室', '无线电', '赛事日志'].map(name =>
+        <button key={name} aria-pressed={tab === name} onClick={() => setManual(name)}>{name}</button>)}
+      <button aria-label="观察者笔记" title="观察者笔记" aria-pressed={tab === '笔记'} onClick={() => setManual('笔记')}><NotebookPen/></button>
     </nav>
-    {!notes && <Scroller update={live.messages}>
-      {!live.messages.length && <p className="empty-feed">开赛后将在这里播报战场喊话、赛后发言与脚本更新。</p>}
-      {live.messages.map((entry, index) => {
+    {tab === '群聊室' && <GroupChatRoom live key={live.squadRoster?.targetRound ?? live.groupChat[0]?.targetRound}
+      messages={live.groupChat} roster={live.squadRoster} competitors={live.competitors}/>}
+    {tab !== '笔记' && tab !== '群聊室' && <Scroller key={tab} update={live.messages}>
+      {!messages.length && <p className="empty-feed">{tab === '综合' ? '开赛后将在这里播报战场喊话、赛后发言与脚本更新。' : '等待频道消息…'}</p>}
+      {messages.map((entry, index) => {
         const label = '第 ' + entry.round + ' 轮'
         if ('type' in entry) {
           if (entry.type === 'compile') return <CompileBadge key={index} result={entry.result} inspect={inspect}
@@ -281,11 +292,12 @@ const Channel = memo(function Channel({ live, inspect }: { live: LiveState; insp
         </article>
       })}
     </Scroller>}
-    <div hidden={!notes} className="live-notes">
+    <div hidden={tab !== '笔记'} className="live-notes">
       {id ? <Chronicle key={id} id={id} revision={live.round + live.status}/> : <p className="empty-feed">开赛后即可编辑本赛季实录。</p>}
     </div>
   </aside>
-}, (a, b) => a.live.messages === b.live.messages && a.live.status === b.live.status && a.live.round === b.live.round)
+}, (a, b) => a.live.messages === b.live.messages && a.live.groupChat === b.live.groupChat &&
+  a.live.squadRoster === b.live.squadRoster && a.live.status === b.live.status && a.live.round === b.live.round)
 
 function Detail({ id, target, close }: { id: string; target: Destination; close: () => void }) {
   const [match, setMatch] = useState(target.match)
@@ -359,15 +371,24 @@ export function ModelSignal({ live, thought }: { live: LiveState; thought: Retur
 }
 
 export function LiveRows({ live: s, focus, seats = s.competitors }: LiveView & { seats?: LiveState['competitors'] }) {
-  const scores = seats.map(c => ({ ...c, wins: 0, kills: 0, points: 0, ...s.standings.find(row => row.botId === c.id) }))
-    .sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)
+  // 保留服务端按未舍入原始分确定的同轮顺序，未出赛选手排在末尾。
+  const order = new Map(s.standings.map((row, i) => [row.botId, i]))
+  const scores = seats.map(c => {
+    const index = order.get(c.id) ?? s.standings.length
+    const team = s.squadRoster?.teams.find(t => t.memberIds.includes(c.id))
+    return { ...c, index, team, eliminated: s.eliminatedBotIds?.includes(c.id), ...(s.standings[index] ?? { wins: 0, kills: 0, points: 0 }) }
+  }).sort((a, b) => a.index - b.index)
 
   return <div className="live-rows">
     {scores.map((row,i) => <button key={row.id} className={s.activeBotIds.includes(row.id) ? 'speaking' : ''}
       aria-pressed={focus.id === row.id} onClick={() => focus.select(row.id)} title={'观摩 ' + row.name}>
       <span className="row-id">{String(i+1).padStart(2,'0')}</span>
       <i className="swatch-dot" style={{ background: row.color }}/>
-      <strong title={row.name}>{row.name}</strong>
+      <strong title={row.name}>
+        {row.eliminated ? <span className="unit-badge">已淘汰</span> : row.team &&
+          <span className="unit-badge" style={{ color: row.team.color }}>{row.team.name[0]}</span>}
+        {row.name}
+      </strong>
       <Led value={row.points} max={scores[0].points}/>
       <small>{row.wins}/{row.kills}</small>
       <b>{row.points}</b>
@@ -387,7 +408,7 @@ function Stage({ live: s, focus, error, initial, onOpenArena }: LiveView & {
   return <>
     {s.fromCli && s.running
       ? <section className="command-desk"><p>正在转播终端赛季。如需停止，请在启动赛季的终端按 Ctrl+C。</p></section>
-      : <CommandDesk initial={initial} running={s.running} agents={agents} setAgents={setAgents}/>}
+      : <CommandDesk hasChat={!!s.groupChat.length} initial={initial} running={s.running} agents={agents} setAgents={setAgents}/>}
     <div className="broadcast">
       <div className="on-air">
         <Radio/><strong>{phase(s)}</strong>
@@ -403,7 +424,7 @@ function Stage({ live: s, focus, error, initial, onOpenArena }: LiveView & {
       </div>
       {s.error && <p className="agent-alert" role="alert">{s.error}</p>}
       <aside className="live-scores">
-        <h2><Trophy/>{s.seasonId ? '实时积分榜' : '待赛阵容'}<small>胜 / 杀　　积分</small></h2>
+        <h2><Trophy/>{s.seasonId ? '实时积分榜' : '待赛阵容'}<small>每轮固定 {roundPointPool} 分池<br/>胜 / 杀　　积分</small></h2>
         <LiveRows live={s} seats={seats} focus={focus}/>
         <div className="focused"><ModelSignal live={s} thought={thought}/></div>
       </aside>

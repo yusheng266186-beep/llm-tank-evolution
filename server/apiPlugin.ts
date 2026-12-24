@@ -11,6 +11,7 @@ import { liveHub } from './liveHub'
 import { runSeason } from './orchestrator'
 import type { AgentArchive, LeagueConfig, Season, SeasonSummary } from './types'
 
+const roundFolder = /^(rounds\/round-(?:\d{2}|[1-9]\d{2,})|verification)$/
 const missing = (err: unknown) => (err as NodeJS.ErrnoException).code === 'ENOENT'
 
 // 文件名由服务端指定。根目录已取真实路径，拒绝档案内部指向其他位置的软链接。
@@ -193,7 +194,7 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
       const folder = params.get('folder') ?? ''
       const agent = params.get('agent') ?? ''
       const match = params.get('match') ?? ''
-      if (action && !/^(rounds\/round-(?:\d{2}|[1-9]\d{2,})|verification)$/.test(folder)) return send({ error: '轮次目录不合法' }, 400)
+      if (action && !roundFolder.test(folder)) return send({ error: '轮次目录不合法' }, 400)
       if (action === 'agent' && !leagueId.test(agent)) return send({ error: '选手 ID 不合法' }, 400)
       if (action === 'replay' && (!/^\d+$/.test(match) || !Number.isSafeInteger(+match) || +match < 1)) {
         return send({ error: '局次必须为正整数' }, 400)
@@ -220,9 +221,22 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
         }
         case 'agent':
           return send(await agentFiles(join(round, 'agents', agent)))
-        default:
-          return send({ season: JSON.parse(await read(join(season, 'season.json'))),
+        default: {
+          const saved: Season = JSON.parse(await read(join(season, 'season.json')))
+          // 仅探测文件是否存在，避免为了列出跳转按钮下载每轮完整遥测。
+          const chatFolders: string[] = []
+          for (const { folder } of saved.rounds) {
+            if (!roundFolder.test(folder)) continue
+            const file = join(season, folder, 'group-chat.json')
+            try {
+              if (await realpath(file) === file) chatFolders.push(folder)
+            } catch (err) {
+              if (!missing(err)) throw err
+            }
+          }
+          return send({ season: saved, ...(chatFolders.length && { chatFolders }),
             chronicle: await read(join(season, 'observer-chronicle.md')) })
+        }
       }
     } catch (err) {
       if (err instanceof RangeError) return send({ error: err.message }, 400)

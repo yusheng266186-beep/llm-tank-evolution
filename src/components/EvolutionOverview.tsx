@@ -4,7 +4,10 @@ import type { RoundSummary, Season } from '../../server/types'
 import { deltaText, modeLabels, roundName } from '../league'
 import { Led } from './Signal'
 import { Chronicle } from './Chronicle'
-import { SeasonPodium } from './Settlement'
+import { isSquadMode } from '../engine/types'
+import { roundPointPool } from '../engine/world'
+import { RosterStrip } from './GroupChatRoom'
+import { EliminationBadge, SeasonPodium } from './Settlement'
 import type { Copy } from './TopBar'
 
 const metrics = [
@@ -19,6 +22,11 @@ interface RoundProps {
   season: Season
   round: RoundSummary
   choose: (folder: string) => void
+}
+
+// 缺席后重新出赛时另起一段，避免把中间的空白画成连续趋势。
+function trendPath(points: (readonly [number, number, number])[]) {
+  return points.map(([x, y, i], index) => (points[index - 1]?.[2] === i - 1 ? 'L' : 'M') + x + ',' + y).join(' ')
 }
 
 function Graph({ season, round, choose }: RoundProps) {
@@ -49,6 +57,7 @@ function Graph({ season, round, choose }: RoundProps) {
   return <section className="paper chart-panel">
     <div className="paper-heading">
       <h3><ChartNoAxesCombined/>演化曲线</h3>
+      {key === 'points' && <small>每轮固定 {roundPointPool} 分池</small>}
       <div className="obs-options">
         {metrics.filter(([key]) => rounds.some(r => r.metrics[0][key] !== undefined)).map(m => <button key={m[0]} aria-pressed={metric === m} onClick={() => setMetric(m)}>{m[1]}</button>)}
       </div>
@@ -67,12 +76,12 @@ function Graph({ season, round, choose }: RoundProps) {
             stroke="#627689" strokeDasharray="4 4"/>
           {season.config.competitors.map(bot => {
             const points = rounds.flatMap((r, i) => {
-              const m = r.metrics.find(m => m.botId === bot.id)
-              return m ? [[x(i), y(m[key] ?? 0)]] : []
+              const value = r.metrics.find(m => m.botId === bot.id)?.[key]
+              return value === undefined ? [] : [[x(i), y(value), i] as const]
             })
             return <g key={bot.id} stroke={bot.color}>
-              <polyline points={points.join(' ')} strokeWidth={1.6} fill="none" strokeLinejoin="round"/>
-              {points.map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r={rounds[i] === active ? 5 : 3.5}
+              <path d={trendPath(points)} strokeWidth={1.6} fill="none" strokeLinejoin="round"/>
+              {points.map(([cx, cy, i]) => <circle key={i} cx={cx} cy={cy} r={rounds[i] === active ? 5 : 3.5}
                 fill={rounds[i] === active ? bot.color : '#0e1217'} strokeWidth={2}/>)}
             </g>
           })}
@@ -89,10 +98,11 @@ function Graph({ season, round, choose }: RoundProps) {
       <div className="graph-values">
         <strong>{roundName(active)} · {label}</strong>
         {season.config.competitors.map(bot => {
-          const value = active.metrics.find(m => m.botId === bot.id)?.[key]
+          const record = active.metrics.find(m => m.botId === bot.id)
+          const value = record?.[key]
           return <div key={bot.id}>
-            <i className="swatch-dot" style={{ background: bot.color }}/><span>{bot.name}</span>
-            <b>{value === undefined ? '未记录' : format(value) + (unit !== '%' ? ' ' + unit : '')}</b>
+            <i className="swatch-dot" style={{ background: bot.color }}/><span title={bot.name}>{bot.name}</span><EliminationBadge season={season} id={bot.id}/>
+            <b>{!record ? '缺席' : value === undefined ? '未记录' : format(value) + (unit !== '%' ? ' ' + unit : '')}</b>
           </div>
         })}
       </div>
@@ -102,14 +112,15 @@ function Graph({ season, round, choose }: RoundProps) {
 
 function Standings({ season, round }: Omit<RoundProps, 'choose'>) {
   const previous = season.rounds[season.rounds.indexOf(round) - 1]
+  const hill = round.mode === 'koth' || isSquadMode(round.mode)
   const columns = ['排名', '选手', '积分', '胜/杀/死', '命中率', '折射命中/伤害',
-    ...(round.mode === 'koth' ? ['据点分/占领秒'] : []),
+    ...(hill ? ['据点分/占领秒'] : []),
     ...(round.mode === 'boss' ? ['泰坦局/胜/杀', '联军局/胜/杀'] : []),
     '卡墙率', '隔墙空射率', '超时/报错', '积分较上轮']
   return <section className="paper standings">
     <div className="paper-heading">
       <h3><Trophy/>本轮战绩</h3>
-      <small>{roundName(round)} · {round.playedVersion ? '参赛 v' + round.playedVersion : '当前脚本'} · {round.matches.length} 局</small>
+      <small>每轮固定 {roundPointPool} 分池 · {roundName(round)} · {round.playedVersion ? '参赛 v' + round.playedVersion : '当前脚本'} · {round.matches.length} 局</small>
     </div>
     <div className="table-scroll">
       <table>
@@ -119,12 +130,12 @@ function Standings({ season, round }: Omit<RoundProps, 'choose'>) {
           const last = previous?.metrics.find(item => item.botId === m.botId)
           const delta = last && +(m.points - last.points).toFixed(4)
           const cells = [
-            m.rank, <><i className="swatch-dot" style={{ background: bot.color }}/>{bot.name}</>,
-            <><b>{m.points}</b><Led value={m.points} max={round.metrics[0].points}/></>,
+            m.rank, <><i className="swatch-dot" style={{ background: bot.color }}/>{bot.name}<EliminationBadge season={season} id={bot.id}/></>,
+            <><b title={m.rawPoints === undefined ? undefined : '原始分 ' + m.rawPoints}>{m.points}</b><Led value={m.points} max={round.metrics[0].points}/></>,
             [m.wins, m.kills, m.deaths].join(' / '), percent(m.hitRate),
             m.ricochetHits === undefined ? '—' : m.ricochetHits + ' / ' + m.ricochetDamage,
           ]
-          if (round.mode === 'koth') cells.push(m.hillScore + ' / ' + m.hillSec)
+          if (hill) cells.push(m.hillScore + ' / ' + m.hillSec)
           if (round.mode === 'boss') {
             const roles = m.roleStats
             cells.push([roles.bossMatches, roles.bossWins, roles.bossKills].join(' / '),
@@ -188,17 +199,16 @@ function CapabilityMatrix({ season }: { season: Season }) {
     { key: 'survival', title: '平均存活秒', unit: '秒', value: m => m.avgSurvivalSec },
   ]
   const bots = season.config.competitors
-  const progress = bots.map(bot => {
+  const progress = bots.flatMap(bot => {
     const f = first.metrics.find(m => m.botId === bot.id)
     const l = last.metrics.find(m => m.botId === bot.id)
-    return {
-      bot,
-      rankDelta: f && l ? f.rank - l.rank : 0,
-      pointsDelta: f && l ? +(l.points - f.points).toFixed(1) : 0,
-      hitDelta: f && l ? +((l.hitRate - f.hitRate) * 100).toFixed(1) : 0,
-      avoidDelta: f && l ? +(((1 - l.stuckRatio) - (1 - f.stuckRatio)) * 100).toFixed(1) : 0,
-      endRank: l?.rank ?? 0,
-    }
+    if (!f || !l) return []
+    return [{
+      bot, rankDelta: f.rank - l.rank,
+      pointsDelta: +(l.points - f.points).toFixed(1),
+      hitDelta: +((l.hitRate - f.hitRate) * 100).toFixed(1),
+      avoidDelta: +((f.stuckRatio - l.stuckRatio) * 100).toFixed(1),
+    }]
   }).sort((a, b) => b.pointsDelta - a.pointsDelta || b.rankDelta - a.rankDelta)
 
   return <section className="paper capability-panel">
@@ -210,7 +220,7 @@ function CapabilityMatrix({ season }: { season: Season }) {
       <button aria-pressed={!focus} onClick={() => setFocus('')}>全部 {bots.length} 位总师</button>
       {bots.map(bot => <button key={bot.id} aria-pressed={focus === bot.id}
         onClick={() => setFocus(cur => cur === bot.id ? '' : bot.id)}>
-        <i className="swatch-dot" style={{ background: bot.color }}/>{bot.name}
+        <i className="swatch-dot" style={{ background: bot.color }}/>{bot.name}<EliminationBadge season={season} id={bot.id}/>
       </button>)}
     </div>
     <div className="cap-grid">
@@ -223,7 +233,7 @@ function CapabilityMatrix({ season }: { season: Season }) {
         const py = (v: number) => top + gh * (1 - Math.min(ceil, Math.max(0, v)) / (ceil || 1))
         return <div className="cap-card" key={dim.key}>
           <div className="cap-card-head">
-            <strong>{dim.title}</strong>
+            <strong>{dim.title}{dim.key === 'points' && <small> · 每轮固定 {roundPointPool} 分池</small>}</strong>
             <span>0–{ceil}{dim.unit}</span>
           </div>
           <svg viewBox={`0 0 ${w} ${h}`} className="cap-svg" aria-label={dim.title + '定期迭代图'}>
@@ -239,12 +249,12 @@ function CapabilityMatrix({ season }: { season: Season }) {
               const active = !focus || focus === bot.id
               const pts = rounds.flatMap((rd, i) => {
                 const m = rd.metrics.find(item => item.botId === bot.id)
-                return m ? [[px(i), py(dim.value(m))] as const] : []
+                return m ? [[px(i), py(dim.value(m)), i] as const] : []
               })
               return <g key={bot.id} opacity={active ? (focus ? 1 : 0.85) : 0.14}>
-                <polyline fill="none" stroke={bot.color} strokeWidth={focus === bot.id ? 2.6 : 1.5}
-                  points={pts.map(p => p.join(',')).join(' ')}/>
-                {pts.map(([cx, cy], idx) => <circle key={idx} cx={cx} cy={cy} r={focus === bot.id ? 3.5 : 2.2} fill={bot.color}/>)}
+                <path fill="none" stroke={bot.color} strokeWidth={focus === bot.id ? 2.6 : 1.5}
+                  d={trendPath(pts)}/>
+                {pts.map(([cx, cy, i]) => <circle key={i} cx={cx} cy={cy} r={focus === bot.id ? 3.5 : 2.2} fill={bot.color}/>)}
               </g>
             })}
           </svg>
@@ -274,12 +284,13 @@ export function EvolutionOverview({ copy, ...props }: RoundProps & { copy: Copy 
       {round.mutatorName && <b>{round.mutatorName} · {round.mutatorSummary}</b>}
       {!!round.environmentDelta?.length && <span><TriangleAlert/>本轮参数变更 · {deltaText(round.environmentDelta)}</span>}
     </div>
+    {round.roster && <RosterStrip roster={round.roster} competitors={season.config.competitors}/>}
     {season.rounds.some(r => r.metrics.length > 0) && <SeasonPodium season={season}/>}
     {season.rounds.some(r => r.metrics.length > 0) && <CapabilityMatrix season={season}/>}
     {season.rounds.some(r => r.metrics.length > 0) && <Graph {...props}/>}
     {round.metrics.length ? <Standings season={season} round={round}/> :
       <p className="paper obs-message">第 0 轮仅归档初始脚本，尚无战绩。可在「思维与代码 Diff 透视」查看起跑策略。</p>}
-    {round.metrics[0]?.headToHead && <Matrix season={season} round={round}/>}
+    {round.metrics[0]?.headToHead && <Matrix key={round.folder} season={season} round={round}/>}
     <Chronicle id={season.id} folder={round.folder} copy={copy}/>
   </div>
 }

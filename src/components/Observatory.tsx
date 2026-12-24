@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import {
-  Archive, ChartLine, Download, Play, FileCode2, Film, FlaskConical, ListTree, RefreshCw, ServerOff, Trophy,
+  Archive, ChartLine, Download, Play, FileCode2, Film, FlaskConical, ListTree, MessagesSquare, RefreshCw, ServerOff, Trophy,
 } from 'lucide-react'
 import type { LiveState } from '../../server/liveHub'
-import type { RoundSummary, RoundTelemetry, Season, SeasonSummary } from '../../server/types'
+import type { GroupChatArchive, RoundSummary, RoundTelemetry, Season, SeasonSummary } from '../../server/types'
 import { archivePath, leagueRequest, roundName, useArchive, versions } from '../league'
 import { approvalLabel } from '../liveStream'
 import { AgentInspector, type ArchiveActions } from './AgentInspector'
 import { EvolutionOverview } from './EvolutionOverview'
+import { GroupChatRoom } from './GroupChatRoom'
 import { ReplayPlayer } from './ReplayPlayer'
 
-const views = [['演化总览', ChartLine], ['战局录像剧场', Film], ['思维与代码 Diff 透视', FileCode2]] as const
+const views = [['演化总览', ChartLine], ['战局录像剧场', Film], ['AI 群聊室', MessagesSquare], ['思维与代码 Diff 透视', FileCode2]] as const
 
 export function Offline({ error }: { error: string }) {
   return <section className="obs-message paper" role="alert">
@@ -34,7 +35,7 @@ export function Observatory({ copy, deploy, live }: ArchiveActions & { live?: Li
   const list = useArchive<SeasonSummary[]>('/seasons' + refresh)
   const summary = list.data?.find(s => s.id === selected) ?? list.data?.[0]
   const path = summary ? '/seasons/' + encodeURIComponent(summary.id) : ''
-  const detail = useArchive<{ season: Season; chronicle: string }>(path && path + refresh)
+  const detail = useArchive<{ season: Season; chronicle: string; chatFolders?: string[] }>(path && path + refresh)
   const saved = detail.data?.season
   const gate = saved?.awaiting
   // 审批前只有遥测和录像，临时展示本轮战绩，不提前归档或请求尚未生成的复盘。
@@ -45,6 +46,11 @@ export function Observatory({ copy, deploy, live }: ArchiveActions & { live?: Li
   const season = saved && pending ? { ...saved, rounds: [...saved.rounds, pending] } : saved
   const firstMatch = saved?.rounds.find(r => r.matches.length)
   const round = season?.rounds.find(r => r.folder === folder) ?? pending ?? (gate && season?.rounds.at(-1)) ?? firstMatch ?? season?.rounds[0]
+
+  const chat = useArchive<{ groupChat?: GroupChatArchive }>(view === 'AI 群聊室' && season && round
+    ? archivePath(season.id, round.folder, 'round') + '&refresh=' + revision : '')
+  const archive = chat.data?.groupChat
+  const chatRounds = season?.rounds.filter(r => detail.data?.chatFolders?.includes(r.folder)) ?? []
 
   function select(id: string) {
     setNotice('')
@@ -162,6 +168,19 @@ export function Observatory({ copy, deploy, live }: ArchiveActions & { live?: Li
             : <section className="obs-message paper">
               <Film/><h2>第 0 轮仅生成脚本，没有对局录像</h2>
               {firstMatch && <button className="primary" onClick={() => choose(firstMatch.folder)}>前往{roundName(firstMatch)}</button>}
+            </section>)}
+          {view === 'AI 群聊室' && (archive
+            ? <GroupChatRoom key={round.folder} messages={archive.messages} roster={archive.roster} competitors={season.config.competitors}/>
+            : <section className="paper obs-message">
+              <MessagesSquare/>
+              {chat.error ? <p role="alert">{chat.error}</p> : !chat.data ? '正在读取群聊记录…' : <>
+                <h2>{roundName(round)}没有群聊记录</h2>
+                <p>选秀和私密战术讨论归档在团战前一轮。{!chatRounds.length && '本赛季暂无群聊存档。'}</p>
+                {!!chatRounds.length && <div className="chat-jumps">{chatRounds.map(r =>
+                  <button className="outline" key={r.folder} onClick={() => choose(r.folder)}>
+                    {roundName(r)} · 备战 R{r.round + 1}
+                  </button>)}</div>}
+              </>}
             </section>)}
           {view === '思维与代码 Diff 透视' && (round === pending
             ? <p className="obs-message">本轮战况待审阅，放行后才会生成复盘与代码差异。</p>

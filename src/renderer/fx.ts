@@ -1,4 +1,4 @@
-import { DT, HEIGHT, TILE, WIDTH, type BattleEvent, type Bullet, type Point, type Tank, type World } from '../engine/types'
+import { DT, HEIGHT, isSquadMode, squadTeams, TILE, WIDTH, type BattleEvent, type Bullet, type Point, type Tank, type World } from '../engine/types'
 import { clamp, solid } from '../engine/world'
 import { itemColor, randomSeries, rubble } from './pieces'
 
@@ -104,12 +104,15 @@ export function field(ctx: Context, w: World, time: number) {
   if (!h.active) return
   ctx.save()
   ctx.translate(h.x,h.y)
-  const owner = w.tanks.find(t => t.botId === h.ownerBotId)
-  const color = h.contested ? '#f59e0b' : owner?.color ?? '#22d3ee'
+  const squad = isSquadMode(w.mode)
+  const owner = squad ? undefined : w.tanks.find(t => t.botId === h.ownerBotId)
+  const team = squad && h.ownerTeam ? squadTeams.find(t => t.id === h.ownerTeam) : undefined
+  const color = h.contested ? (Math.sin(time * 6) > 0 ? '#f59e0b' : '#ff6654') : team?.color ?? owner?.color ?? '#22d3ee'
   reticle(ctx,h.radius,time,color)
-  const score = owner?.hillScore ?? Math.max(0,...Object.values(h.scores))
+  const scores = squad ? h.teamScores ?? {} : h.scores
+  const score = (team ? scores[team.id] : owner?.hillScore) ?? Math.max(0,...Object.values(scores))
   arc(ctx,h.radius+2,2,color,-tau/4,tau*clamp(score/h.targetScore,0,1))
-  const text = (h.contested ? '争夺中' : owner ? '占领' : '领先') + ' ' + Math.floor(score) + '/' + h.targetScore
+  const text = (h.contested ? '争夺中' : team ? team.name : owner ? '占领' : '领先') + ' ' + Math.floor(score) + '/' + h.targetScore
     + '  ·  ' + Math.ceil((h.nextShiftTick-w.tick)*DT) + '秒转移'
   ctx.font = '14px '+mono
   ctx.textAlign = 'center'

@@ -1,10 +1,11 @@
 import { DT, HEIGHT, WIDTH, defaults, modeDefaults, physics, startingItems, type GameMode, type ModeConfig } from '../engine/types'
 import {
   bossDamagePointsPer100, bossKillPoints, bossWinPoints, damagePointsPer100, hillPointsPer25,
-  hunterDamagePointsPer100, hunterKillPoints, hunterSurviveBonus, hunterWinPoints, killPoints, noWinnerTopPoints, placementLadder,
+  hunterDamagePointsPer100, hunterKillPoints, hunterSurviveBonus, hunterWinPoints, killPoints, noWinnerTopPoints, placementLadder, roundPointPool,
   squad2WinPoints, squad4SecondPoints, squad4WinPoints, squadSurviveBonus,
 } from '../engine/world'
 
+export const roundScoring = `单局按上述规则累计原始分。每大轮结束时，全员原始分按占比等比兑换进本轮固定总分池 ${roundPointPool} 分（个人轮次分 = 个人原始分 / 全场原始总分 × ${roundPointPool}），确保跨模式、跨局数与跨人数时每一大轮总分权重一致。全场原始总分为零时全员得 0 分。`
 const combatPoints = `每击杀 +${killPoints} 分，标准 100 血下每造成 100 点有效伤害 +${damagePointsPer100} 分。基础生命值调整后，每造成 1 倍 rules.maxHp 有效伤害 +${damagePointsPer100} 分。有效伤害仅计炮弹对敌方的实际扣血。`
 export const rankPoints = `吃鸡第 1 名 ${placementLadder[0]} 分（超时无胜者首名 ${noWinnerTopPoints} 分），第 2～8 名依次 ${placementLadder.slice(1).join('/')} 分，第 9 名起及多车局末名 0 分，并列平分所占名次分（并列首名或无胜者时首位按 ${noWinnerTopPoints} 分计）。${combatPoints}`
 export const hillPoints = `先达目标分或提前清场成为唯一存活方即胜。未达标清场时胜者排首位，否则据点分唯一领先者胜，最高分并列则平局。其余名次依次比据点分、存活、击杀、血量。沿用常规名次与战斗计分，额外每 25 点据点分 +${hillPointsPer25} 分，按比例计算。`
@@ -65,7 +66,8 @@ rules 有 maxHp,tankSpeed,bulletSpeed,cooldown,damage,bounces,shrinking,vision(0
 mode 和 modeConfig 决定专属机制。constants 含固定物理常量（如 maxPickups=${physics.maxPickups}）和 modeConfig 全部字段。默认 zoneShrinkRate=${modeDefaults.zoneShrinkRate}、zoneDamagePerSec=${modeDefaults.zoneDamagePerSec}，以当局配置为准。
 ffa、ricochet、mutator 仅清场成为唯一存活方才记 1 胜。超时多方存活或全灭均平局，无人加胜场。${rankPoints}
 koth ${hillPoints}
-boss ${bossWin}联赛多人泰坦轮每人当 1 次泰坦，其余局为联军，全轮同图并共享空投随机序列，单局原始积分合计后按基础局数/实际局数折算。
+boss ${bossWin}联赛多人泰坦轮每人当 1 次泰坦，其余局为联军，全轮同图并共享空投随机序列。
+联赛计分　${roundScoring}
 每帧检查 rulesVersion。rulesDelta 是最近一次变化的 [{key,from,to}]。首帧和版本变化时根据实际 rules、constants、modeConfig 与地形重新计算射程、提前量、避险和占点时机，清除过期路径。以当帧值为准。
 返回 {move,turn,aimAngle,fire,say}。move 前进/负值倒车，turn 底盘转向，均为 [-1,1]。aimAngle 是炮塔世界角，也可省略它改用 turretTurn ∈ [-1,1]。fire 为布尔值，say 可选，限24字。
 考虑避墙脱困、预判弹道、拾取道具、躲弹和安全区。`

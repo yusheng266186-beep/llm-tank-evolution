@@ -6,7 +6,7 @@ import { acquireLock, adapterKey, archiveRoot, checkId, nextRoundConfig, positiv
 import type { LiveHub } from './liveHub'
 import { shortDraw } from '../src/engine/world'
 import { isSquadMode, type Bot } from '../src/engine/types'
-import { squadWin } from '../src/sandbox/prompt'
+import { roundScoring, squadWin } from '../src/sandbox/prompt'
 import { defaultSquadRoster, runSquadGroupChat } from './groupChat'
 import { runRoundMatches, type MatchProgress } from './headless'
 import type { runAdapter } from './adapters'
@@ -41,8 +41,7 @@ function saveRound(dir: string, season: Season, summary: RoundSummary) {
   const changes = iterations.map(i => `- [${i.botId}](agents/${i.botId}/reflection.md) · ${i.fallback ? '回退：' + i.error : i.changed ? '已更新' : '无变化'}`)
   const heading = title(summary)
   const report = [`# ${heading}`, [summary.mode, summary.mutatorName, summary.mutatorSummary].filter(Boolean).join(' · '),
-    isSquadMode(summary.mode) ? squadWin(summary.mode) : scoring]
-  if (summary.pointScale !== undefined) report.push(`单局保留原始积分，本轮总分按 ×(${Math.round(summary.totalMatches * summary.pointScale)}/${summary.totalMatches}) 折算计入赛季总榜。`)
+    isSquadMode(summary.mode) ? squadWin(summary.mode) + roundScoring : scoring]
   if (summary.environmentDelta.length) report.push('## 环境与参数变更', json(summary.environmentDelta))
   if (summary.lounge.length) report.push('## 选手席', summary.lounge.map(m => '- ' + m.name + '　' + m.text).join('\n'))
   if (table.length) report.push(results.join('，'), [
@@ -240,7 +239,7 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
           replace(file, json(squadRoster))
         }
       }
-      const replayInfo = { round, folder, mode: environment.mode, totalMatches: environment.totalMatches, pointScale: environment.pointScale }
+      const replayInfo = { round, folder, mode: environment.mode, totalMatches: environment.totalMatches }
       for (const match of already) hub?.result(match, true, replayInfo)
       for (const msg of archived?.battleChatter ?? progress?.counters.chatter ?? []) hub?.message(msg, round)
       // 终局验证没有新一批推演，保留最后一轮的输出供观摩。

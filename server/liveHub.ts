@@ -1,4 +1,5 @@
 import type { ServerResponse } from 'node:http'
+import { normalizeRoundPoints } from '../src/engine/world'
 import { roundTo } from './telemetry'
 import type { Bot, GameMode, RuleChange } from '../src/engine/types'
 import { applyLiveChunk, emptyStream, outputFields } from '../src/botStream'
@@ -11,6 +12,8 @@ type Notice = { round: number } & (
   | { type: 'compile'; result: Compilation }
 )
 type Standing = { botId: string; matches: number; wins: number; points: number; kills: number }
+const compareScores = (a: Standing, b: Standing) => b.points - a.points || b.wins - a.wins || b.kills - a.kills
+
 export interface LiveReplayRef {
   seasonId: string
   round: number
@@ -75,7 +78,7 @@ export class LiveHub {
   revision = 0
   private clients = new Set<ServerResponse>()
   private controller?: AbortController
-  private rawPoints = new Map<string, number>()
+  private rounds = new Map<string, { matches: Set<number>; rows: Map<string, Standing> }>()
 
   constructor(private readonly onSettled?: () => void) {}
 
@@ -123,7 +126,7 @@ export class LiveHub {
     this.controller = new AbortController()
     const signal = external ? AbortSignal.any([external, this.controller.signal]) : this.controller.signal
     this.state = initial()
-    this.rawPoints.clear()
+    this.rounds.clear()
     this.update({ running: true, status: 'running', seasonId, mode, rounds, matches })
     let status: LiveState['status'] = 'finished'
     try {
@@ -201,11 +204,14 @@ export class LiveHub {
   }
 
   result(match: MatchSummary, restore = false, meta?: Partial<Pick<RoundSummary, 'round' | 'folder' | 'mode' | 'totalMatches' | 'pointScale'>>) {
-    const { standings, replays, seasonId } = this.state
+    const { replays, seasonId } = this.state
     const round = meta?.round ?? this.state.round
     const folder = meta?.folder ?? (this.state.phase === 'verification' ? 'verification' : 'rounds/round-' + String(round).padStart(2, '0'))
     // 恢复断点和实时推送共用一个局次标识，重复推送不能再次累加积分。
-    if (replays.some(r => r.folder === folder && r.matchIndex === match.matchIndex)) return
+    const current = this.rounds.get(folder) ?? { matches: new Set<number>(), rows: new Map<string, Standing>() }
+    if (current.matches.has(match.matchIndex)) return
+    current.matches.add(match.matchIndex)
+    this.rounds.set(folder, current)
     const winnerBotIds = match.winnerBotIds ?? (match.winnerBotId ? [match.winnerBotId] : [])
     const replay = seasonId ? {
       seasonId, round, folder, mode: meta?.mode ?? this.state.mode, totalMatches: meta?.totalMatches ?? this.state.matches,
@@ -213,25 +219,32 @@ export class LiveHub {
       winnerBotIds, standings: match.standings,
     } : undefined
     if (replay) replays.push(replay)
-    const scale = meta?.pointScale ?? 1
-    for (const row of match.standings) {
-      let total = standings.find(t => t.botId === row.botId)
-      if (!total) {
-        total = { botId: row.botId, matches: 0, points: 0, wins: 0, kills: 0 }
-        standings.push(total)
-      }
-      total.matches++
-      // 按本轮累计原始分折算，和归档一样只在轮次合计时取整。
-      const key = folder + '/' + row.botId
-      const prior = this.rawPoints.get(key) ?? 0
-      const raw = prior + row.points
-      this.rawPoints.set(key, raw)
-      const delta = roundTo(raw * scale, 4) - roundTo(prior * scale, 4)
-      total.points = roundTo(total.points + delta, 4)
-      total.kills += row.kills
-      total.wins += Number(winnerBotIds.includes(row.botId))
+    for (const { botId, points, kills } of match.standings) {
+      const row = current.rows.get(botId) ?? { botId, matches: 0, points: 0, wins: 0, kills: 0 }
+      row.matches++
+      row.points += points
+      row.kills += kills
+      row.wins += Number(winnerBotIds.includes(botId))
+      current.rows.set(botId, row)
     }
-    standings.sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)
+
+    // 新一局会改变整轮分母。按轮独立兑换后相加，缺席的车手保留往轮成绩。
+    const totals = new Map<string, Standing>()
+    for (const scores of this.rounds.values()) {
+      const rows = [...scores.rows.values()].sort(compareScores)
+      const points = normalizeRoundPoints(rows)
+      rows.forEach((row, i) => {
+        const total = totals.get(row.botId) ?? { botId: row.botId, matches: 0, points: 0, wins: 0, kills: 0 }
+        total.matches += row.matches
+        total.points = roundTo(total.points + points[i])
+        total.wins += row.wins
+        total.kills += row.kills
+        totals.set(row.botId, total)
+      })
+    }
+    const standings = [...totals.values()]
+    if (this.rounds.size > 1) standings.sort(compareScores)
+    this.state.standings = standings
     this.message({ type: 'match', round, map: match.mapName, survivors: match.standings.filter(t => t.hp > 0).length,
       matchIndex: match.matchIndex, winners: winnerBotIds }, restore ? round : undefined)
     if (restore) return
