@@ -64,6 +64,36 @@ test('三次连续超时沿用旧指令，重启后能继续执行', async () =>
   }
 })
 
+test('codebuddy 多轮续写保留表达式中间的接缝，末轮 result 不重复播出', async () => {
+  const first = '## 复盘与思考\n卡墙过多\n## 赛后发言\n下轮绕行！\n```javascript\nfunction think() { return { move: -'
+  const last = '1 } }\n```'
+  const stdout = [
+    ...[first, last].map(text => ({ type: 'assistant', message: { content: [{ type: 'text', text }] } })),
+    { type: 'result', num_turns: 6, result: last },
+  ].map(event => JSON.stringify(event)).join('\n')
+  const parsed = parseStream(stdout)
+  assert.equal(parsed.responseText, first + last)
+  const { code, reflection, speech } = extractResponse(parsed.responseText)
+  assert.equal(code, 'function think() { return { move: -1 } }\n')
+  assert.equal(await validateBotCode(code), undefined)
+  assert.equal(reflection, '卡墙过多')
+  assert.equal(speech, '下轮绕行！')
+
+  const chunks: string[] = []
+  const stream = lineStream(event => {
+    if (event.kind === 'text') chunks.push(event.text)
+  })
+  stream.write(Buffer.from(stdout))
+  stream.end()
+  assert.deepEqual(chunks, [first, last])
+})
+
+test('增量续写保留完整正文，非末段回显仍以最终规范文本为准', () => {
+  const deltas = '{"delta":{"text":"向左"}}\n{"delta":{"text":"绕行\\n"}}\n'
+  assert.equal(parseStream(deltas + '{"type":"result","result":"绕行"}').responseText, '向左绕行\n')
+  assert.equal(parseStream(deltas + '{"type":"result","result":"左转"}').responseText, '左转')
+})
+
 test('多围栏回复选最后一段完整 JS，复盘和笔记分别归档', () => {
   const reply = '## 复盘与思考\n命中偏低\n```js\n旧版\n```\n```json\n{}\n```\n## 战术笔记\n提前瞄准\n```JavaScript\n新版\n```'
   assert.deepEqual(extractResponse(reply), { code: '新版\n', reflection: '命中偏低', notes: '提前瞄准' })

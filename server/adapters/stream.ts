@@ -37,6 +37,12 @@ export function parseStream(stdout: string, stderr = '', emit?: (chunk: LiveStre
   let response = '', thinking = '', textDelta = '', thoughtDelta = '', final = '', error: string | undefined
   let tokenUsage: Block['usage']
   let rawThought = false
+  // 自动续写的 result 可能只回显末段。忽略首尾空白比较，保留原文和代码接缝。
+  function continuedResponse() {
+    const tail = final.trim()
+    if (!tail) return
+    return [response, textDelta].find(text => text.trim().length > tail.length && text.trimEnd().endsWith(tail))
+  }
   function usage(data: Block['usage']) {
     if (data) tokenUsage = { ...tokenUsage, ...data }
   }
@@ -106,7 +112,7 @@ export function parseStream(stdout: string, stderr = '', emit?: (chunk: LiveStre
           if (!thinking && !thoughtDelta) for (const p of parts) if (/thinking|reasoning/.test(p.type ?? '')) collect(p)
         } else collect(result)
       }
-      if (final) emit?.({ kind: 'text', text: final }, false)
+      if (final && emit && !continuedResponse()) emit({ kind: 'text', text: final }, false)
       continue
     }
     if (event.item && /tool|command_execution|file_change/.test(event.item.type ?? '')) {
@@ -138,7 +144,7 @@ export function parseStream(stdout: string, stderr = '', emit?: (chunk: LiveStre
   if (stderr) raw.push(JSON.stringify({ type: 'stderr', text: stderr }))
   const count = tokenUsage?.reasoning_output_tokens ?? tokenUsage?.thinking_tokens
   const thinkingTokens = typeof count === 'number' ? count : undefined
-  const responseText = final || response || textDelta || plain.join('\n')
+  const responseText = continuedResponse() || final || response || textDelta || plain.join('\n')
   const thinkingSource: ThinkingSource = rawThought ? 'raw_cot' : /^##\s+复盘与(思考|策略)\s*\n\s*[^#`\s]/m.test(responseText)
     ? 'explicit_reflection' : 'none'
   return {
