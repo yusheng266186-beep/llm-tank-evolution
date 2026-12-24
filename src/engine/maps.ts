@@ -20,6 +20,17 @@ export const spawns = [
   [WIDTH / 2, 40],
 ].flatMap(([x, y]) => [{ x, y }, { x: WIDTH - x, y: HEIGHT - y }])
 
+// 从西北顺时针排席，左右半场的同一席位关于中线镜像。
+const quadrants = [[0, 4, 8], [2, 6, 10], [1, 5, 9], [3, 7, 11]]
+const halves = [quadrants[0].concat(quadrants[3]), quadrants[1].concat(quadrants[2])]
+
+export function squadStartPoint(teamIndex: number, teamCount: number, memberIndex: number, match: number) {
+  const areas = teamCount === 2 ? halves : quadrants
+  const seats = areas[(teamIndex + match) % areas.length]
+  if (memberIndex >= seats.length) return spawns[(memberIndex * areas.length + teamIndex) % spawns.length]
+  return spawns[seats[(memberIndex + match) % seats.length]]
+}
+
 // 步长与车数互质，优先拉开连续两局的出生距离，并避开四局内最近的邻位。
 const strides: Record<number, number> = { 5: 2, 7: 2, 8: 3, 9: 2, 10: 3, 11: 2, 12: 5, 13: 2, 14: 5 }
 

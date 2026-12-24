@@ -1,6 +1,6 @@
 import { mapSources, presets } from './maps'
 import {
-  COLS, DT, HEIGHT, RADIUS, ROWS, TILE, WIDTH, gameModes, physics, startingItems, tiles,
+  COLS, DT, HEIGHT, RADIUS, ROWS, TILE, WIDTH, gameModes, isSquadMode, physics, squadTeamCount, squadTeams, startingItems, tiles,
   type GameMode, type ModeConfig, type ScenarioInfo,
   type Bot, type Bullet, type Command, type Grid, type Item, type Point,
   type SandboxRules, type State, type Tank, type Tile, type World,
@@ -37,7 +37,8 @@ export function makeWorld(map: Grid, mode: GameMode = 'ffa', config: Partial<Mod
     rng: seed === undefined ? undefined : mulberry32(seed),
     pickupGrid: seed !== undefined && mode === 'boss' ? map : undefined,
     mode, modeConfig, scenario, rulesVersion: 1, rulesDelta: [],
-    hill: { active: mode === 'koth', x: WIDTH / 2, y: HEIGHT / 2, radius: modeConfig.hillRadius,
+    hill: { active: mode === 'koth' || isSquadMode(mode), x: WIDTH / 2, y: HEIGHT / 2, radius: modeConfig.hillRadius,
+      ...(isSquadMode(mode) && { teamScores: {} }),
       ownerBotId: null, ownerTeam: null, contested: false, scores: Object.create(null),
       targetScore: modeConfig.targetScore, nextShiftTick: Math.ceil(modeConfig.hillShiftSec / DT) },
     tick: 0, grid: map.map(row => row.slice()), durability: map.map(row => row.map(tile => tile === tiles.brick ? tiles.brickMaxHp : 0)),
@@ -114,7 +115,8 @@ export function paint(w: World, c: number, r: number, tile: Tile) {
 }
 
 export function spawn(w: World, bot: Bot, rules: SandboxRules, point: Point,
-  boss = w.mode === 'boss' && !w.tanks.some(t => t.role === 'boss' && t.hp > 0)) {
+  boss = w.mode === 'boss' && !w.tanks.some(t => t.role === 'boss' && t.hp > 0), teamOverride?: string) {
+  if (isSquadMode(w.mode)) boss = false
   const role = boss ? 'boss' : w.mode === 'boss' ? 'hunter' : 'normal'
   const radius = boss ? w.modeConfig.bossRadius : RADIUS
   const maxHp = rules.maxHp * (boss ? w.modeConfig.bossHpMultiplier : 1)
@@ -131,13 +133,19 @@ export function spawn(w: World, bot: Bot, rules: SandboxRules, point: Point,
     shieldRegen: boss ? w.modeConfig.bossShieldRegenSec : 0, hillScore: 0, recoil: 0,
     cooldown: physics.spawnCooldownSec, rapid: 0, shield: boss, kills: 0, flash: 0, hit: 0, say: '', speechTime: 0, trackDistance: 0,
   }
-  if (w.hill.active) tank.hillScore = w.hill.scores[bot.id] ??= 0
+  if (isSquadMode(w.mode)) {
+    tank.team = teamOverride ?? squadTeams[w.tanks.length % squadTeamCount(w.mode)].id
+    w.hill.teamScores![tank.team] ??= 0
+    w.hill.scores[bot.id] ??= 0
+  } else if (w.hill.active) tank.hillScore = w.hill.scores[bot.id] ??= 0
   w.tanks.push(tank)
   return tank
 }
 
+const friendlyFire = (w: World, rules: SandboxRules) => rules.friendlyFire && w.mode !== 'boss' && !isSquadMode(w.mode)
+
 export function getState(w: World, self: Tank, rules: SandboxRules): State {
-  const ally = (t: Tank) => t.team === self.team && (w.mode === 'boss' || !rules.friendlyFire)
+  const ally = (t: Tank) => t.team === self.team && !friendlyFire(w, rules)
   const visible = (p: Point) => !rules.vision || distance(self, p) <= rules.vision
   return {
     mode: w.mode, modeConfig: w.modeConfig, scenario: w.scenario, hill: w.hill,
@@ -272,7 +280,7 @@ function advanceBullet(w: World, b: Bullet, rules: SandboxRules) {
     const dx = x - b.x, dy = y - b.y
     let target: Tank | undefined, nearest = Infinity
     for (const t of w.tanks) {
-      if (!t.hp || t.id === b.owner || ((w.mode === 'boss' || !rules.friendlyFire) && t.team === b.team)) continue
+      if (!t.hp || t.id === b.owner || (t.team === b.team && !friendlyFire(w, rules))) continue
       const u = ((t.x - b.x) * dx + (t.y - b.y) * dy) / (dx * dx + dy * dy)
       if (u >= nearest) continue
       const along = clamp(u, 0, 1)
@@ -395,23 +403,73 @@ function updateHill(w: World, rules: SandboxRules) {
     report(w, '能量据点转移')
   }
   const inside = w.tanks.filter(t => t.hp > 0 && distance(t, h) <= h.radius)
-  h.contested = inside.some(t => t !== inside[0] && (rules.friendlyFire || t.team !== inside[0].team))
+  h.contested = inside.some(t => t !== inside[0] && (friendlyFire(w, rules) || t.team !== inside[0].team))
   const owner = h.contested ? undefined : inside[0]
   h.ownerTeam = owner?.team ?? null
   h.ownerBotId = owner?.botId ?? null
   if (!owner) return
-  const score = owner.hillScore + w.modeConfig.kothPointsPerSec * DT
+  const delta = w.modeConfig.kothPointsPerSec * DT
+  if (isSquadMode(w.mode)) {
+    const scores = h.teamScores!
+    const score = scores[owner.team] + delta
+    scores[owner.team] = score >= h.targetScore - 1e-9 ? h.targetScore : score
+    const share = delta / inside.length
+    for (const t of inside) {
+      t.hillScore += share
+      h.scores[t.botId] += share
+    }
+    return
+  }
+  const score = owner.hillScore + delta
   const exact = Math.abs(score - Math.round(score)) < 1e-9 ? Math.round(score) : score
   h.scores[owner.botId] = score >= h.targetScore - 1e-9 ? h.targetScore : exact
   for (const t of w.tanks) if (t.botId === owner.botId) t.hillScore = h.scores[owner.botId]
 }
 
 export function teamCount(w: World, rules: SandboxRules, live: Tank[]) {
-  return w.mode !== 'boss' && rules.friendlyFire ? live.length : new Set(live.map(t => t.team)).size
+  return friendlyFire(w, rules) ? live.length : new Set(live.map(t => t.team)).size
 }
 
 export function hillWon(w: World) {
+  if (isSquadMode(w.mode)) return Object.values(w.hill.teamScores ?? {}).some(v => v >= w.hill.targetScore)
   return w.hill.active && w.tanks.some(t => t.hillScore >= w.hill.targetScore)
+}
+
+function contributed(t: Tank, damageDealt?: (tank: Tank) => number) {
+  return !damageDealt || damageDealt(t) > 0 || t.kills > 0 || t.hillScore > 0
+}
+
+function squadOutcome(w: World, winningTeam: string | null, survival: (t: Tank) => number,
+  damageDealt?: (tank: Tank) => number) {
+  const scores = w.hill.teamScores!
+  const stats = new Map<string, { score: number; alive: number; kills: number; damage: number }>()
+  for (const t of w.tanks) {
+    const team = stats.get(t.team) ?? { score: scores[t.team] ?? 0, alive: 0, kills: 0, damage: 0 }
+    team.alive += Number(t.hp > 0)
+    team.kills += t.kills
+    team.damage += damageDealt?.(t) ?? 0
+    stats.set(t.team, team)
+  }
+  const byTeam = (a: string, b: string) => {
+    const x = stats.get(a)!, y = stats.get(b)!
+    return y.score - x.score || y.alive - x.alive || y.kills - x.kills || y.damage - x.damage
+  }
+  // 存活数等只参与名次比较，不能打破限时据点分平局。
+  const teams = [...stats.keys()].sort(byTeam)
+  const [first, second] = teams
+  const leader = first && (!second || scores[first] > scores[second]) ? first : null
+  const winTeam = hillWon(w) ? first : winningTeam ?? leader
+  const winners = w.tanks.filter(t => t.team === winTeam && contributed(t, damageDealt))
+  const secondTeams = new Set<string>()
+  if (w.mode === 'squad4' && winTeam !== null) {
+    const rest = teams.filter(id => id !== winTeam)
+    for (const id of rest) if (byTeam(id, rest[0]) === 0) secondTeams.add(id)
+  }
+  const contribution = (t: Tank) => t.kills + (damageDealt?.(t) ?? 0) + t.hillScore
+  const compare = (a: Tank, b: Tank) => Number(winners.includes(b)) - Number(winners.includes(a))
+    || Number(b.team === winTeam) - Number(a.team === winTeam) || byTeam(a.team, b.team)
+    || contribution(b) - contribution(a) || Number(b.hp > 0) - Number(a.hp > 0) || survival(b) - survival(a)
+  return { winners, sorted: [...w.tanks].sort(compare), compare, winTeam, secondTeams }
 }
 
 // 网页和联赛共用胜负顺序。没有伤害记录时保留联军全员共享胜场的旧行为。
@@ -421,6 +479,7 @@ export function outcome(w: World, survival: (t: Tank) => number = () => 0, rules
   const boss = w.mode === 'boss'
   const teams = rules ? teamCount(w, rules, live) : new Set(live.map(t => t.team)).size
   const winningTeam = teams === 1 ? live[0].team : null
+  if (isSquadMode(w.mode)) return { ...squadOutcome(w, winningTeam, survival, damageDealt), live }
   const hillClear = w.mode === 'koth' && winningTeam !== null && !hillWon(w)
   let winners = winningTeam !== null ? live : []
   if (boss) winners = w.tanks.filter(t => t.team === winningTeam
@@ -440,7 +499,7 @@ export function outcome(w: World, survival: (t: Tank) => number = () => 0, rules
     const tie = sorted.some(t => t.botId !== first.botId && t.hillScore === first.hillScore)
     winners = first && !tie ? [first] : []
   }
-  return { winners, sorted, compare, live }
+  return { winners, sorted, compare, live, winTeam: winners[0]?.team ?? null, secondTeams: new Set<string>() }
 }
 
 export const placementLadder = [12, 8, 6, 4, 3, 2, 1, 1] as const
@@ -455,8 +514,12 @@ export const hunterDamagePointsPer100 = 2
 export const hunterWinPoints = 4
 export const hunterSurviveBonus = 1
 export const hillPointsPer25 = 1
+export const squad2WinPoints = 5
+export const squad4WinPoints = 8
+export const squad4SecondPoints = 3
+export const squadSurviveBonus = 1
 
-export function placements(w: World, { sorted, compare, winners }: ReturnType<typeof outcome>,
+export function placements(w: World, { sorted, compare, winners, secondTeams }: ReturnType<typeof outcome>,
   damageDealt?: (tank: Tank) => number, rules?: SandboxRules) {
   const hpUnit = Math.max(1, rules?.maxHp ?? 100)
   const rows: { tank: Tank; rank: number; points: number }[] = []
@@ -465,7 +528,7 @@ export function placements(w: World, { sorted, compare, winners }: ReturnType<ty
     while (end < sorted.length && compare(sorted[i], sorted[end]) === 0) end++
     // 先按位置将多车局末名归零，再平分并列占用的名次分。
     let pool = 0
-    if (w.mode !== 'boss') {
+    if (w.mode !== 'boss' && !isSquadMode(w.mode)) {
       const won = i === 0 && end === 1 && winners.includes(sorted[0])
       for (let pos = i; pos < end; pos++) {
         if (sorted.length > 1 && pos === sorted.length - 1) break
@@ -475,7 +538,13 @@ export function placements(w: World, { sorted, compare, winners }: ReturnType<ty
     for (const tank of sorted.slice(i, end)) {
       const damage = Math.max(0, damageDealt?.(tank) ?? 0)
       let raw: number
-      if (w.mode !== 'boss') {
+      if (isSquadMode(w.mode)) {
+        raw = tank.kills * killPoints + damage / hpUnit * damagePointsPer100 + tank.hillScore / 25 * hillPointsPer25
+        if (contributed(tank, damageDealt)) {
+          if (winners.includes(tank)) raw += (w.mode === 'squad2' ? squad2WinPoints : squad4WinPoints) + (tank.hp > 0 ? squadSurviveBonus : 0)
+          else if (secondTeams.has(tank.team)) raw += squad4SecondPoints / secondTeams.size
+        }
+      } else if (w.mode !== 'boss') {
         raw = pool / (end - i) + tank.kills * killPoints + damage / hpUnit * damagePointsPer100
         if (w.mode === 'koth') raw += tank.hillScore / 25 * hillPointsPer25
       } else if (tank.role === 'boss') {

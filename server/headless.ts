@@ -1,15 +1,17 @@
 import { availableParallelism } from 'node:os'
-import { makeMap, presets, startPoint } from '../src/engine/maps'
+import { makeMap, presets, squadStartPoint, startPoint } from '../src/engine/maps'
+import { isSquadMode } from '../src/engine/types'
+import { defaultSquadRoster } from './groupChat'
 import { addStartingItems, getState, hillWon, makeWorld, mulberry32, outcome, placements, report, resultText, spawn, step, teamCount, updateZone } from '../src/engine/world'
 import type { Bot, Command, Report, SandboxRules, Tank, Track, World } from '../src/engine/types'
 import { roundEnvironment, roundTo, Telemetry, type Checkpoint } from './telemetry'
-import type { BattleChatter, LeagueConfig, MatchSummary, ReplayData, ReplayFrame, RoundEnvironment, RoundTelemetry, TileDiff } from './types'
+import type { BattleChatter, LeagueConfig, MatchSummary, ReplayData, ReplayFrame, RoundEnvironment, RoundTelemetry, SquadRoster, TileDiff } from './types'
 import { WorkerRunner } from './workerPool'
 
 function frame(w: World, tileDiffs: TileDiff[]): ReplayFrame {
   const h = w.hill
   return {
-    hill: h.active ? [h.x, h.y, h.radius, h.ownerBotId, h.contested, { ...h.scores }] : undefined,
+    hill: h.active ? [h.x, h.y, h.radius, h.ownerBotId, h.contested, { ...h.scores }, h.ownerTeam, { ...h.teamScores }] : undefined,
     tick: w.tick, zoneRadius: w.zone.radius, tileDiffs,
     tanks: w.tanks.map(t => [t.id, t.x, t.y, t.angle, t.turretAngle, t.hp, Number(t.shield), t.rapid, t.cooldown, t.kills,
       t.flash, t.hit, t.say, t.vx, t.vy, t.trackDistance, t.shieldRegen, t.recoil, t.speechTime]),
@@ -30,6 +32,7 @@ export function standings(w: World, survival: (t: Tank) => number, rules?: Sandb
 export interface MatchProgress { matches: MatchSummary[]; counters: Checkpoint }
 
 interface MatchUpdates {
+  squadRoster?: SquadRoster
   progress?: MatchProgress
   checkpoint?: (progress: MatchProgress) => void
   completedMatches?: number
@@ -48,6 +51,16 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
   const { rules, mode, modeConfig, mapIndices, maxTicks, mutatorName, mutatorSummary, rulesVersion, environmentDelta } = environment
   const telemetry = new Telemetry(bots, liveUpdates.chatter)
   const { signal } = liveUpdates
+  const roster = isSquadMode(mode)
+    ? liveUpdates.squadRoster ?? defaultSquadRoster(mode, round, bots.map(b => b.id)) : undefined
+  const seats = new Map(roster?.teams.flatMap((team, teamIndex) =>
+    team.memberIds.map((id, memberIndex) => [id, { teamIndex, memberIndex, team: team.id }] as const)))
+  if (roster) {
+    const count = roster.teams.reduce((sum, team) => sum + team.memberIds.length, 0)
+    if (roster.targetRound !== round || roster.mode !== mode || count !== bots.length || bots.some(b => !seats.has(b.id))) {
+      throw new Error('战队名单与本轮模式或参赛选手不匹配')
+    }
+  }
   const batchSize = Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2) || 1))
   const { totalMatches, pointScale } = environment
   const matches = liveUpdates.progress?.matches ?? []
@@ -73,8 +86,10 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
       ? (liveUpdates.bossOrder?.length ? liveUpdates.bossOrder[n % liveUpdates.bossOrder.length] : offset % bots.length)
       : undefined
     for (const [i, bot] of bots.entries()) {
-      const point = startPoint(i, bots.length, offset, bossSeat)
-      if (!spawn(w, bot, rules, point, i === bossSeat)) throw new Error(`${mapName} 无法放置 ${bot.name}`)
+      const seat = seats.get(bot.id)
+      const point = seat && roster ? squadStartPoint(seat.teamIndex, roster.teams.length, seat.memberIndex, n)
+        : startPoint(i, bots.length, offset, bossSeat)
+      if (!spawn(w, bot, rules, point, i === bossSeat, seat?.team)) throw new Error(`${mapName} 无法放置 ${bot.name}`)
     }
     const commands = new Map<number, Command>()
     const { events, afterStep, lookup } = telemetry.track(w, matchIndex, commands)
@@ -125,7 +140,7 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
       const summary = { matchIndex, mapIndex, mapName, durationTicks: w.tick, winnerBotIds,
         winnerBotId: winnerBotIds[0] ?? null, standings: rows }
       matches.push(summary)
-      await saveReplay({ ...scenario, ...summary, mode, modeConfig, rules, rulesVersion, rulesDelta: environmentDelta,
+      await saveReplay({ ...scenario, ...summary, roster, mode, modeConfig, rules, rulesVersion, rulesDelta: environmentDelta,
         initialGrid, reports, frames, tracks, effects: w.effects, bots: w.tanks.map(t => ({
           tankId: t.id, id: t.botId, name: t.name, color: t.color, role: t.role, team: t.team, radius: t.radius,
         })) })
@@ -135,5 +150,5 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
       await Promise.all([...runners.values()].map(runner => runner.stop()))
     }
   }
-  return { ...environment, round, matches, lounge: [], ...telemetry.summarize(matches.length, pointScale) }
+  return { ...environment, round, roster, matches, lounge: [], ...telemetry.summarize(matches.length, pointScale) }
 }

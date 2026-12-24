@@ -2,7 +2,7 @@ import type { ServerResponse } from 'node:http'
 import { roundTo } from './telemetry'
 import type { Bot, GameMode, RuleChange } from '../src/engine/types'
 import { applyLiveChunk, emptyStream, outputFields } from '../src/botStream'
-import type { ApprovalGate, BattleChatter, LiveBotStream, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary, ThinkingInfo } from './types'
+import type { ApprovalGate, BattleChatter, GroupChatMessage, LiveBotStream, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary, SquadRoster, ThinkingInfo } from './types'
 
 export type Compilation = RoundSummary['iterations'][number] & { round: number; matches: number; folder: string }
 type Notice = { round: number } & (
@@ -25,6 +25,9 @@ export interface LiveReplayRef {
   standings: MatchSummary['standings']
 }
 export interface LiveState extends ThinkingInfo {
+  groupChat: GroupChatMessage[]
+  squadRoster?: SquadRoster
+  eliminatedBotIds?: string[]
   fromCli?: boolean
   running: boolean
   awaiting?: ApprovalGate | null
@@ -56,7 +59,7 @@ export interface LiveState extends ThinkingInfo {
 function initial(): LiveState {
   return { running: false, status: 'idle', seasonId: null, mode: 'ffa', phase: 'idle', round: 0, rounds: 0,
     matchIndex: 0, matches: 0, activeBotId: null, activeBotIds: [], streams: {}, thinking: '', text: '', speech: '', competitors: [], mock: false,
-    messages: [], standings: [], replays: [] }
+    messages: [], groupChat: [], standings: [], replays: [] }
 }
 
 function clearActiveBots(state: LiveState) {
@@ -99,6 +102,11 @@ export class LiveHub {
   }
 
   acceptSnapshot(state: LiveState) {
+    state.groupChat ??= []
+    const previous = this.state.seasonId === state.seasonId ? this.state.groupChat : []
+    for (const msg of state.groupChat) {
+      if (!previous.some(old => old.id === msg.id)) this.emit('group_chat', { msg, roster: state.squadRoster })
+    }
     if (!state.running && state.streams) clearActiveBots(state)
     this.state = state
     this.emit('state', state)
@@ -175,6 +183,13 @@ export class LiveHub {
     if (Object.hasOwn(streams, botId)) streams[botId].active = false
     this.update({ compilation, activeBotIds, activeBotId,
       ...(activeBotId && { speakerId: activeBotId, ...outputFields(streams[activeBotId]) }) })
+  }
+
+  groupChat(msg: GroupChatMessage, roster?: SquadRoster) {
+    if (this.state.groupChat.at(-1)?.targetRound !== msg.targetRound) this.state.groupChat = []
+    this.state.groupChat.push(msg)
+    if (roster) this.state.squadRoster = roster
+    this.emit('group_chat', { msg, roster })
   }
 
   message(message: LoungeMessage | BattleChatter | Notice, restoreRound?: number) {

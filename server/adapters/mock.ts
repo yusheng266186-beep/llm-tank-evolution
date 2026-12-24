@@ -39,6 +39,8 @@ export async function mock({ competitor, prompt, onStream, fastMock, signal }: A
     ffa: '绕开掩体，跟进安全区',
     boss: '泰坦先打残血目标，联军分散侧击并集中破盾',
     koth: '优先赶往据点，在内圈调整炮塔',
+    squad2: '左右半场轮换，跟队占点并集火',
+    squad4: '随象限轮换，从侧翼支援据点',
     ricochet: '利用边界镜像瞄准，尝试反弹增伤',
     mutator: '按实时视野调距离，跟随弹速和缩圈速度调整提前量与回撤',
   }[mode]

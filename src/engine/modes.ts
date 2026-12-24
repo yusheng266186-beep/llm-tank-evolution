@@ -1,6 +1,8 @@
 import {
-  defaults, gameModes, type GameMode, type ModeConfig, type RuleChange, type RuleValue, type SandboxRules,
+  defaults, gameModes, isSquadMode, type GameMode, type ModeConfig, type RuleChange, type RuleValue, type SandboxRules,
 } from './types'
+
+export { isSquadMode, squadTeamCount, squadTeams } from './types'
 
 export const mutators: {
   name: string; summary: string; rules: Partial<SandboxRules>; config?: Partial<ModeConfig>
@@ -23,7 +25,8 @@ export function modeSettings(mode: GameMode, round: number, base = defaults,
   const mutation = mode === 'mutator' ? mutators[(Math.max(1, round) - 1) % mutators.length] : undefined
   const rules = { ...base, ...preset.rules, ...mutation?.rules, ...overrides }
   if (mode === 'ricochet' && base.bounces !== defaults.bounces && overrides.bounces === undefined) rules.bounces = base.bounces
-  if (mode === 'boss') rules.friendlyFire = false
+  if (mode === 'boss' || isSquadMode(mode)) rules.friendlyFire = false
+  if (isSquadMode(mode) && overrides.shrinking === undefined) rules.shrinking = false
   return { mode, rules, modeConfig: { ...preset.modeConfig, ...config, ...mutation?.config, ...modeOverrides },
     mutatorName: mutation?.name, mutatorSummary: mutation?.summary }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { LiveReplayRef, LiveState } from '../server/liveHub'
-import type { ApprovalGate, LiveStreamChunk } from '../server/types'
+import type { ApprovalGate, GroupChatMessage, LiveStreamChunk, SquadRoster } from '../server/types'
 import { applyLiveChunk, emptyStream, outputFields } from './botStream'
 import { leagueRequest } from './league'
 
@@ -62,7 +62,7 @@ export function useLiveStream(): LiveFeed {
         [id]: { ...emptyStream(id, state.round), ...outputFields(state), active: !!state.activeBotId },
       } : {})
       return { ...state, streams, activeBotIds: state.activeBotIds ?? (state.activeBotId ? [state.activeBotId] : []),
-        replays: Array.isArray(state.replays) ? state.replays : [] }
+        groupChat: state.groupChat ?? [], replays: Array.isArray(state.replays) ? state.replays : [] }
     }
 
     function connect() {
@@ -76,6 +76,15 @@ export function useLiveStream(): LiveFeed {
       }
       channel.addEventListener('snapshot', receive)
       channel.addEventListener('state', receive)
+      channel.addEventListener('group_chat', e => {
+        if (!active()) return
+        const { msg, roster }: { msg: GroupChatMessage; roster?: SquadRoster } = JSON.parse(e.data)
+        setLive(s => {
+          if (!s || s.groupChat.some(old => old.id === msg.id)) return s
+          const prior = s.groupChat.at(-1)?.targetRound === msg.targetRound ? s.groupChat : []
+          return { ...s, groupChat: [...prior, msg], squadRoster: roster ?? s.squadRoster }
+        })
+      })
       channel.addEventListener('stream', e => {
         if (!active()) return
         const chunk: LiveStreamChunk & { botId: string; round: number } = JSON.parse((e as MessageEvent).data)

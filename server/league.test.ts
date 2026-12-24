@@ -9,16 +9,18 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { emptyMap, makeMap, mapIndex, presets, randomMap, spawns, startPoint } from '../src/engine/maps'
+import { emptyMap, makeMap, mapIndex, presets, randomMap, spawns, squadStartPoint, startPoint } from '../src/engine/maps'
 import { colors, defaults, DT, gameModes, HEIGHT, physics, RADIUS, startingItems, TILE, WIDTH, tiles, type Bot, type Command } from '../src/engine/types'
-import { addStartingItems, distance, getState, hillWon, makeWorld, outcome, paint, spawn, step, updateZone, walls } from '../src/engine/world'
+import { addStartingItems, distance, getState, hillWon, makeWorld, outcome, paint, spawn, step, teamCount, updateZone, walls } from '../src/engine/world'
 import { battleAudio } from '../src/renderer/canvas'
 import { frameAt, replayTerrain, replayWorld } from '../src/renderer/replay'
 import { template } from '../src/sandbox/prompt'
 import { commandFor, dispatchReader, readDispatch, stdinFor, watchProcess } from './adapters'
 import { lineStream, parseStream } from './adapters/stream'
 import { leagueMiddleware } from './apiPlugin'
-import { modeSettings } from '../src/engine/modes'
+import { modeSettings, squadTeamCount, squadTeams } from '../src/engine/modes'
+import { runSquadGroupChat } from './groupChat'
+import type { GroupChatArchive, GroupChatMessage, SquadRoster } from './types'
 import { Game } from '../src/game'
 import { runRoundMatches, standings } from './headless'
 import { runSeason } from './orchestrator'
@@ -837,7 +839,7 @@ test('多协议逐行回调，调度日志按新增字节读取，跨汉字和�
   assert.equal(readDispatch(root, '', '').responseText, '完成')
 })
 
-test('五模式演练流完整可编译，发言与输出一致', async t => {
+test('全部模式演练流完整可编译，发言与输出一致', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'league-modes-'))
   t.after(() => rmSync(dir, { recursive: true }))
   for (const mode of Object.keys(gameModes) as (keyof typeof gameModes)[]) {
@@ -1063,7 +1065,7 @@ test('正式阵容精确匹配 13 款模型、涂装与四组 CLI 配额', () =>
   assert.deepEqual(['codex', 'agy', 'doubao', 'codebuddy'].map(id => competitors.filter(c => c.adapter === id).length), [2, 2, 4, 5])
 })
 
-test('五张固定地图与五种模式下 13 车原位出生，无卡墙、无重叠并持续交火', () => {
+test('五张固定地图与全部模式下 13 车原位出生，无卡墙、无重叠并持续交火', () => {
   for (let index = 0; index < randomMap; index++) {
     const grid = makeMap(index)
     for (const p of spawns) {
@@ -2272,4 +2274,403 @@ test('网页五局限时、名次、平局、胜场与泰坦积分和无头联�
   game['finishRound']()
   assert.deepEqual(game.settlement!.rows.map(r => [r.damage, r.points]), [[100, 18], [0, 0]])
   game.dispose()
+})
+
+test('团战默认无缩圈，五图四局严格镜像换边或顺时针轮转，同队免伤且全图可见', () => {
+  for (const mode of ['squad2', 'squad4'] as const) {
+    const k = squadTeamCount(mode), size = 12 / k
+    const base = { ...defaults, shrinking: true, friendlyFire: true, vision: 15 }
+    const { rules } = modeSettings(mode, 1, base)
+    assert.equal(rules.shrinking, false)
+    assert.equal(modeSettings(mode, 1, base, {}, { shrinking: true }).rules.shrinking, true)
+    assert.equal(modeSettings(mode, 1, base, {}, { friendlyFire: true }).rules.friendlyFire, false)
+    const areas = k === 2 ? [[0, 4, 8, 3, 7, 11], [2, 6, 10, 1, 5, 9]] : [[0, 4, 8], [2, 6, 10], [1, 5, 9], [3, 7, 11]]
+    for (let map = 0; map < randomMap; map++) for (let n = 0; n < 4; n++) {
+      const w = makeWorld(makeMap(map), mode)
+      updateZone(w, rules)
+      assert.equal(w.zone.active, false)
+      assert.equal(w.hill.active, true)
+      for (const [i, bot] of bots.slice(0, 12).entries()) {
+        const team = i % k, member = Math.floor(i / k)
+        const p = squadStartPoint(team, k, member, n)
+        assert.deepEqual(p, spawns[areas[(team + n) % k][(member + n) % size]])
+        assert.ok(!walls(w.grid, p, RADIUS + 3, false))
+        assert.ok(startingItems(mode).every(item => distance(item, p) >= 105))
+        const t = spawn(w, bot, rules, p)!
+        assert.deepEqual([t.x, t.y, t.team, t.role], [p.x, p.y, squadTeams[team].id, 'normal'])
+      }
+      assert.equal(teamCount(w, base, w.tanks), k)
+      for (const t of w.tanks) {
+        const { allies, enemies } = getState(w, t, base)
+        assert.equal(allies.length, size - 1)
+        assert.ok(allies.every(a => a.team === t.team && a !== t))
+        assert.equal(enemies.length, 0)
+      }
+    }
+    assert.ok(spawns.includes(squadStartPoint(0, k, size, 3)))
+    const w = makeWorld(blank(), mode)
+    const [shooter, ally, enemy] = ['blue', 'blue', 'red'].map((team, i) =>
+      spawn(w, bots[i], base, { x: 100 + 80 * i, y: 80 }, false, team)!)
+    shooter.cooldown = shooter.turretAngle = 0
+    for (let i = 0; i < 30; i++) step(w, base, new Map([[shooter.id, { fire: true }]]))
+    assert.equal(ally.hp, base.maxHp)
+    assert.equal(enemy.hp, base.maxHp - base.damage)
+  }
+})
+
+test('团战同队占点不加速，个人贡献均分，争夺停分，满 100 分胜过清场', () => {
+  for (const mode of ['squad2', 'squad4'] as const) {
+    const w = makeWorld(blank(), mode)
+    const [a, b, enemy] = ['blue', 'blue', 'red'].map((team, i) =>
+      spawn(w, bots[i], defaults, { x: 510 + i * 50, y: 360 }, false, team)!)
+    const h = w.hill
+    step(w, defaults, new Map())
+    assert.deepEqual([h.contested, h.ownerTeam, h.ownerBotId, h.teamScores], [true, null, null, { blue: 0, red: 0 }])
+    enemy.y = 120
+    for (let i = 0; i < 599; i++) step(w, defaults, new Map())
+    assert.equal(hillWon(w), false)
+    step(w, defaults, new Map())
+    assert.deepEqual([h.contested, h.ownerTeam, h.ownerBotId, h.teamScores!.blue], [false, 'blue', a.botId, 100])
+    for (const t of [a, b]) {
+      assert.ok(Math.abs(t.hillScore - 50) < 1e-9)
+      assert.equal(h.scores[t.botId], t.hillScore)
+    }
+    assert.equal(hillWon(w), true)
+    assert.deepEqual(outcome(w, undefined, defaults, () => 0).winners, [a, b])
+    a.hp = b.hp = 0
+    assert.equal(outcome(w).winTeam, 'blue')
+    h.teamScores!.blue = 99
+    assert.equal(outcome(w).winTeam, 'red')
+    enemy.hp = 0
+    assert.equal(outcome(w).winTeam, 'blue')
+    h.teamScores!.red = 99
+    assert.equal(outcome(w).winTeam, null)
+  }
+})
+
+test('双雄清场胜、超时唯一领先与并列平局，伤害按基础血量折算，阵亡贡献者记胜，挂机零分', () => {
+  const w = makeWorld(blank(), 'squad2')
+  const rules = { ...defaults, maxHp: 200 }
+  const [gun, killer, hill, idle, rival] = ['blue', 'blue', 'blue', 'blue', 'red'].map((team, i) =>
+    spawn(w, bots[i], rules, spawns[i], false, team)!)
+  killer.kills = 1
+  killer.hp = 0
+  hill.hillScore = 25
+  rival.hp = 0
+  w.hill.teamScores = { blue: 25, red: 30 }
+  const settle = () => standings(w, () => 60, rules, t => t === gun ? 100 : 0)
+  const result = settle()
+  assert.deepEqual(result.winners, [gun, killer, hill])
+  assert.deepEqual(result.rows.map(r => [r.botId, r.points]),
+    [[gun.botId, 6.5], [hill.botId, 7], [killer.botId, 8], [idle.botId, 0], [rival.botId, 0]])
+  rival.hp = 100
+  rival.hillScore = 30
+  assert.deepEqual(settle().winners, [rival])
+  w.hill.teamScores.red = 25
+  assert.deepEqual(settle().winners, [])
+  assert.deepEqual(settle().rows.map(r => r.points).sort((a,b) => a - b), [0, .5, 1, 1.2, 3])
+})
+
+test('四方胜者 +8 存活 +1，亚军按团队据点、存活数、击杀和伤害逐项破平，并列均分 +3', () => {
+  const w = makeWorld(blank(), 'squad4')
+  const [blue, red, green, gold, idle] = ['blue', 'red', 'green', 'gold', 'red'].map((team, i) =>
+    spawn(w, bots[i], defaults, spawns[i], false, team)!)
+  w.hill.teamScores = { blue: 50, red: 25, green: 25, gold: 0 }
+  blue.hillScore = 50
+  red.hillScore = green.hillScore = 25
+  gold.kills = 10
+  let damage = 0
+  const dealt = (t: typeof red) => t === green ? damage : 0
+  const settle = () => standings(w, () => 0, defaults, dealt)
+  const second = () => [...outcome(w, undefined, defaults, dealt).secondTeams]
+  assert.deepEqual(second(), ['red'])
+  assert.deepEqual(settle().rows.map(r => r.points), [11, 4, 0, 1, 30])
+  idle.hp = 0
+  assert.deepEqual(second(), ['red', 'green'])
+  assert.deepEqual(settle().rows.map(r => r.points), [11, 2.5, 2.5, 0, 30])
+  damage = 50
+  assert.deepEqual(second(), ['green'])
+  red.kills = 1
+  assert.deepEqual(second(), ['red'])
+  w.hill.teamScores.green = 50
+  assert.deepEqual(second(), [])
+  assert.deepEqual(settle().winners, [])
+})
+
+test('团战无选秀名单时蛇形分队，录像逐帧隔离团队分并兼容旧六元组', async () => {
+  const fallback = await runRoundMatches({ ...config, mode: 'squad4', matches: 1, maxTicks: 1 }, bots.slice(0, 12), 1, () => {})
+  assert.deepEqual(fallback.roster!.teams.map(team => team.memberIds),
+    [[0, 4, 11], [1, 5, 10], [2, 6, 9], [3, 7, 8]].map(ids => ids.map(i => bots[i].id)))
+  const data = await runRoundMatches({ ...config, mode: 'squad2', matches: 1, maxTicks: 2,
+    modeConfig: { hillRadius: 800 } }, bots.slice(0, 1), 1, replay => {
+    assert.deepEqual(replay.roster?.teams[0].memberIds, [bots[0].id])
+    const seek = replayWorld(replay)
+    assert.equal(seek(2).hill.ownerTeam, 'blue')
+    assert.equal(seek(2).hill.teamScores!.blue, 20 * DT)
+    assert.equal(seek(0).hill.teamScores!.blue, 0)
+    const old = replay.frames[2].hill!
+    old.length = 6
+    const legacy = replayWorld({ ...replay, mode: 'koth', roster: undefined })(2)
+    assert.equal(legacy.hill.ownerTeam, bots[0].id)
+    assert.equal(legacy.hill.teamScores, undefined)
+  })
+  assert.equal(data.matches[0].standings[0].team, 'blue')
+})
+
+test('两种蛇形选秀按总榜定队长，逐条提交后断点续聊，升级题面只含公共记录与本队密聊', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-chat-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const competitors = config.competitors.slice(0, 12)
+  const telemetry = await runRoundMatches({ ...config, competitors, maxTicks: 1, matches: 1 }, bots.slice(0, 12), 2, () => {})
+  const prior: RoundSummary = { ...structuredClone(telemetry), round: 1, phase: 'evolution', folder: 'rounds/round-01',
+    playedVersion: 1, outputVersion: 2, iterations: [] }
+  prior.metrics[7].points = 10
+  for (const i of [6, 8, 9, 10]) telemetry.metrics[i].points = 9
+  telemetry.metrics[8].wins = 1
+  telemetry.metrics[9].kills = 2
+  for (const mode of ['squad2', 'squad4'] as const) {
+    const file = join(root, mode + '.json')
+    const settings = { ...config, competitors, mode }
+    const params = { file, mode, config: settings, history: [prior], telemetry, options: { mock: true },
+      adapter: async () => { throw new Error('模拟群聊不应调用外部适配器') } }
+    const ids: string[] = []
+    const saved = (): GroupChatArchive => JSON.parse(readFileSync(file, 'utf8'))
+    let stopAt = 'pick'
+    function onMessage(msg: GroupChatMessage, roster: SquadRoster) {
+      const data = saved()
+      assert.deepEqual(data.roster, roster)
+      assert.deepEqual(data.messages.at(-1), msg)
+      assert.equal(data.messages.length, ids.push(msg.id))
+      if (msg.phase === stopAt && (stopAt !== 'pick' || roster.draftOrder.length === 3)) throw new Error('中断测试')
+    }
+    await assert.rejects(runSquadGroupChat({ ...params, onMessage }), /中断测试/)
+    assert.equal(saved().roster.draftOrder.length, 3)
+    stopAt = 'discuss'
+    await assert.rejects(runSquadGroupChat({ ...params, onMessage }), /中断测试/)
+    stopAt = ''
+    const archive = await runSquadGroupChat({ ...params, onMessage })
+    assert.deepEqual(saved(), archive)
+    const { roster, messages } = archive
+    assert.equal(new Set(ids).size, messages.length)
+    assert.deepEqual(ids, messages.map(m => m.id))
+    const k = squadTeamCount(mode)
+    assert.equal(messages.length, 2 + 2 * (12 - k) + 12 + k)
+    assert.deepEqual(roster.teams.map(t => t.captainId), [7, 8, 9, 6].slice(0, k).map(i => bots[i].id))
+    assert.deepEqual(roster.teams.flatMap(t => t.memberIds).sort(), competitors.map(c => c.id).sort())
+    assert.deepEqual(roster.draftOrder.map(p => p.teamId), (k === 2 ? [0,1,1,0,0,1,1,0,0,1] : [0,1,2,3,3,2,1,0]).map(i => squadTeams[i].id))
+    assert.deepEqual(roster.draftOrder.map(p => p.pick), Array.from({ length: 12 - k }, (_, i) => i + 1))
+    assert.ok(roster.draftOrder.at(-1)!.auto)
+    const draft = messages.filter(m => m.channel === 'draft')
+    assert.match(draft[0].text, /无缩圈.*4 图.*队长.*蛇形签序/)
+    assert.match(draft.at(-1)!.text, /最终分队名单/)
+    assert.ok(draft.filter(m => m.phase === 'pitch').every(m => m.text.length <= 80 && m.text.includes('上轮')))
+    assert.deepEqual(draft.filter(m => m.phase === 'pick').map(m => m.pickedBotId), roster.draftOrder.map(p => p.pickedBotId))
+    for (const team of roster.teams) {
+      const same = messages.filter(m => m.channel === 'team:' + team.id)
+      assert.deepEqual(same.map(m => m.phase), ['briefing', ...team.memberIds.slice(1).map(() => 'discuss'), 'decision'])
+      assert.deepEqual(same.map(m => m.botId), [...team.memberIds, team.captainId])
+      assert.ok(team.memberIds.every(id => same.at(-1)!.text.includes(id)))
+      const bot = bots.find(b => b.id === team.memberIds[1])!
+      const prompt = buildFeedbackPrompt(settings, bot, '', [prior], telemetry, [], 3, archive)
+      assert.match(prompt, /对称出生[^\n]*轮转[\s\S]*hill\.teamScores[\s\S]*无缩圈.*全歼.*防划水/)
+      assert.match(prompt, /公共选秀记录[\s\S]*最终分队名单/)
+      for (const m of messages.filter(m => m.channel !== 'draft')) {
+        assert.equal(prompt.includes(m.text), m.teamId === team.id, m.text)
+      }
+    }
+    const before = readFileSync(file, 'utf8')
+    assert.deepEqual(await runSquadGroupChat({ ...params, onMessage: () => assert.fail('不应重发') }), archive)
+    assert.equal(readFileSync(file, 'utf8'), before)
+    await assert.rejects(runSquadGroupChat({ ...params, mode: k === 2 ? 'squad4' : 'squad2' }), /不匹配/)
+    await assert.rejects(runSquadGroupChat({ ...params, telemetry: { ...telemetry, round: 3 } }), /不匹配/)
+  }
+})
+
+test('群聊走真实调度路径，同命令互斥、四通道并行，点将支持大小写和姓名，异常回退，讨论逐条承接', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-channels-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const competitors: Competitor[] = config.competitors.slice(0, 10).map((c, i) => ({ ...c, id: 'p' + i,
+    adapter: (['codex', 'agy', 'command', 'command'] as const)[i % 4], cmd: i % 4 === 2 ? '甲' : '乙' }))
+  const settings: LeagueConfig = { ...config, mode: 'squad2', competitors }
+  const telemetry: RoundTelemetry = { ...roundEnvironment(settings, 0), round: 0, battleChatter: [], metrics: [],
+    deathMoments: {}, lounge: [], matches: [] }
+  const requests: string[] = [], picks: string[] = []
+  const warnings = t.mock.method(console, 'warn', () => {})
+  const guides: string[] = [], submitted: string[] = []
+  const active = new Set<string>()
+  let peak = 0, overlap = false
+  const file = join(root, 'group-chat.json')
+  const adapter = async (input: AdapterInput) => {
+    const { competitor: c, prompt } = input
+    requests.push(prompt)
+    guides.push(readFileSync(join(input.workspaceDir, 'AGENTS.md'), 'utf8'))
+    submitted.push(readFileSync(input.promptFile, 'utf8'))
+    const key = c.adapter === 'command' ? c.cmd! : c.adapter
+    if (active.has(key)) overlap = true
+    active.add(key)
+    peak = Math.max(peak, active.size)
+    await delay(3)
+    active.delete(key)
+    if (prompt.includes('公共选秀群聊全文')) {
+      const i = picks.push(prompt)
+      if (i === 4) throw new Error('测试断线')
+      return fixtureReply(i === 1 ? 'PICK: P9\n强援入列' : i === 2 ? 'PICK：' + competitors[8].name : i === 3 ? 'PICK: p7' : 'PICK: 无效')
+    }
+    const team = prompt.match(/你正在(.队)的私密战术群/)?.[1]
+    return { ...fixtureReply(team ? `${team}密令-${c.id}` : `自荐-${c.id}`), thinkingSource: 'none' as const, thinkingTokens: 12 }
+  }
+  const params = { file, telemetry, config: settings, history: [], mode: 'squad2' as const, options: { mock: false }, adapter }
+  const { messages, roster } = await runSquadGroupChat(params)
+  assert.equal(overlap, false)
+  assert.equal(peak, 4)
+  assert.deepEqual(requests, submitted)
+  assert.ok(guides.every(s => s.includes('仅参加联赛群聊') && !s.includes('交付复盘和完整控制器')))
+  assert.equal(warnings.mock.callCount(), 1)
+  assert.match(String(warnings.mock.calls[0].arguments[0]), /测试断线/)
+  assert.equal(picks.length, 7)
+  assert.ok(picks.every(p => p.includes('自荐-p9') && p.includes('自荐-p2')))
+  assert.match(picks[1], /强援入列/)
+  assert.deepEqual(roster.draftOrder.map(p => p.pickedBotId), ['p9', 'p8', 'p7', 'p2', 'p3', 'p4', 'p5', 'p6'])
+  assert.deepEqual(roster.draftOrder.map(p => !!p.auto), [false, false, false, true, true, true, true, true])
+  assert.ok(messages.filter(m => m.phase === 'pitch').every(m => m.thinkingTokens === 12 && m.durationMs === 3))
+  for (const team of roster.teams) {
+    const chat = requests.filter(p => p.includes('你正在' + team.name))
+    const rival = roster.teams.find(t => t !== team)!
+    assert.equal(chat.length, team.memberIds.length + 1)
+    for (const [i, prompt] of chat.entries()) {
+      assert.ok(!prompt.includes(rival.name + '密令'))
+      assert.deepEqual(team.memberIds.filter(id => prompt.includes(team.name + '密令-' + id)), team.memberIds.slice(0, i))
+    }
+  }
+  const calls = requests.length
+  await runSquadGroupChat(params)
+  assert.equal(requests.length, calls)
+})
+
+test('群聊取消时等待占用通道退出，停止排队请求，恢复后跳过已提交的拉票', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-chat-stop-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const file = join(root, 'group-chat.json')
+  const competitors = config.competitors.slice(0, 8).map(c => ({ ...c, adapter: 'codex' as const }))
+  const settings: LeagueConfig = { ...config, mode: 'squad2', competitors }
+  const telemetry: RoundTelemetry = { ...roundEnvironment(settings, 0), round: 0, battleChatter: [], metrics: [],
+    deathMoments: {}, lounge: [], matches: [] }
+  const controller = new AbortController()
+  const called: string[] = []
+  let cleaned = false
+  const params = { file, telemetry, config: settings, history: [], mode: 'squad2' as const, options: { mock: false } }
+  await assert.rejects(runSquadGroupChat({ ...params, signal: controller.signal, adapter: async ({ competitor }) => {
+    called.push(competitor.id)
+    if (called.length === 2) {
+      controller.abort()
+      await delay(5)
+      cleaned = true
+    }
+    return fixtureReply('我来带路。')
+  } }), /abort/i)
+  assert.ok(cleaned)
+  assert.deepEqual(called, [competitors[2].id, competitors[3].id])
+  const archive = await runSquadGroupChat({ ...params, options: { mock: true } })
+  const pitches = archive.messages.filter(m => m.phase === 'pitch')
+  assert.equal(pitches.length, 6)
+  assert.equal(pitches[0].text, '我来带路。')
+  assert.equal(pitches[1].botId, competitors[3].id)
+})
+
+test('季中淘汰后走完 boss → squad2 → squad4，群聊 SSE 和重连、归档接口、分队录像、剪辑包一致', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-elimination-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const directory = join(root, 'seasons'), season = 'midseason', dir = join(directory, season)
+  const configText = JSON.stringify({ ...config, maxTicks: 90, rules: { ...config.rules, bulletSpeed: 720 } })
+  writeFileSync(join(root, 'config.json'), configText)
+  const load = <T>(path: string): T => JSON.parse(readFileSync(join(dir, path), 'utf8'))
+  const options = { season, rounds: 2, matches: 4, schedule: ['boss', 'squad2', 'squad4'] as LeagueConfig['schedule'],
+    manualGate: true, mock: true, fastMock: true, evalOnly: false }
+  const hub = new LiveHub(), get = testApi(directory, hub)
+  const events: { msg: GroupChatMessage; roster: SquadRoster }[] = []
+  function connect() {
+    const client = Object.assign(new EventEmitter(), {
+      writeHead() {}, write(packet: string) {
+        if (packet.startsWith('event: group_chat')) events.push(JSON.parse(packet.split('data: ')[1]))
+      },
+    }) as unknown as ServerResponse
+    hub.subscribe(client)
+    t.after(() => { client.emit('close') })
+  }
+  connect()
+  const resume = () => runSeason({ ...options, resume: true }, directory, hub)
+  await runSeason(options, directory, hub)
+  await resume()
+  assert.equal(hub.state.awaiting?.stage, 'evolution')
+  const first = 'rounds/round-01'
+  const boss = load<RoundTelemetry>(first + '/telemetry.json')
+  assert.equal(boss.matches.length, 13)
+  assert.ok(boss.metrics[0].points > boss.metrics.at(-1)!.points)
+  const eliminated = boss.metrics.at(-1)!.botId
+  const saved = load<Season>('season.json')
+  saved.eliminated = [{ botId: eliminated, afterRound: 1, reason: '末位淘汰' }]
+  writeFileSync(join(dir, 'season.json'), JSON.stringify(saved))
+  const active = bots.map(b => b.id).filter(id => id !== eliminated)
+  for (const [i, mode] of (['squad2', 'squad4'] as const).entries()) {
+    const folder = i ? 'rounds/round-02' : first
+    const next = i ? 'verification' : 'rounds/round-02'
+    events.length = 0
+    await resume()
+    const chat = load<GroupChatArchive>(folder + '/group-chat.json')
+    const roster = load<SquadRoster>(next + '/roster.json')
+    assert.deepEqual(roster, chat.roster)
+    assert.equal(roster.mode, mode)
+    assert.deepEqual(roster.teams.flatMap(t => t.memberIds).sort(), [...active].sort())
+    assert.deepEqual(events.map(e => e.msg), chat.messages)
+    assert.deepEqual(events.at(-1)!.roster, roster)
+    assert.equal(events[0].roster.draftOrder.length, 0)
+    assert.equal(hub.state.awaiting?.stage, 'next_round')
+    assert.deepEqual(hub.state.eliminatedBotIds, [eliminated])
+    const review = await get<{ groupChat: GroupChatArchive; telemetry: RoundTelemetry }>(`seasons/${season}/round?folder=${folder}`)
+    assert.deepEqual(review.groupChat, chat)
+    assert.equal(review.telemetry.metrics.length, i ? 12 : 13)
+    assert.equal(existsSync(join(dir, folder, 'agents', eliminated)), false)
+    assert.ok(chat.messages.every(m => m.botId !== eliminated))
+    for (const team of roster.teams) for (const id of team.memberIds) {
+      const prompt = readFileSync(join(dir, folder, 'agents', id, 'prompt.md'), 'utf8')
+      assert.ok(prompt.includes('下一轮模式 ' + mode))
+      for (const m of chat.messages.filter(m => m.phase === 'decision')) assert.equal(prompt.includes(m.text), m.teamId === team.id)
+    }
+    await resume()
+    assert.deepEqual(hub.state.groupChat, chat.messages)
+    assert.deepEqual(hub.state.squadRoster, roster)
+    const played = load<RoundTelemetry>(next + '/telemetry.json')
+    assert.deepEqual(played.roster, roster)
+    assert.deepEqual(played.metrics.map(m => m.botId).sort(), [...active].sort())
+    assert.ok(played.metrics.every(m => !m.errors.length))
+    assert.equal(played.matches.length, 4)
+    assert.equal(played.rules.shrinking, false)
+    for (let n = 0; n < 4; n++) {
+      const replay = load<ReplayData>(next + '/replays/match-0' + (n + 1) + '.json')
+      assert.deepEqual(replay.roster, roster)
+      const w = replayWorld(replay)(0)
+      assert.equal(w.tanks.length, 12)
+      for (const [index, team] of roster.teams.entries()) {
+        assert.equal(team.memberIds.length, i ? 3 : 6)
+        for (const [member, id] of team.memberIds.entries()) {
+          const tank = w.tanks.find(t => t.botId === id)!
+          assert.equal(tank.team, team.id)
+          assert.deepEqual({ x: tank.x, y: tank.y }, squadStartPoint(index, roster.teams.length, member, n))
+        }
+      }
+    }
+  }
+  const final = load<Season>('season.json')
+  assert.equal(hub.state.status, 'finished')
+  assert.deepEqual(final.eliminated, saved.eliminated)
+  assert.deepEqual(final.config.competitors, saved.config.competitors)
+  assert.deepEqual(final.rounds.map(r => r.iterations.length), [13, 12, 12, 0])
+  assert.deepEqual(final.rounds.map(r => r.roster?.mode), [undefined, undefined, 'squad2', 'squad4'])
+  assert.deepEqual(load(first + '/telemetry.json'), boss)
+  assert.equal(readFileSync(join(root, 'config.json'), 'utf8'), configText)
+  const kit = await get<{ path: string; cards: number }>(`seasons/${season}/export-video-kit`, 200, 'POST')
+  assert.equal(kit.cards, 5)
+  assert.ok(!readFileSync(join(kit.path, 'cards/capability-evolution.svg'), 'utf8').includes('NaN'))
+  const dataset = load<{ rounds: { agents: { botId: string; metric: unknown }[] }[] }>('video-kit/evolution-dataset.json')
+  assert.equal(dataset.rounds[3].agents.find(a => a.botId === eliminated)!.metric, null)
 })

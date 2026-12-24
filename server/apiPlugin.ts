@@ -208,7 +208,9 @@ export function leagueMiddleware(directory = resolve('league/seasons'), hub = li
           const telemetry = JSON.parse(await read(join(round, 'telemetry.json')))
           const lounge = await read(join(round, 'lounge.json'), true)
           if (lounge) telemetry.lounge = JSON.parse(lounge)
-          return send({ telemetry, summary: await read(join(round, 'round-summary.md'), true) })
+          const chat = await read(join(round, 'group-chat.json'), true)
+          return send({ telemetry, summary: await read(join(round, 'round-summary.md'), true),
+            ...(chat && { groupChat: JSON.parse(chat) }) })
         }
         case 'replay': {
           // 逐帧录像已原子写成 JSON，直接传给播放器，避免再次解析和序列化整局。

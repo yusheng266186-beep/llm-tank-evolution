@@ -1,8 +1,8 @@
 import { changes, modeSettings } from './engine/modes'
 import { builtins, human, reinforcements } from './bots/builtins'
-import { makeMap, presets, spawns, startPoint } from './engine/maps'
+import { makeMap, presets, spawns, squadStartPoint, startPoint } from './engine/maps'
 import {
-  defaults, DT, WIDTH, HEIGHT, type Bot, type Command, type Layers, type Point,
+  defaults, DT, WIDTH, HEIGHT, isSquadMode, squadTeamCount, type Bot, type Command, type Layers, type Point,
   type GameMode, type ModeConfig, type SandboxRules, type Tank, type Tool,
 } from './engine/types'
 import {
@@ -269,8 +269,10 @@ export class Game {
     const entrants = this.entrants
     const assigned = entrants.findIndex(b => b.id === this.bossId)
     const bossSeat = mode === 'boss' ? (assigned < 0 ? n % entrants.length : assigned) : undefined
+    const teams = squadTeamCount(mode)
     entrants.forEach((bot, i) => {
-      this.addTank(bot, startPoint(i, entrants.length, n, bossSeat), i === bossSeat)
+      const point = teams ? squadStartPoint(i % teams, teams, Math.floor(i / teams), n) : startPoint(i, entrants.length, n, bossSeat)
+      this.addTank(bot, point, i === bossSeat)
     })
     report(this.world, presets[this.mapIndex] + ' · ' + this.alive.length + ' 辆坦克入场')
     this.checkTeams()
@@ -460,7 +462,7 @@ export class Game {
 
   changeRules(next: SandboxRules, config: Partial<ModeConfig> = {}) {
     const w = this.world
-    if (w.mode === 'boss') next = { ...next, friendlyFire: false }
+    if (w.mode === 'boss' || isSquadMode(w.mode)) next = { ...next, friendlyFire: false }
     const modeConfig = { ...w.modeConfig, ...config }
     const delta = changes({ ...this.rules, ...w.modeConfig }, { ...next, ...modeConfig })
     if (!delta.length) return
@@ -637,6 +639,7 @@ export class Game {
     if (rico && rico.ricochetHits > 0) honors.push({ label: '折射之王', botId: rico.botId, name: rico.name, color: rico.color, value: rico.ricochetHits + ' 次折击' })
 
     const modeNames: Record<GameMode, string> = {
+      squad2: '双雄军团·6v6', squad4: '四方争霸·3v3v3v3',
       ffa: '自由混战', boss: '泰坦讨伐 1vN', koth: '山丘之王', ricochet: '弹射暗室', mutator: '规则突变场',
     }
     this.settlement = {

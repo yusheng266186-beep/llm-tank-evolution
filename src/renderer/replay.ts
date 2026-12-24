@@ -137,9 +137,9 @@ export function replayWorld(data: ReplayData) {
       timeLeftSec: data.maxTicks ? (data.maxTicks - tick) * DT : null,
       mutatorName: data.mutatorName, mutatorSummary: data.mutatorSummary }
     if (frame.hill) {
-      const [x, y, radius, ownerBotId, contested, scores] = frame.hill
+      const [x, y, radius, ownerBotId, contested, scores, ownerTeam = ownerBotId, teamScores] = frame.hill
       const interval = Math.ceil(w.modeConfig.hillShiftSec / DT)
-      Object.assign(w.hill, { active: true, x, y, radius, ownerBotId, ownerTeam: ownerBotId, contested, scores,
+      Object.assign(w.hill, { active: true, x, y, radius, ownerBotId, ownerTeam, contested, scores, teamScores,
         nextShiftTick: (Math.floor(frame.tick / interval) + 1) * interval })
     }
     w.zone.active = data.rules.shrinking

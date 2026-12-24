@@ -2,7 +2,9 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpat
 import { dirname, join, resolve } from 'node:path'
 import { mapIndex, presets } from '../src/engine/maps'
 import { defaults, gameModes, modeDefaults } from '../src/engine/types'
-import type { LeagueConfig, SeasonPlan } from './types'
+import type { Competitor, LeagueConfig, SeasonPlan } from './types'
+
+export const adapterKey = ({ adapter, cmd }: Competitor) => adapter === 'command' ? 'command:' + (cmd || '') : adapter
 
 export const seasons = resolve('league/seasons')
 export const leagueId = /^[\p{L}\d_-][\p{L}\d_.-]*$/u

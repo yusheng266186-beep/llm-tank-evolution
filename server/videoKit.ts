@@ -135,9 +135,9 @@ ${text(1440, 1010, rounds.length + ' 轮实战    ·    ' + rounds.reduce((sum, 
       matrix += text(px(i) - 14, gy + gh + 30, 'R' + r.round, 18, dim)
     }
     for (const { bot } of leaders) {
-      const pts = rounds.map((r, i) => {
+      const pts = rounds.flatMap((r, i) => {
         const m = r.metrics.find(item => item.botId === bot.id)
-        return [px(i), py(m ? dimSpec.value(m) : 0)] as const
+        return m ? [[px(i), py(dimSpec.value(m))] as const] : []
       })
       matrix += `<polyline fill="none" stroke="${color(bot)}" stroke-width="3.2" stroke-opacity="0.88" points="${pts.map(p => p.join(',')).join(' ')}"/>`
       matrix += pts.map(([cx, cy]) => `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${color(bot)}"/>`).join('')
@@ -276,8 +276,9 @@ export function exportVideoKit(id: string, directory = seasons) {
       if (matchIndex === r.matches.length) {
         for (const q of raw) add(categories[5], duration, '局后复盘贴片 · ' + q.bot.name + '「' + excerpt(q.text, 80) + '」', [q.bot.id], q.path)
         if (previous?.matches.length) for (const bot of competitors) {
-          const before = previous.metrics.find(m => m.botId === bot.id)!.rank
-          const after = r.metrics.find(m => m.botId === bot.id)!.rank
+          const before = previous.metrics.find(m => m.botId === bot.id)?.rank
+          const after = r.metrics.find(m => m.botId === bot.id)?.rank
+          if (before === undefined || after === undefined) continue
           const gain = before - after
           const diff = optional(previous.folder + '/agents/' + bot.id + '/diff.patch')
           changes.push({ bot, before, after, gain, round: r.round, diff })
@@ -374,7 +375,7 @@ export function exportVideoKit(id: string, directory = seasons) {
       const speech = (r.lounge ?? []).find(m => m.botId === bot.id)?.text || meta?.speech || ''
       const radios = (telemetry.battleChatter ?? []).filter(m => m.botId === bot.id).map(m => `M${m.matchIndex}@${m.tick}f「${m.text}」`)
       const m = r.metrics.find(item => item.botId === bot.id)
-      const statLine = m ? `名次 #${m.rank} ｜ 积分 ${m.points} ｜ 胜/杀/死 ${m.wins}/${m.kills}/${m.deaths} ｜ 命中 ${num(m.hitRate * 100)}% ｜ 卡墙 ${num(m.stuckRatio * 100)}%` : '起跑设计阶段'
+      const statLine = m ? `名次 #${m.rank} ｜ 积分 ${m.points} ｜ 胜/杀/死 ${m.wins}/${m.kills}/${m.deaths} ｜ 命中 ${num(m.hitRate * 100)}% ｜ 卡墙 ${num(m.stuckRatio * 100)}%` : r.phase === 'seed' ? '起跑设计阶段' : '本轮未参赛'
       const lines = [
         `### ${bot.name}（${bot.adapter}${bot.model ? ' / ' + bot.model : ''}）`,
         `- 战绩：${statLine}`,

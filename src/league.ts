@@ -47,6 +47,7 @@ export function useArchive<T>(path: string): { data?: T; error?: string } {
 }
 
 export const modeLabels = {
+  squad2: '双雄军团·6v6', squad4: '四方争霸·3v3v3v3',
   ffa: '自由混战', boss: '泰坦讨伐 1vN', koth: '山丘之王', ricochet: '弹射暗室', mutator: '规则突变场',
 }
 

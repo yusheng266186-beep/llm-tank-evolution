@@ -27,6 +27,49 @@ export interface LeagueConfig {
 }
 
 export type ThinkingSource = 'raw_cot' | 'explicit_reflection' | 'none'
+export interface SquadTeam {
+  id: string
+  name: string
+  color: string
+  captainId: string
+  memberIds: string[]
+}
+export interface SquadRoster {
+  targetRound: number
+  mode: 'squad2' | 'squad4'
+  teams: SquadTeam[]
+  draftOrder: { pick: number; teamId: string; captainId: string; pickedBotId: string; auto?: boolean }[]
+}
+export interface GroupChatMessage extends ThinkingInfo {
+  id: string
+  round: number
+  targetRound: number
+  channel: string
+  channelName: string
+  phase: 'pitch' | 'pick' | 'system' | 'briefing' | 'discuss' | 'decision'
+  botId: string
+  name: string
+  color: string
+  teamId?: string
+  isCaptain?: boolean
+  pickedBotId?: string
+  auto?: boolean
+  text: string
+  durationMs?: number
+  createdAt: string
+}
+export interface GroupChatArchive {
+  round: number
+  targetRound: number
+  mode: SquadRoster['mode']
+  roster: SquadRoster
+  messages: GroupChatMessage[]
+}
+export interface EliminationRecord {
+  botId: string
+  afterRound: number
+  reason?: string
+}
 export interface ThinkingInfo {
   thinkingSource?: ThinkingSource
   thinkingTokens?: number
@@ -80,7 +123,8 @@ export type TileDiff = [c: number, r: number, tile: Tile, durability: number]
 export interface ReplayFrame {
   tick: number
   zoneRadius: number
-  hill?: [x: number, y: number, radius: number, ownerBotId: string | null, contested: boolean, scores: Record<string, number>]
+  hill?: [x: number, y: number, radius: number, ownerBotId: string | null, contested: boolean, scores: Record<string, number>,
+    ownerTeam?: string | null, teamScores?: Record<string, number>]
   tanks: [id: number, x: number, y: number, angle: number, turretAngle: number, hp: number,
     shield: number, rapid: number, cooldown: number, kills: number, flash: number, hit: number, say: string,
     vx?: number, vy?: number, trackDistance?: number, shieldRegen?: number, recoil?: number, speechTime?: number][]
@@ -100,6 +144,7 @@ export interface MatchSummary {
 }
 
 export interface ReplayData extends Omit<MatchSummary, 'standings' | 'winnerBotIds'> {
+  roster?: SquadRoster
   winnerBotIds?: string[]
   standings: (Omit<MatchSummary['standings'][number], 'role' | 'team' | 'hillScore'> &
     Partial<Pick<Tank, 'role' | 'team' | 'hillScore'>>)[]
@@ -196,6 +241,7 @@ export interface RoundEnvironment {
   rulesVersion: number
 }
 export interface RoundTelemetry extends RoundEnvironment {
+  roster?: SquadRoster
   battleChatter: BattleChatter[]
   lounge: LoungeMessage[]
   round: number
@@ -233,6 +279,7 @@ export interface SeasonPlan {
 }
 
 export interface Season {
+  eliminated?: EliminationRecord[]
   awaiting?: ApprovalGate | null
   id: string
   createdAt: string

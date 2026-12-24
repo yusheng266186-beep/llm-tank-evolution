@@ -45,7 +45,15 @@ export const defaults: SandboxRules = {
   damage: 14, bounces: 1, shrinking: false, vision: 0,
   autoPickups: true, friendlyFire: false, timeout: 16,
 }
-export type GameMode = 'ffa' | 'boss' | 'koth' | 'ricochet' | 'mutator'
+export type GameMode = 'ffa' | 'boss' | 'koth' | 'ricochet' | 'mutator' | 'squad2' | 'squad4'
+export const isSquadMode = (mode: GameMode) => mode === 'squad2' || mode === 'squad4'
+export const squadTeamCount = (mode: GameMode) => mode === 'squad2' ? 2 : mode === 'squad4' ? 4 : 0
+export const squadTeams = [
+  { id: 'blue', name: '蓝队', color: '#38BDF8' },
+  { id: 'red', name: '红队', color: '#F43F5E' },
+  { id: 'green', name: '绿队', color: '#10B981' },
+  { id: 'gold', name: '金队', color: '#F59E0B' },
+] as const
 export const tiles = {
   empty: 0, steel: 1, brick: 2, mud: 3, boost: 4, brickMaxHp: 3, mudSpeedScale: .55, boostSpeedScale: 1.45,
 }
@@ -73,6 +81,10 @@ export const gameModes: Record<GameMode, {
   ricochet: { name: '弹射暗室·折射狙击', description: '钢墙与边界可连续反弹，每次反弹按基础伤害增伤。',
     modeConfig: { ...modeDefaults, ricochetDamageBonus: .35 }, rules: { bounces: 3 } },
   mutator: { name: '规则突变试验场', description: '按轮次切换预设，实时读取当轮物理参数。', modeConfig: { ...modeDefaults }, rules: {} },
+  squad2: { name: '双雄军团·6v6', description: '两队蛇形组队协同作战，无缩圈，全歼敌队或团队占点达标即胜。',
+    modeConfig: { ...modeDefaults }, rules: { shrinking: false, friendlyFire: false } },
+  squad4: { name: '四方争霸·3v3v3v3', description: '四队蛇形组队四方混战，无缩圈，全歼对手或团队占点达标即胜。',
+    modeConfig: { ...modeDefaults }, rules: { shrinking: false, friendlyFire: false } },
 }
 export interface ScenarioInfo {
   mapIndex: number
@@ -93,6 +105,7 @@ export interface HillState extends Point {
   ownerTeam: string | null
   contested: boolean
   scores: Record<string, number>
+  teamScores?: Record<string, number>
   targetScore: number
   nextShiftTick: number
 }

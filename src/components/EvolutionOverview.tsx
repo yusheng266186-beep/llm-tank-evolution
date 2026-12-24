@@ -66,7 +66,10 @@ function Graph({ season, round, choose }: RoundProps) {
           <line x1={x(rounds.indexOf(active))} x2={x(rounds.indexOf(active))} y1={8} y2={190}
             stroke="#627689" strokeDasharray="4 4"/>
           {season.config.competitors.map(bot => {
-            const points = rounds.map((r, i) => [x(i), y(r.metrics.find(m => m.botId === bot.id)![key] ?? 0)])
+            const points = rounds.flatMap((r, i) => {
+              const m = r.metrics.find(m => m.botId === bot.id)
+              return m ? [[x(i), y(m[key] ?? 0)]] : []
+            })
             return <g key={bot.id} stroke={bot.color}>
               <polyline points={points.join(' ')} strokeWidth={1.6} fill="none" strokeLinejoin="round"/>
               {points.map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r={rounds[i] === active ? 5 : 3.5}
@@ -86,7 +89,7 @@ function Graph({ season, round, choose }: RoundProps) {
       <div className="graph-values">
         <strong>{roundName(active)} · {label}</strong>
         {season.config.competitors.map(bot => {
-          const value = active.metrics.find(m => m.botId === bot.id)![key]
+          const value = active.metrics.find(m => m.botId === bot.id)?.[key]
           return <div key={bot.id}>
             <i className="swatch-dot" style={{ background: bot.color }}/><span>{bot.name}</span>
             <b>{value === undefined ? '未记录' : format(value) + (unit !== '%' ? ' ' + unit : '')}</b>
@@ -142,7 +145,7 @@ function Standings({ season, round }: Omit<RoundProps, 'choose'>) {
 }
 
 function Matrix({ season, round }: Omit<RoundProps, 'choose'>) {
-  const bots = season.config.competitors
+  const bots = season.config.competitors.filter(b => round.metrics.some(m => m.botId === b.id))
   const [focus, setFocus] = useState(bots[0].id)
   return <section className="paper standings matrix">
     <div className="paper-heading">
@@ -234,9 +237,9 @@ function CapabilityMatrix({ season }: { season: Season }) {
             {rounds.map((rd, i) => <text key={rd.folder} x={px(i)} y={h - 6} textAnchor="middle">R{rd.round}</text>)}
             {bots.map(bot => {
               const active = !focus || focus === bot.id
-              const pts = rounds.map((rd, i) => {
+              const pts = rounds.flatMap((rd, i) => {
                 const m = rd.metrics.find(item => item.botId === bot.id)
-                return [px(i), py(m ? dim.value(m) : 0)] as const
+                return m ? [[px(i), py(dim.value(m))] as const] : []
               })
               return <g key={bot.id} opacity={active ? (focus ? 1 : 0.85) : 0.14}>
                 <polyline fill="none" stroke={bot.color} strokeWidth={focus === bot.id ? 2.6 : 1.5}
