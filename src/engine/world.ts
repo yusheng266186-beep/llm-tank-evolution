@@ -175,7 +175,8 @@ function shift(w: World, t: Tank, dx: number, dy: number) {
 
 function drive(w: World, t: Tank, cmd: Command, rules: SandboxRules) {
   const tile = w.grid[Math.floor(t.y / TILE)][Math.floor(t.x / TILE)]
-  const speed = rules.tankSpeed * (tile === tiles.mud ? w.modeConfig.mudSpeedScale : tile === tiles.boost ? tiles.boostSpeedScale : 1) * (cmd.move ?? 0)
+  const bossSpeed = t.role === 'boss' ? (w.modeConfig.bossSpeedMultiplier ?? 1) : 1
+  const speed = rules.tankSpeed * bossSpeed * (tile === tiles.mud ? w.modeConfig.mudSpeedScale : tile === tiles.boost ? tiles.boostSpeedScale : 1) * (cmd.move ?? 0)
   t.angle = (t.angle + (cmd.turn ?? 0) * DT * physics.chassisTurnRate) % (2 * Math.PI)
   const max = physics.turretTurnRate * DT
   t.turretAngle += cmd.aimAngle === undefined ? (cmd.turretTurn ?? 0) * max : clamp(angleDiff(cmd.aimAngle, t.turretAngle), -max, max)
@@ -206,7 +207,8 @@ function drive(w: World, t: Tank, cmd: Command, rules: SandboxRules) {
   if (cmd.fire && t.cooldown <= 0) {
     t.recoil = 1
     t.flash = physics.recoilSec
-    t.cooldown = rules.cooldown * (t.rapid > 0 ? physics.rapidCooldownScale : 1)
+    const bossCooldown = t.role === 'boss' ? (w.modeConfig.bossCooldownMultiplier ?? 1) : 1
+    t.cooldown = rules.cooldown * bossCooldown * (t.rapid > 0 ? physics.rapidCooldownScale : 1)
     const dx = Math.cos(t.turretAngle), dy = Math.sin(t.turretAngle)
     w.bullets.push({
       x: t.x + dx * (t.radius - physics.muzzleInset), y: t.y + dy * (t.radius - physics.muzzleInset), owner: t.id, botId: t.botId,

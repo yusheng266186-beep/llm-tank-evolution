@@ -57,6 +57,7 @@ export const physics = {
 }
 export const modeDefaults = {
   bossHpMultiplier: 3.2, bossDamageMultiplier: 1.35, bossRadius: 24, bossShieldRegenSec: 14,
+  bossCooldownMultiplier: 0.6, bossSpeedMultiplier: 1.12,
   hillRadius: 92, hillShiftSec: 18, targetScore: 100, kothPointsPerSec: 10,
   ricochetDamageBonus: 0, zoneShrinkRate: 10, zoneDamagePerSec: 14, mudSpeedScale: tiles.mudSpeedScale,
 }

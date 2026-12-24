@@ -327,6 +327,46 @@ test('地图编号迁移、自由混战缩圈淘汰与实时砖墙耐久', () =>
   assert.equal(w.durability[9][15], 0)
 })
 
+test('泰坦专属冷却与移速不影响联军，极速道具继续减半冷却', () => {
+  const w = makeWorld(blank(), 'boss', { bossSpeedMultiplier: 1.25 })
+  const boss = spawn(w, bots[0], defaults, { x: 200, y: 200 })!
+  const hunter = spawn(w, bots[1], defaults, { x: 800, y: 500 })!
+  boss.angle = hunter.angle = boss.cooldown = hunter.cooldown = 0
+  const cmd = { move: 1, fire: true }
+  step(w, defaults, new Map([[boss.id, cmd], [hunter.id, cmd]]))
+  assert.equal(boss.vx, defaults.tankSpeed * w.modeConfig.bossSpeedMultiplier)
+  assert.equal(hunter.vx, defaults.tankSpeed)
+  const cooldown = defaults.cooldown * w.modeConfig.bossCooldownMultiplier
+  assert.equal(boss.cooldown, cooldown)
+  assert.equal(hunter.cooldown, defaults.cooldown)
+
+  w.pickups.push({ type: 'rapid', x: boss.x, y: boss.y })
+  step(w, defaults, new Map())
+  boss.cooldown = 0
+  step(w, defaults, new Map([[boss.id, { fire: true }]]))
+  assert.equal(boss.cooldown, cooldown * 0.5)
+})
+
+test('旧存档缺少泰坦冷却与移速倍率时均按 1 倍计算', () => {
+  const w = makeWorld(blank(), 'boss')
+  const legacy: Partial<typeof w.modeConfig> = w.modeConfig
+  delete legacy.bossCooldownMultiplier
+  delete legacy.bossSpeedMultiplier
+  const boss = spawn(w, bots[0], defaults, { x: 200, y: 200 })!
+  boss.angle = boss.cooldown = 0
+  step(w, defaults, new Map([[boss.id, { move: 1, fire: true }]]))
+  assert.equal(boss.vx, defaults.tankSpeed)
+  assert.equal(boss.cooldown, defaults.cooldown)
+})
+
+test('泰坦赛前简报按默认和自定义倍率列出实际射击冷却与移速', () => {
+  const settings: LeagueConfig = { ...config, mode: 'boss', rules: defaults, modeConfig: {} }
+  const brief = () => buildFeedbackPrompt(settings, bots[0], '', [])
+  assert.ok(brief().includes('射击冷却 0.49 秒，移速 117.6 px/s'))
+  settings.modeConfig = { bossCooldownMultiplier: 0.5, bossSpeedMultiplier: 1.2 }
+  assert.ok(brief().includes('射击冷却 0.41 秒，移速 126 px/s'))
+})
+
 test('泰坦护盾周期、独立碰撞半径、联军免友伤和全量感知', () => {
   const rules = { ...defaults, friendlyFire: true, autoPickups: false }
   const w = makeWorld(blank(), 'boss', {}, { mapName: '空白地图', mapIndex: 6, matchIndex: 2, totalMatches: 4, maxTicks: 1200 })

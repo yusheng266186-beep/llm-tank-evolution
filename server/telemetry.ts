@@ -316,7 +316,7 @@ function upcomingBriefing(nextRound: number, next: RoundEnvironment, final: bool
     `逐局地图顺序　${maps.join(' → ')}`,
   ]
   if (mode === 'mutator') lines.push(`本轮突变「${mutatorName}」${mutatorSummary}`)
-  if (mode === 'boss') lines.push(`每局由当前总榜前 ${totalMatches} 名轮流担任泰坦，其余车组成联军，联军免友伤。泰坦（role=team="boss"）从场心出发，生命 ${roundTo(r.maxHp * m.bossHpMultiplier)}，伤害 ${roundTo(r.damage * m.bossDamageMultiplier)}，半径 ${m.bossRadius}px，开局带盾，每 ${m.bossShieldRegenSec} 秒补盾。联军身份为 role="hunter", team="hunters"。`)
+  if (mode === 'boss') lines.push(`每局由当前总榜前 ${totalMatches} 名轮流担任泰坦，其余车组成联军，联军免友伤。泰坦（role=team="boss"）从场心出发，生命 ${roundTo(r.maxHp * m.bossHpMultiplier)}，伤害 ${roundTo(r.damage * m.bossDamageMultiplier)}，射击冷却 ${roundTo(r.cooldown * (m.bossCooldownMultiplier ?? 1), 2)} 秒，移速 ${roundTo(r.tankSpeed * (m.bossSpeedMultiplier ?? 1))} px/s，半径 ${m.bossRadius}px，开局带盾，每 ${m.bossShieldRegenSec} 秒补盾。联军身份为 role="hunter", team="hunters"。`)
   if (mode === 'koth') lines.push(`据点初始在场心，半径 ${m.hillRadius}px，每 ${m.hillShiftSec} 秒转移。车心独占每秒 +${m.kothPointsPerSec} 分，争夺停分，目标 ${m.targetScore} 分。`)
   lines.push(
     `基础参数　生命 ${r.maxHp}，车速 ${r.tankSpeed} px/s，弹速 ${r.bulletSpeed} px/s，冷却 ${r.cooldown}s，单发伤害 ${r.damage}，最多反弹 ${r.bounces} 次，视野 ${r.vision ? r.vision + 'px' : '全图'}，泥地移速 ×${m.mudSpeedScale}，控制器单帧限时 ${r.timeout}ms。`,

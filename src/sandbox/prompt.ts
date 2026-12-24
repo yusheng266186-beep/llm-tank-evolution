@@ -66,7 +66,7 @@ export const prompt = `为 2D 坦克混战写一个 JavaScript 控制器，只�
 ${controllerSpec}
 ${zoneBrief(modeDefaults)}shrinking=false 时不缩圈，也没有圈伤。
 rules.autoPickups=true 时，${pickupBrief()}自绘地图上落点被墙挡住时跳过该道具。
-ffa 自由混战各自为战。boss 泰坦 team=boss，默认血量×3.2、伤害×1.35、半径24，开局有盾并每14秒补盾。联军 role=hunter,team=hunters，免友伤，击毁泰坦时有伤害或击杀的联军共享胜利。koth 山丘之王，车心独占据点每秒默认10分，多方争夺停分，达100即胜，限时据点分并列第一则平局。ricochet 弹射暗室，默认3次反弹，伤害=基础伤害×(1+bounces×ricochetDamageBonus)，默认加成0.35。mutator 每轮按预设改变参数。
+ffa 自由混战各自为战。boss 泰坦 team=boss，默认血量×${modeDefaults.bossHpMultiplier}、伤害×${modeDefaults.bossDamageMultiplier}、射击冷却×${modeDefaults.bossCooldownMultiplier}、移速×${modeDefaults.bossSpeedMultiplier}、半径${modeDefaults.bossRadius}，开局有盾并每${modeDefaults.bossShieldRegenSec}秒补盾。联军 role=hunter,team=hunters，免友伤，击毁泰坦时有伤害或击杀的联军共享胜利。koth 山丘之王，车心独占据点每秒默认10分，多方争夺停分，达100即胜，限时据点分并列第一则平局。ricochet 弹射暗室，默认3次反弹，伤害=基础伤害×(1+bounces×ricochetDamageBonus)，默认加成0.35。mutator 每轮按预设改变参数。
 constants 默认值 ${JSON.stringify({...physics, ...modeDefaults})}
 参考模板如下：
 ${template}`
