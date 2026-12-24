@@ -1,4 +1,5 @@
 import type { ServerResponse } from 'node:http'
+import { roundTo } from './telemetry'
 import type { Bot, GameMode, RuleChange } from '../src/engine/types'
 import { applyLiveChunk, emptyStream, outputFields } from '../src/botStream'
 import type { ApprovalGate, BattleChatter, LiveBotStream, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary, ThinkingInfo } from './types'
@@ -71,6 +72,7 @@ export class LiveHub {
   revision = 0
   private clients = new Set<ServerResponse>()
   private controller?: AbortController
+  private rawPoints = new Map<string, number>()
 
   constructor(private readonly onSettled?: () => void) {}
 
@@ -113,6 +115,7 @@ export class LiveHub {
     this.controller = new AbortController()
     const signal = external ? AbortSignal.any([external, this.controller.signal]) : this.controller.signal
     this.state = initial()
+    this.rawPoints.clear()
     this.update({ running: true, status: 'running', seasonId, mode, rounds, matches })
     let status: LiveState['status'] = 'finished'
     try {
@@ -182,7 +185,7 @@ export class LiveHub {
     this.emit('type' in message ? 'notice' : 'tick' in message ? 'chatter' : 'lounge', entry)
   }
 
-  result(match: MatchSummary, restore = false, meta?: Partial<Pick<RoundSummary, 'round' | 'folder' | 'mode' | 'totalMatches'>>) {
+  result(match: MatchSummary, restore = false, meta?: Partial<Pick<RoundSummary, 'round' | 'folder' | 'mode' | 'totalMatches' | 'pointScale'>>) {
     const { standings, replays, seasonId } = this.state
     const round = meta?.round ?? this.state.round
     const folder = meta?.folder ?? (this.state.phase === 'verification' ? 'verification' : 'rounds/round-' + String(round).padStart(2, '0'))
@@ -195,6 +198,7 @@ export class LiveHub {
       winnerBotIds, standings: match.standings,
     } : undefined
     if (replay) replays.push(replay)
+    const scale = meta?.pointScale ?? 1
     for (const row of match.standings) {
       let total = standings.find(t => t.botId === row.botId)
       if (!total) {
@@ -202,7 +206,13 @@ export class LiveHub {
         standings.push(total)
       }
       total.matches++
-      total.points = Number((total.points + row.points).toFixed(2))
+      // 按本轮累计原始分折算，和归档一样只在轮次合计时取整。
+      const key = folder + '/' + row.botId
+      const prior = this.rawPoints.get(key) ?? 0
+      const raw = prior + row.points
+      this.rawPoints.set(key, raw)
+      const delta = roundTo(raw * scale, 4) - roundTo(prior * scale, 4)
+      total.points = roundTo(total.points + delta, 4)
       total.kills += row.kills
       total.wins += Number(winnerBotIds.includes(row.botId))
     }

@@ -191,6 +191,7 @@ export interface RoundEnvironment {
   mapIndices: number[]
   maxTicks: number
   totalMatches: number
+  pointScale?: number
   environmentDelta: RuleChange[]
   rulesVersion: number
 }

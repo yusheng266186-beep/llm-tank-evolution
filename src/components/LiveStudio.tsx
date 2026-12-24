@@ -59,7 +59,8 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const minimum = (schedule.length ? schedule.includes('boss') : mode === 'boss') ? 2 : 1
+  const hasBoss = schedule.length ? schedule.includes('boss') : mode === 'boss'
+  const minimum = hasBoss ? 2 : 1
 
   const all = config.competitors
   const core = all.filter((c,i) => all.findIndex(a => a.adapter === c.adapter) === i)
@@ -134,7 +135,7 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
   return <section className="command-desk" data-open={open}>
     <div className="desk-head">
       <button aria-expanded={open} onClick={() => setOpen(!open)}><SlidersHorizontal/>开赛指挥台<ChevronDown/></button>
-      {!open && !running && <small>{schedule.length ? '全能锦标赛' : modeLabels[mode]} · {rounds} 轮 × {matches} 局 · {agents.length} 车 · {mock ? '本地演练' : '真实 CLI'}</small>}
+      {!open && !running && <small>{schedule.length ? '全能锦标赛' : modeLabels[mode]} · {rounds} 轮 · 基础 {matches} 局{hasBoss && ` · 泰坦轮 ${agents.length} 局`} · {agents.length} 车 · {mock ? '本地演练' : '真实 CLI'}</small>}
       <button className={'primary ' + (running ? 'stop-live' : '')} disabled={busy || !!doctor || (!running &&
         (agents.length < minimum || !Number.isSafeInteger(+matches) || +matches < 1))}
         onClick={() => action(running ? 'stop' : 'start')}>{running ? <Square/> : <Radio/>}{running ? '停止赛季' : '开始自主进化赛季'}</button>
@@ -157,7 +158,7 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
         <label>进化轮数<select value={rounds} onChange={e => setRounds(+e.target.value)}>
           {Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1} 轮</option>)}
         </select></label>
-        <label>每轮局数<input type="number" min={1} step={1} value={matches} onChange={e => setMatches(e.target.value)}/></label>
+        <label>基础局数<input type="number" min={1} step={1} value={matches} onChange={e => setMatches(e.target.value)}/></label>
         <label>运行方式<select value={mock ? 'mock' : 'cli'} onChange={e => { setMock(e.target.value === 'mock'); setHealth([]) }}>
           <option value="mock">本地模拟演练</option><option value="cli">真实 CLI 联赛</option>
         </select></label>
@@ -165,6 +166,7 @@ const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAge
           每阶段完成后暂停（人工审阅放行）
         </label>
       </div>
+      {hasBoss && agents.length >= 2 && <small>泰坦轮共 {agents.length} 局，每车担任一次泰坦。轮次积分按 ×({matches}/{agents.length}) 计入总榜。</small>}
       <div className="presets" role="group" aria-label="快捷阵容">
         {presets.map(({ label, seats }) => <button key={label} disabled={!seats.length}
           aria-pressed={seats.length === agents.length && seats.every(c => agents.includes(c.id))}
@@ -368,7 +370,7 @@ export function LiveRows({ live: s, focus, seats = s.competitors }: LiveView & {
       <strong title={row.name}>{row.name}</strong>
       <Led value={row.points} max={scores[0].points}/>
       <small>{row.wins}/{row.kills}</small>
-      <b>{+row.points.toFixed(2)}</b>
+      <b>{row.points}</b>
     </button>)}
   </div>
 }

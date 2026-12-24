@@ -1,5 +1,6 @@
+import { availableParallelism } from 'node:os'
 import { makeMap, presets, startPoint } from '../src/engine/maps'
-import { addStartingItems, getState, hillWon, makeWorld, outcome, placements, report, resultText, spawn, step, teamCount, updateZone } from '../src/engine/world'
+import { addStartingItems, getState, hillWon, makeWorld, mulberry32, outcome, placements, report, resultText, spawn, step, teamCount, updateZone } from '../src/engine/world'
 import type { Bot, Command, Report, SandboxRules, Tank, Track, World } from '../src/engine/types'
 import { roundEnvironment, roundTo, Telemetry, type Checkpoint } from './telemetry'
 import type { BattleChatter, LeagueConfig, MatchSummary, ReplayData, ReplayFrame, RoundEnvironment, RoundTelemetry, TileDiff } from './types'
@@ -47,17 +48,22 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
   const { rules, mode, modeConfig, mapIndices, maxTicks, mutatorName, mutatorSummary, rulesVersion, environmentDelta } = environment
   const telemetry = new Telemetry(bots, liveUpdates.chatter)
   const { signal } = liveUpdates
+  const batchSize = Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2) || 1))
+  const { totalMatches, pointScale } = environment
   const matches = liveUpdates.progress?.matches ?? []
   if (liveUpdates.progress) telemetry.restore(liveUpdates.progress.counters)
-  for (let n = matches.length; n < config.matches; n++) {
+  for (let n = matches.length; n < totalMatches; n++) {
     signal?.throwIfAborted()
     const matchIndex = n + 1
     liveUpdates.match?.(matchIndex)
     const mapIndex = mapIndices[n % mapIndices.length]
     const mapName = presets[mapIndex]
-    const initialGrid = makeMap(mapIndex)
-    const scenario = { mapIndex, mapName, matchIndex, totalMatches: config.matches, maxTicks, mutatorName, mutatorSummary }
-    const w = makeWorld(initialGrid, mode, modeConfig, scenario)
+    // 地图与空投各用独立随机流。泰坦局不混入局号，续跑也无需回放前面的局。
+    const seed = (Math.imul(round, 2654435761) ^ Math.imul(mapIndex, 40503) ^ 0x51a7b3
+      ^ (mode === 'boss' ? 0 : Math.imul(matchIndex, 0x85ebca6b))) >>> 0
+    const initialGrid = makeMap(mapIndex, mulberry32(seed ^ 0x9e3779b9))
+    const scenario = { mapIndex, mapName, matchIndex, totalMatches, maxTicks, mutatorName, mutatorSummary }
+    const w = makeWorld(initialGrid, mode, modeConfig, scenario, seed)
     w.rulesVersion = rulesVersion
     w.rulesDelta = environmentDelta
     updateZone(w, rules)
@@ -89,9 +95,14 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
       let live = w.tanks
       while (w.tick < maxTicks && !hillWon(w) && (teamCount(w, rules, live) > 1 || (bots.length === 1 && live.length))) {
         signal?.throwIfAborted()
-        await Promise.all(live.map(async t => {
-          commands.set(t.id, await runners.get(t.id)!.run(getState(w, t, rules)))
-        }))
+        const start = w.tick % live.length
+        const states = live.map((_, i) => getState(w, live[(start + i) % live.length], rules))
+        for (let i = 0; i < states.length; i += batchSize) {
+          await Promise.all(states.slice(i, i + batchSize).map(async state => {
+            const id = state.self.id
+            commands.set(id, await runners.get(id)!.run(state))
+          }))
+        }
         step(w, rules, commands)
         afterStep()
         live = live.filter(t => t.hp > 0)
@@ -124,5 +135,5 @@ export async function runRoundMatches(config: LeagueConfig, bots: Bot[], round: 
       await Promise.all([...runners.values()].map(runner => runner.stop()))
     }
   }
-  return { ...environment, round, matches, lounge: [], ...telemetry.summarize(matches.length) }
+  return { ...environment, round, matches, lounge: [], ...telemetry.summarize(matches.length, pointScale) }
 }

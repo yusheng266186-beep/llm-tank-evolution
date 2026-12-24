@@ -54,7 +54,7 @@ const labels: Record<string, string> = {
   maxHp: '生命值', tankSpeed: '移速', bulletSpeed: '弹速', damage: '伤害', bounces: '反弹次数', cooldown: '冷却',
   shrinking: '缩圈', friendlyFire: '友伤', vision: '视野', autoPickups: '道具', timeout: '超时', mode: '模式',
   targetScore: '目标分', hillShiftSec: '据点转移', ricochetDamageBonus: '反弹增伤', bossHpMultiplier: '泰坦血量倍率',
-  bossDamageMultiplier: '泰坦伤害倍率', bossShieldRegenSec: '护盾再生', mutatorName: '突变', mapIndex: '地图',
+  bossDamageMultiplier: '泰坦伤害倍率', bossHealRatio: '泰坦维修比例', bossShieldRegenSec: '护盾再生', mutatorName: '突变', mapIndex: '地图',
   zoneDamagePerSec: '圈外伤害', zoneShrinkRate: '缩圈速度', mudSpeedScale: '泥地移速系数', totalMatches: '局数',
 }
 

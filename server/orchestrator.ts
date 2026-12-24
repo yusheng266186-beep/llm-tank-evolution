@@ -9,7 +9,7 @@ import type { Bot } from '../src/engine/types'
 import { runRoundMatches, type MatchProgress } from './headless'
 import type { runAdapter } from './adapters'
 import { iterate } from './iteration'
-import { buildFeedbackPrompt, percent, rivalFacts, roundEnvironment, scoring, trend } from './telemetry'
+import { buildFeedbackPrompt, percent, rivalFacts, roundEnvironment, roundTo, scoring, trend } from './telemetry'
 import type { AgentArchive, ApprovalGate, LeagueConfig, RoundSummary, RoundTelemetry, Season } from './types'
 
 export { initLeague, leagueId, positive } from './config'
@@ -39,6 +39,7 @@ function saveRound(dir: string, season: Season, summary: RoundSummary) {
   const changes = iterations.map(i => `- [${i.botId}](agents/${i.botId}/reflection.md) · ${i.fallback ? '回退：' + i.error : i.changed ? '已更新' : '无变化'}`)
   const heading = title(summary)
   const report = [`# ${heading}`, [summary.mode, summary.mutatorName, summary.mutatorSummary].filter(Boolean).join(' · '), scoring]
+  if (summary.pointScale !== undefined) report.push(`单局保留原始积分，本轮总分按 ×(${Math.round(summary.totalMatches * summary.pointScale)}/${summary.totalMatches}) 折算计入赛季总榜。`)
   if (summary.environmentDelta.length) report.push('## 环境与参数变更', json(summary.environmentDelta))
   if (summary.lounge.length) report.push('## 选手席', summary.lounge.map(m => '- ' + m.name + '　' + m.text).join('\n'))
   if (table.length) report.push(results.join('，'), [
@@ -89,7 +90,8 @@ export function runSeason(options: Options, directory = seasons, hub?: LiveHub, 
     throw error
   }
   const work = (signal?: AbortSignal) => play(options, config, dir, signal, hub, saved, adapter)
-  const task = hub ? hub.start(id, config.schedule?.[0] ?? config.mode!, options.rounds, config.matches, work, signal) : work(signal)
+  const first = roundEnvironment(config, 1)
+  const task = hub ? hub.start(id, first.mode, options.rounds, first.totalMatches, work, signal) : work(signal)
   return task.finally(() => { release(); releaseCLI?.() })
 }
 
@@ -130,6 +132,12 @@ async function runChannels({ competitors }: LeagueConfig, signal: AbortSignal | 
   }
 }
 
+// 已完赛待复盘的旧轮次沿用当时的地图、局数和计分，直播快照只发送环境字段。
+function archivedEnvironment(data: RoundTelemetry) {
+  const { round, metrics, matches, deathMoments, lounge, battleChatter, ...environment } = data
+  return environment
+}
+
 async function play(options: Options, config: LeagueConfig, dir: string, signal?: AbortSignal, hub?: LiveHub,
   saved?: Season, adapter?: typeof runAdapter) {
   const { season: id, resume: _resume, agents: _agents, signal: _signal, ...plan } = options
@@ -164,7 +172,7 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
   delete season.awaiting
   delete season.stoppedAt
   replace(join(dir, 'season.json'), json(season))
-  console.log(`${saved ? '续跑' : '赛季'} ${id} · ${config.schedule?.join(' → ') || config.mode} · ${bots.length} 车 · 每轮 ${config.matches} 局${options.mock ? ' · 本地模拟' : ''}`)
+  console.log(`${saved ? '续跑' : '赛季'} ${id} · ${config.schedule?.join(' → ') || config.mode} · ${bots.length} 车 · 基础局数 ${config.matches}${options.mock ? ' · 本地模拟' : ''}`)
   function pause(round: number, stage: ApprovalGate['stage'], reason: string) {
     season.awaiting = { round, stage, reason, pausedAt: new Date().toISOString() }
     replace(join(dir, 'season.json'), json(season))
@@ -199,14 +207,14 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
       const progress = !archived && existsSync(progressFile) ? load<MatchProgress>(progressFile) : undefined
       const already = archived?.matches ?? progress?.matches ?? []
       if (progress && existsSync(pending) && !existsSync(replayPath(already.length))) renameSync(pending, replayPath(already.length))
-      const environment = roundEnvironment(config, round, previous)
-      const replayInfo = { round, folder, mode: environment.mode, totalMatches: environment.totalMatches }
+      const environment = archived ? archivedEnvironment(archived) : roundEnvironment(config, round, previous)
+      const replayInfo = { round, folder, mode: environment.mode, totalMatches: environment.totalMatches, pointScale: environment.pointScale }
       for (const match of already) hub?.result(match, true, replayInfo)
       for (const msg of archived?.battleChatter ?? progress?.counters.chatter ?? []) hub?.message(msg, round)
       // 终局验证没有新一批推演，保留最后一轮的输出供观摩。
       if (upgrade) hub?.resetStreams()
       hub?.update({ phase, round, environment, mock: options.mock,
-        competitors: bots.map(({ id, name, color }) => ({ id, name, color })), mode: environment.mode, matches: config.matches,
+        competitors: bots.map(({ id, name, color }) => ({ id, name, color })), mode: environment.mode, matches: environment.totalMatches,
         matchIndex: already.length, activeBotId: null })
       if (environment.mutatorName || environment.environmentDelta.length) {
         hub?.message({ type: 'environment', round, mutation: environment.mutatorName, delta: environment.environmentDelta })
@@ -218,7 +226,7 @@ async function play(options: Options, config: LeagueConfig, dir: string, signal?
         const bossOrder = environment.mode === 'boss' && playedRounds.length
           ? bots.map((b, idx) => ({
             idx,
-            pts: playedRounds.reduce((s, r) => s + (r.metrics.find(m => m.botId === b.id)?.points ?? 0), 0),
+            pts: roundTo(playedRounds.reduce((s, r) => s + (r.metrics.find(m => m.botId === b.id)?.points ?? 0), 0), 4),
           })).sort((a, b) => b.pts - a.pts || a.idx - b.idx).map(item => item.idx)
           : undefined
         data = await runRoundMatches(config, bots, round, replay => {

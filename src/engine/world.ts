@@ -18,13 +18,24 @@ export function report(w: World, text: string, color?: string) {
   w.reports.length = Math.min(w.reports.length, 40)
 }
 
+export function mulberry32(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let x = Math.imul(seed ^ (seed >>> 15), seed | 1)
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+  }
+}
+
 export function makeWorld(map: Grid, mode: GameMode = 'ffa', config: Partial<ModeConfig> = {},
-  info: Partial<ScenarioInfo> = {}): World {
+  info: Partial<ScenarioInfo> = {}, seed?: number): World {
   const modeConfig = { ...gameModes[mode].modeConfig, ...config }
   const mapIndex = info.mapIndex ?? mapSources.get(map) ?? -1
   const scenario: ScenarioInfo = { mapIndex, mapName: presets[mapIndex] ?? '自定义地图', matchIndex: 1, totalMatches: 1,
     maxTicks: 0, timeLeftSec: info.maxTicks ? info.maxTicks * DT : null, ...info }
   return {
+    rng: seed === undefined ? undefined : mulberry32(seed),
+    pickupGrid: seed !== undefined && mode === 'boss' ? map : undefined,
     mode, modeConfig, scenario, rulesVersion: 1, rulesDelta: [],
     hill: { active: mode === 'koth', x: WIDTH / 2, y: HEIGHT / 2, radius: modeConfig.hillRadius,
       ownerBotId: null, ownerTeam: null, contested: false, scores: Object.create(null),
@@ -62,7 +73,7 @@ export function walls(grid: Grid, p: Point, radius: number, resolve: boolean) {
 }
 
 // 直接落在鼠标位置。墙内或重叠时才找最近的空格。
-export function landing(w: World, point: Point, ignore?: Tank, radius = ignore?.radius ?? RADIUS) {
+export function landing(w: Pick<World, 'grid' | 'tanks'>, point: Point, ignore?: Tank, radius = ignore?.radius ?? RADIUS) {
   const target = { x: clamp(point.x, radius, WIDTH - radius), y: clamp(point.y, radius, HEIGHT - radius) }
   const free = (p: Point) => !w.tanks.some(t => t !== ignore && t.hp > 0 && distance(p, t) < radius + t.radius)
   if (!walls(w.grid, target, radius, false) && free(target)) return target
@@ -296,28 +307,50 @@ export function step(w: World, rules: SandboxRules, commands: Map<number, Comman
   if (w.zone.active) w.zone.radius = Math.max(physics.zoneMinRadius, w.zone.radius - DT * w.modeConfig.zoneShrinkRate)
   const alive = w.tanks.filter(t => t.hp > 0)
   for (const t of alive) drive(w, t, t.id === dragging ? {} : commands.get(t.id) ?? {}, rules)
+  // 所有推力都基于移动结束时的车位，三车相撞也不会先推先得。
+  const pushes: Point[] = []
   for (let i = 0; i < alive.length; i++) {
     const t = alive[i]
     for (let j = 0; j < i; j++) {
       const b = alive[j], d = distance(t, b)
-      if (t.hp <= 0 || b.hp <= 0 || d >= t.radius + b.radius) continue
+      if (d >= t.radius + b.radius) continue
       const force = (t.radius + b.radius - d) * physics.separation
-      const dx = d ? (t.x - b.x) / d * force : force, dy = d ? (t.y - b.y) / d * force : 0
-      shift(w, t, dx, dy)
-      shift(w, b, -dx, -dy)
+      const dx = d ? (t.x - b.x) / d * force : (t.id > b.id ? force : -force)
+      const dy = d ? (t.y - b.y) / d * force : 0
+      const aPush = pushes[i] ??= { x: 0, y: 0 }
+      const bPush = pushes[j] ??= { x: 0, y: 0 }
+      aPush.x += dx
+      aPush.y += dy
+      bPush.x -= dx
+      bPush.y -= dy
     }
-    w.pickups = w.pickups.filter(p => {
-      if (distance(t, p) > t.radius + physics.pickupRadius) return true
-      const before = t.hp
-      if (p.type === 'heal') t.hp = Math.min(t.maxHp, t.hp + t.maxHp * physics.healRatio)
-      if (p.type === 'rapid') t.rapid = physics.rapidDurationSec
-      if (p.type === 'shield') t.shield = true
-      w.observer?.pickup(t, p.type)
-      report(w, t.name + ' 拾取了' + itemNames[p.type], t.color)
-      w.effects.push({ tick: w.tick, x: t.x, y: t.y, kind: 'pickup', item: p.type, heal: t.hp - before })
-      return false
-    })
   }
+  pushes.forEach((push, i) => shift(w, alive[i], push.x, push.y))
+
+  w.pickups = w.pickups.filter(p => {
+    const candidates = []
+    let nearest = Infinity
+    for (const tank of alive) {
+      const d = distance(tank, p)
+      if (d > tank.radius + physics.pickupRadius) continue
+      candidates.push({ tank, d })
+      nearest = Math.min(nearest, d)
+    }
+    if (!candidates.length) return true
+    const tied = candidates.filter(c => c.d - nearest <= 1e-9).sort((a, b) => a.tank.id - b.tank.id)
+    const t = tied[w.tick % tied.length].tank
+    const before = t.hp
+    if (p.type === 'heal') {
+      const ratio = t.role === 'boss' ? (w.modeConfig.bossHealRatio ?? physics.healRatio) : physics.healRatio
+      t.hp = Math.min(t.maxHp, t.hp + t.maxHp * ratio)
+    }
+    if (p.type === 'rapid') t.rapid = physics.rapidDurationSec
+    if (p.type === 'shield') t.shield = true
+    w.observer?.pickup(t, p.type)
+    report(w, t.name + ' 拾取了' + itemNames[p.type], t.color)
+    w.effects.push({ tick: w.tick, x: t.x, y: t.y, kind: 'pickup', item: p.type, heal: t.hp - before })
+    return false
+  })
   if (w.zone.active) for (const t of alive) {
     if (t.hp > 0 && distance(w.zone, t) > w.zone.radius) hurt(w, t, w.modeConfig.zoneDamagePerSec * DT)
   }
@@ -325,22 +358,28 @@ export function step(w: World, rules: SandboxRules, commands: Map<number, Comman
   if (w.hill.active) updateHill(w, rules)
   w.tracks = w.tracks.filter(p => (w.tick - p.tick) * DT < 4.5)
   const pickupInterval = Math.max(1, Math.round(physics.pickupIntervalSec / DT))
-  if (rules.autoPickups && w.tick % pickupInterval === 0 && w.pickups.length < physics.maxPickups) {
+  if (rules.autoPickups && w.tick % pickupInterval === 0 && (w.pickupGrid || w.pickups.length < physics.maxPickups)) {
+    const rand = w.rng ?? Math.random
+    const terrain = w.pickupGrid ? { grid: w.pickupGrid, tanks: [] } : w
     const zone = w.zone
     let p: Point | undefined
     if (zone.active) {
       // 落点修正可能把道具移出圈，重试后仍无空位则跳过本次投放。
       for (let attempt = 0; attempt < 8; attempt++) {
-        const r = Math.sqrt(Math.random()) * Math.max(0, zone.radius - 20)
-        const angle = Math.random() * Math.PI * 2
-        const spot = landing(w, { x: zone.x + r * Math.cos(angle), y: zone.y + r * Math.sin(angle) })
+        const r = Math.sqrt(rand()) * Math.max(0, zone.radius - 20)
+        const angle = rand() * Math.PI * 2
+        const spot = landing(terrain, { x: zone.x + r * Math.cos(angle), y: zone.y + r * Math.sin(angle) })
         if (spot && distance(spot, zone) <= zone.radius) {
           p = spot
           break
         }
       }
-    } else p = landing(w, { x: Math.random() * WIDTH, y: Math.random() * HEIGHT })
-    if (p) dropItem(w, (['heal', 'rapid', 'shield'] as const)[Math.floor(Math.random() * 3)], p)
+    } else p = landing(terrain, { x: rand() * WIDTH, y: rand() * HEIGHT })
+    if (p) {
+      // 联赛泰坦局满额时替换最早的道具，保持各局投放时刻和随机序列一致。
+      if (w.pickups.length >= physics.maxPickups) w.pickups.shift()
+      dropItem(w, (['heal', 'rapid', 'shield'] as const)[Math.floor(rand() * 3)], p)
+    }
   }
 }
 

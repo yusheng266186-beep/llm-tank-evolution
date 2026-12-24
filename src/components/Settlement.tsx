@@ -335,7 +335,7 @@ export function SeasonPodium({ season }: { season: Season }) {
     const tier = tierOf({ matches, wins, kills, deaths, points, damage })
     return {
       id: bot.id, name: bot.name, color: bot.color,
-      points: Number(points.toFixed(2)), wins, kills, damage: Math.round(damage),
+      points: Number(points.toFixed(4)), wins, kills, damage: Math.round(damage),
       hitRate: pct(hits, shots), tier,
     }
   }).sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)

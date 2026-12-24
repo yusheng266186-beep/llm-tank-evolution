@@ -57,7 +57,7 @@ export const physics = {
 }
 export const modeDefaults = {
   bossHpMultiplier: 3.2, bossDamageMultiplier: 1.35, bossRadius: 24, bossShieldRegenSec: 14,
-  bossCooldownMultiplier: 0.6, bossSpeedMultiplier: 1.12,
+  bossCooldownMultiplier: 0.6, bossSpeedMultiplier: 1.12, bossHealRatio: .12,
   hillRadius: 92, hillShiftSec: 18, targetScore: 100, kothPointsPerSec: 10,
   ricochetDamageBonus: 0, zoneShrinkRate: 10, zoneDamagePerSec: 14, mudSpeedScale: tiles.mudSpeedScale,
 }
@@ -175,6 +175,9 @@ export interface State extends Environment {
 }
 export type Report = { tick: number; text: string; color?: string }
 export interface World extends Environment {
+  rng?: () => number
+  // 联赛泰坦局按初始地形修正空投，避免战车占位和砖墙破坏影响落点。
+  pickupGrid?: Grid
   // 无头联赛按事件采样，回调只在订阅时触发。
   observer?: {
     report(event: Report): void

@@ -6,11 +6,11 @@ import { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { emptyMap, makeMap, mapIndex, presets, randomMap, spawns, startPoint } from '../src/engine/maps'
-import { colors, defaults, DT, gameModes, HEIGHT, physics, TILE, WIDTH, tiles, type Bot, type Command } from '../src/engine/types'
+import { colors, defaults, DT, gameModes, HEIGHT, physics, RADIUS, startingItems, TILE, WIDTH, tiles, type Bot, type Command } from '../src/engine/types'
 import { addStartingItems, distance, getState, hillWon, makeWorld, outcome, paint, spawn, step, updateZone, walls } from '../src/engine/world'
 import { battleAudio } from '../src/renderer/canvas'
 import { frameAt, replayTerrain, replayWorld } from '../src/renderer/replay'
@@ -327,6 +327,190 @@ test('地图编号迁移、自由混战缩圈淘汰与实时砖墙耐久', () =>
   assert.equal(w.durability[9][15], 0)
 })
 
+test('推挤结束后按车心距离抢道具，同距按帧轮换且不依赖数组顺序', () => {
+  const w = makeWorld(blank())
+  const a = spawn(w, bots[0], defaults, { x: 200, y: 200 })!
+  const b = spawn(w, bots[1], defaults, { x: 240, y: 200 })!
+  function contest(x: number) {
+    a.shield = b.shield = false
+    w.pickups.push({ type: 'shield', x, y: 200 })
+    step(w, defaults, new Map())
+    assert.equal(w.pickups.length, 0)
+    return [a.shield, b.shield]
+  }
+  assert.deepEqual(contest(228), [false, true])
+  w.tanks.reverse()
+  assert.deepEqual(contest(220), [true, false])
+  assert.deepEqual(contest(220), [false, true])
+  assert.deepEqual(contest(220 + 1e-10), [true, false])
+  w.tanks.reverse()
+  b.x = 210
+  assert.deepEqual(contest(224), [false, true])
+  assert.ok(a.x < 194 && b.x > 224)
+})
+
+test('三车同时推挤使用同一组位置计算位移', () => {
+  const positions = (reverse: boolean) => {
+    const w = makeWorld(blank())
+    const cars = bots.slice(0, 3).map((bot, i) => spawn(w, bot, defaults, spawns[i])!)
+    cars.forEach((t, i) => Object.assign(t, { x: 200 + 20 * i, y: 200 }))
+    if (reverse) w.tanks.reverse()
+    step(w, defaults, new Map())
+    return cars.map(t => t.x)
+  }
+  assert.deepEqual(positions(false), positions(true))
+  assert.equal(positions(true)[1], 220)
+})
+
+test('泰坦维修包默认回复 12%，联军保持 40%，旧世界缺少比例时兼容原值', () => {
+  const w = makeWorld(blank(), 'boss', { bossHpMultiplier: 15 })
+  const boss = spawn(w, bots[0], defaults, spawns[0])!
+  const hunter = spawn(w, bots[1], defaults, spawns[1])!
+  const heal = () => {
+    for (const t of w.tanks) {
+      t.hp = 10
+      w.pickups.push({ type: 'heal', x: t.x, y: t.y })
+    }
+    step(w, defaults, new Map())
+    return [boss.hp, hunter.hp]
+  }
+  assert.deepEqual(heal(), [190, 50])
+  w.modeConfig.bossHealRatio = .2
+  assert.deepEqual(heal(), [310, 50])
+  delete (w.modeConfig as Partial<typeof w.modeConfig>).bossHealRatio
+  assert.deepEqual(heal(), [610, 50])
+  const brief = buildFeedbackPrompt({ ...config, mode: 'boss', modeConfig: { bossHpMultiplier: 15, bossHealRatio: .2 } }, bots[0], '', [])
+  assert.match(brief, /bossHealRatio.*20%（300 HP）.*40%（40 HP）/)
+})
+
+test('同种子泰坦空投的帧、类型和坐标独立于车位、拆墙与道具余量', () => {
+  for (const shrinking of [false, true]) {
+    const timeline = (seed: number, changed: boolean) => {
+      const rules = { ...defaults, shrinking }
+      const w = makeWorld(makeMap(1), 'boss', {}, {}, seed)
+      updateZone(w, rules)
+      addStartingItems(w)
+      if (changed) {
+        w.grid.forEach(row => row.fill(0))
+        spawn(w, bots[0], rules, { x: WIDTH / 2, y: HEIGHT / 2 })
+      }
+      const drops = []
+      for (let i = 1; i <= 10; i++) {
+        if (changed) w.pickups.length = 0
+        w.tick = i * 420 - 1
+        step(w, rules, new Map())
+        assert.equal(w.reports[0].tick, w.tick)
+        assert.ok(w.pickups.length <= physics.maxPickups)
+        drops.push([w.tick, w.pickups.at(-1)])
+      }
+      return drops
+    }
+    const first = timeline(0, false)
+    assert.deepEqual(timeline(0, false), first)
+    assert.deepEqual(timeline(0, true), first)
+    assert.notDeepEqual(timeline(1, false), first)
+  }
+  assert.equal(makeWorld(blank()).rng, undefined)
+})
+
+test('三车泰坦同图同空投，单局保留原始积分，实时、恢复与归档同按 4/3 折算', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-boss-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const competitors = config.competitors.slice(0, 3)
+  const settings: LeagueConfig = { ...config, competitors, mode: 'boss', matches: 4, mapIndices: [emptyMap, 0],
+    rules: { ...defaults, timeout: 250 }, maxTicks: 840 }
+  writeFileSync(join(root, 'config.json'), JSON.stringify(settings))
+  for (const bot of competitors) {
+    const path = join(root, 'competitors', bot.id)
+    mkdirSync(path, { recursive: true })
+    writeFileSync(join(path, 'bot.js'), 's=>({fire:s.self.role==="hunter"})')
+  }
+  const hub = new LiveHub()
+  const directory = join(root, 'seasons')
+  await runSeason({ season: 'scale', rounds: 1, mock: true, evalOnly: true }, directory, hub)
+  const folder = join(directory, 'scale')
+  const season: Season = JSON.parse(readFileSync(join(folder, 'season.json'), 'utf8'))
+  const round = season.rounds[0]
+  assert.deepEqual(round.mapIndices, [emptyMap])
+  assert.deepEqual(round.environmentDelta.find(d => d.key === 'mapIndices')?.to, [emptyMap])
+  assert.deepEqual([round.totalMatches, round.matches.length, hub.state.matches, round.pointScale], [3, 3, 3, 4 / 3])
+  const restored = new LiveHub()
+  const sequences = round.matches.map(m => {
+    restored.result(m, true, round)
+    const path = join(folder, round.folder, 'replays', 'match-' + String(m.matchIndex).padStart(2, '0') + '.json')
+    const replay: ReplayData = JSON.parse(readFileSync(path, 'utf8'))
+    assert.equal(replay.mapIndex, emptyMap)
+    assert.equal(replay.totalMatches, 3)
+    assert.deepEqual(replay.standings, m.standings)
+    assert.deepEqual(hub.state.replays[m.matchIndex - 1].standings, m.standings)
+    return replay.frames.filter(f => f.tick && f.tick % 420 === 0).map(f => [f.tick, f.pickups.at(-1)])
+  })
+  assert.equal(sequences[0].length, 2)
+  assert.deepEqual(sequences[1], sequences[0])
+  assert.deepEqual(sequences[2], sequences[0])
+  for (const m of round.metrics) {
+    assert.deepEqual([m.roleStats.bossMatches, m.roleStats.hunterMatches], [1, 2])
+    const rows = round.matches.map(match => match.standings.find(r => r.botId === m.botId)!)
+    const raw = rows.reduce((sum, r) => sum + r.points, 0)
+    assert.ok(raw > 0)
+    for (const row of rows) assert.equal(row.points, Number((row.damageDealt! / 100 * 2).toFixed(2)))
+    assert.equal(m.points, Number((raw * 4 / 3).toFixed(4)))
+    assert.equal(hub.state.standings.find(s => s.botId === m.botId)!.points, m.points)
+  }
+  assert.deepEqual(restored.state.standings, hub.state.standings)
+
+  // 后续 13 局逐局取整会有尾差，按整轮折算后应恰好增加 4 分。
+  for (let matchIndex = 1; matchIndex <= 13; matchIndex++) {
+    const match = round.matches[0]
+    restored.result({ ...match, matchIndex, standings: match.standings.map(row => ({ ...row, points: 1 })) },
+      true, { round: 2, pointScale: 4 / 13 })
+  }
+  for (const row of restored.state.standings) {
+    const first = round.metrics.find(m => m.botId === row.botId)!
+    assert.equal(row.points, Number((first.points + 4).toFixed(4)))
+  }
+})
+
+test('常规联赛逐局使用独立种子，同一轮重跑可复现随机地图和空投', async () => {
+  const settings = { ...config, matches: 2, mapIndices: [randomMap], maxTicks: 420, rules: { ...defaults, timeout: 250 } }
+  async function play() {
+    const results: Pick<ReplayFrame, 'pickups'>[] = []
+    const maps: ReplayData['initialGrid'][] = []
+    const r = await runRoundMatches(settings, bots.slice(0, 2), 2, data => {
+      results.push({ pickups: data.frames.at(-1)!.pickups })
+      assert.ok(spawns.every(p => !walls(data.initialGrid, p, RADIUS + 3, false)))
+      maps.push(data.initialGrid)
+    })
+    assert.equal(r.pointScale, undefined)
+    assert.notDeepEqual(results[0], results[1])
+    assert.notDeepEqual(maps[0], maps[1])
+    return { results, maps }
+  }
+  assert.deepEqual(await play(), await play())
+})
+
+test('13 个 Worker 每帧轮换起点、限制并发，所有同帧指令完整生效', async t => {
+  const run = WorkerRunner.prototype.run
+  let active = 0, peak = 0
+  const order: number[] = []
+  t.mock.method(WorkerRunner.prototype, 'run', async function(this: WorkerRunner, state: ReturnType<typeof getState>) {
+    order.push(state.self.id)
+    peak = Math.max(peak, ++active)
+    try { return await run.call(this, state) } finally { active-- }
+  })
+  const scripts = bots.map(bot => ({ ...bot, code: 's=>({say:s.self.id+"帧"+s.tick+"敌"+s.enemies.length})' }))
+  const data = await runRoundMatches({ ...config, matches: 1, maxTicks: 13, rules: { ...defaults, timeout: 250 } }, scripts, 1, replay => {
+    for (const f of replay.frames.slice(1)) {
+      const tick = f.tick - 1
+      assert.deepEqual(order.slice(tick * 13, f.tick * 13), bots.map((_, i) => (tick + i) % 13 + 1))
+      for (const tank of f.tanks) assert.equal(tank[12], tank[0] + '帧' + tick + '敌12')
+    }
+  })
+  assert.equal(peak, Math.max(1, Math.min(6, Math.floor(availableParallelism() / 2))))
+  assert.equal(order.length, 13 * 13)
+  assert.ok(data.metrics.every(m => !m.timeouts && !m.errors.length))
+})
+
 test('泰坦专属冷却与移速不影响联军，极速道具继续减半冷却', () => {
   const w = makeWorld(blank(), 'boss', { bossSpeedMultiplier: 1.25 })
   const boss = spawn(w, bots[0], defaults, { x: 200, y: 200 })!
@@ -416,11 +600,12 @@ test('泰坦护盾周期、独立碰撞半径、联军免友伤和全量感知',
 
 test('四车四局轮任泰坦，录像保留身份且旧格式仍可播放', async () => {
   const replays: ReplayData[] = []
-  const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 3 }, bots.slice(0, 4), 1, r => { replays.push(r) })
+  const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 3, competitors: config.competitors.slice(0, 4) },
+    bots.slice(0, 4), 1, r => { replays.push(r) })
   assert.equal(data.battleChatter.length, 4)
   for (const m of data.metrics) {
     assert.deepEqual([m.roleStats.bossMatches, m.roleStats.hunterMatches], [1, 3])
-    assert.equal(Object.keys(m.perMap).length, 4)
+    assert.deepEqual(Object.keys(m.perMap), [presets[0]])
     assert.equal(Object.keys(m.headToHead).length, 3)
   }
   for (const [i, r] of replays.entries()) {
@@ -879,13 +1064,11 @@ test('正式阵容精确匹配 13 款模型、涂装与四组 CLI 配额', () =>
 })
 
 test('五张固定地图与五种模式下 13 车原位出生，无卡墙、无重叠并持续交火', () => {
-  assert.equal(spawns.length, 14)
   for (let index = 0; index < randomMap; index++) {
     const grid = makeMap(index)
     for (const p of spawns) {
       assert.equal(grid[Math.floor(p.y / TILE)][Math.floor(p.x / TILE)], 0)
-      assert.equal(walls(grid, p, 24, false), false)
-      assert.ok(spawns.every(q => p === q || Math.hypot(p.x - q.x, p.y - q.y) >= 200))
+      assert.equal(walls(grid, p, RADIUS + 3, false), false)
     }
     for (const mode of Object.keys(gameModes) as (keyof typeof gameModes)[]) {
       const { rules, modeConfig } = modeSettings(mode, 1)
@@ -914,26 +1097,40 @@ test('五张固定地图与五种模式下 13 车原位出生，无卡墙、无�
   }
 })
 
-test('泰坦轮任一圈，各外围点各空一次，每辆联军车不重复出生点', () => {
+test('14 席中心对称、远离道具且半径均衡，常规模式完整轮转', () => {
+  assert.equal(spawns.length, 14)
+  const radii = spawns.map(p => distance(p, { x: WIDTH / 2, y: HEIGHT / 2 }))
+  assert.ok(Math.max(...radii) - Math.min(...radii) <= 120)
+  const items = [...startingItems('ffa'), ...startingItems('boss')]
+  for (const [i, p] of spawns.entries()) {
+    assert.deepEqual(spawns[i ^ 1], { x: WIDTH - p.x, y: HEIGHT - p.y })
+    assert.ok(items.every(item => distance(p, item) >= 100))
+    assert.ok(spawns.every((q, j) => i === j || distance(p, q) >= 120))
+    if (i < 12) assert.ok(spawns.slice(0, 12).some(q => q.x === WIDTH - p.x && q.y === p.y))
+  }
+  for (let count = 2; count <= spawns.length; count++) {
+    for (let i = 0; i < count; i++) {
+      const visits = Array.from({ length: count }, (_, n) => startPoint(i, count, n))
+      assert.equal(new Set(visits).size, count)
+      assert.ok(visits.every((p, j) => distance(p, visits[(j + 1) % count]) >= 250))
+    }
+  }
+})
+
+test('任意轮庄顺序都压紧联军席位并逐局轮转，13 车每局占满四向对称环', () => {
   for (const count of [2, 3, 4, 8, 12, 13]) {
     const seats = Array.from({ length: count }, (_, i) => i)
-    const visits = seats.map(() => new Set<number>())
-    const vacancies = seats.map(() => 0)
     for (const turn of seats) {
-      const occupied = new Set<number>()
-      for (const i of seats) {
-        const point = startPoint(i, count, turn + count, turn)
-        if (i === turn) continue
-        const slot = spawns.findIndex(p => p.x === point.x && p.y === point.y)
-        assert.ok(slot >= 0 && slot < count)
-        occupied.add(slot)
-        visits[i].add(slot)
+      const boss = count - 1 - turn
+      const match = turn + 17
+      assert.deepEqual(startPoint(boss, count, match, boss), { x: WIDTH / 2, y: HEIGHT / 2 })
+      const ring = seats.filter(i => i !== boss).map(i => startPoint(i, count, match, boss))
+      assert.deepEqual(new Set(ring), new Set(spawns.slice(0, count - 1)))
+      ring.forEach((p, i) => assert.equal(p, spawns[(i + match) % (count - 1)]))
+      if (count === 13) for (const right of [true, false]) for (const lower of [true, false]) {
+        assert.equal(ring.filter(p => (p.x > WIDTH / 2) === right && (p.y > HEIGHT / 2) === lower).length, 3)
       }
-      assert.equal(occupied.size, count - 1)
-      for (const i of seats) if (!occupied.has(i)) vacancies[i]++
     }
-    assert.ok(visits.every(v => v.size === count - 1))
-    assert.ok(vacancies.every(n => n === 1))
   }
 })
 
@@ -972,10 +1169,15 @@ test('13 车完整轮换与名次分、泰坦胜分、联军共享分', async ()
   assert.equal(result.winners.length, 12)
   assert.deepEqual(result.rows.map(r => r.points), [5, ...Array(11).fill(4), 0])
   const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 6, matches: 1 }, bots, 13, replay => {
-    assert.equal(replay.bots[12].role, 'boss')
+    assert.equal(replay.bots[(12 + replay.matchIndex - 1) % 13].role, 'boss')
+    assert.equal(replay.totalMatches, 13)
+    assert.equal(replay.mapIndex, 0)
     assert.equal(replay.frames[0].tanks.length, 13)
   })
   assert.equal(data.metrics.length, 13)
+  assert.equal(data.matches.length, 13)
+  assert.equal(data.pointScale, 1 / 13)
+  assert.ok(data.metrics.every(m => m.roleStats.bossMatches === 1 && m.roleStats.hunterMatches === 12))
 })
 
 test('13 车模拟赛完成一轮两局与终局验证，全员编译通过且无回退和脚本错误', async t => {
@@ -1181,7 +1383,7 @@ test('混合赛程两次中断后 CLI --resume 恢复局次、选手与终局，
   assert.ok(done.rounds[2].environmentDelta.some(d => d.key === 'mode' && d.from === 'ffa' && d.to === 'ricochet'))
   assert.equal(done.rounds[2].iterations.length, 3)
   assert.equal(new Set(done.rounds[2].lounge.map(m => m.botId)).size, 3)
-  assert.ok(done.rounds.slice(1).every(r => r.matches.length === 2))
+  assert.deepEqual(done.rounds.slice(1).map(r => r.matches.length), [2, 2, 3])
   assert.deepEqual(done.rounds[2].metrics, battles.metrics)
   assert.deepEqual(files.map(saved), archived)
   assert.match(read('verification/round-summary.md'), /"key": "mode"/)
@@ -1341,8 +1543,9 @@ test('起跑、跨模式和终局简报只预告下一轮环境，逐局列图�
     assert.ok(brief.includes('赛前规则简报 · 第 ' + round + ' 轮'))
     assert.equal(brief.includes('终局验证'), round === 5)
     assert.ok(brief.includes('下一轮模式 ' + next.mode))
-    assert.match(brief, /共 4 局，每局上限 5400 帧（90 秒）/)
+    assert.ok(brief.includes(`共 ${round === 3 ? 13 : 4} 局，每局上限 5400 帧（90 秒）`))
     if (round === 2) assert.match(brief, /第 1 局「折射密室」.*第 2 局「砖墙迷宫」.*第 3 局「十字要塞」.*第 4 局「折射密室」/)
+    else if (round === 3) assert.ok(brief.includes('全轮锁定「砖墙迷宫」(#1)'))
     else assert.match(brief, /第 1 局「砖墙迷宫」.*第 2 局「十字要塞」.*第 3 局「空旷狙击场」.*第 4 局「砖墙迷宫」/)
     assert.match(brief, /\(560, 360\).*665.7px.*shrinking=true.*第 1 帧（开局 0 秒）.*7 px\/s.*87.2 秒.*55px.*2.8 秒.*55.0px.*11 点\/秒.*无视护盾/)
     assert.ok(brief.includes(next.mode === 'boss' ? '维修包 (560, 220)' : '维修包 (560, 360)'))
@@ -1350,7 +1553,11 @@ test('起跑、跨模式和终局简报只预告下一轮环境，逐局列图�
     assert.match(brief, /基础参数.*车速.*弹速.*冷却.*伤害/)
     assert.match(brief, /胜负与计分/)
     if (round === 2) assert.match(brief, /最多反弹 3 次[\s\S]*35%/)
-    if (round === 3) assert.match(brief, /当前总榜前 4 名轮流担任泰坦.*免友伤[\s\S]*共享胜利/)
+    if (round === 3) {
+      assert.match(brief, /全员 13 车.*每人担任 1 次泰坦.*12 局担任联军.*共享同一空投随机序列.*免友伤[\s\S]*共享胜利/)
+      assert.ok(brief.includes('×(4/13)'))
+      assert.ok(brief.includes('12%（38.4 HP）'))
+    }
     if (round === 4) assert.match(brief, /狂暴连射[\s\S]*冷却 0.23s/)
     if (round === 6) assert.doesNotMatch(brief, /→ "ffa"|狂暴连射/)
     for (const d of next.environmentDelta) {
@@ -1399,7 +1606,7 @@ test('音效仅播放连续跨过的事件，静默定位、回跳、重绘和�
   assert.deepEqual(played, [1, 4, 7, 1, 1, 4])
 })
 
-test('LiveHub 四局连发按落盘顺序入队，重复局不重复加分，重连快照包含终局', async t => {
+test('LiveHub 常规四局、泰坦两局连发按落盘顺序入队，重复局不重复加分，重连快照包含终局', async t => {
   const root = mkdtempSync(join(tmpdir(), 'league-queue-'))
   t.after(() => rmSync(root, { recursive: true }))
   const directory = join(root, 'seasons')
@@ -1417,13 +1624,14 @@ test('LiveHub 四局连发按落盘顺序入队，重复局不重复加分，重
   await runSeason({ season: 'queue', rounds: 1, schedule: ['ffa', 'boss'], mock: true, fastMock: true, evalOnly: false }, directory, hub)
   const matches = packets.filter(e => e.startsWith('event: match')).map(s => JSON.parse(s.split('data: ')[1]))
   assert.deepEqual(matches.map(m => m.replay), hub.state.replays)
-  assert.deepEqual(hub.state.replays.map(m => m.matchIndex), [1, 2, 3, 4, 1, 2, 3, 4])
-  assert.ok(hub.state.replays.every(m => m.totalMatches === 4 && (m.folder === 'verification') === (m.mode === 'boss')))
+  assert.deepEqual(hub.state.replays.map(m => m.matchIndex), [1, 2, 3, 4, 1, 2])
+  assert.equal(hub.state.matches, 2)
+  assert.ok(hub.state.replays.every(m => m.totalMatches === (m.mode === 'boss' ? 2 : 4) && (m.folder === 'verification') === (m.mode === 'boss')))
   hub.result(matches[0].match, true, matches[0].replay)
   connect()
   const restored = JSON.parse(packets.at(-1)!.split('data: ')[1])
   assert.deepEqual(restored.replays, matches.map(m => m.replay))
-  assert.ok(hub.state.standings.every(s => s.matches === 8))
+  assert.ok(hub.state.standings.every(s => s.matches === 6))
   await hub.start('next', 'ffa', 1, 4, async () => {
     assert.deepEqual(hub.state.replays, [])
     assert.deepEqual(hub.state.standings, [])

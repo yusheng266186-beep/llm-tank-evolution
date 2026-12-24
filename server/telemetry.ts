@@ -225,7 +225,7 @@ export class Telemetry {
     for (const error of runner.errors) stats.errors.add(error)
   }
 
-  summarize(matches: number) {
+  summarize(matches: number, pointScale = 1) {
     const metrics: Metrics[] = []
     const deathMoments: Record<string, DeathMoment[]> = Object.create(null)
     for (const s of this.totals.values()) {
@@ -242,7 +242,7 @@ export class Telemetry {
         honors: [...s.honors, ...(!s.deaths && matches ? ['零阵亡完赛'] : [])],
         perMap, headToHead: s.headToHead, roleStats: s.roleStats, hillScore: roundTo(s.hillScore), hillSec: roundTo(s.hillTicks * DT),
         ricochetHits: s.ricochetHits, ricochetDamage: roundTo(s.ricochetDamage),
-        botId: s.botId, rank: 0, wins: s.wins, points: roundTo(s.points, 4), kills: s.kills, deaths: s.deaths,
+        botId: s.botId, rank: 0, wins: s.wins, points: roundTo(s.points * pointScale, 4), kills: s.kills, deaths: s.deaths,
         avgSurvivalSec: roundTo(s.ticks * DT / matches), shotsFired: s.shotsFired, shotsHit: s.shotsHit,
         hitRate: roundTo(s.shotsHit / (s.shotsFired || 1), 4), damageDealt: roundTo(s.damageDealt),
         damageTaken: roundTo(s.damageTaken), bricksBroken: s.bricksBroken, pickups: s.pickups,
@@ -283,13 +283,16 @@ export function roundEnvironment(config: LeagueConfig, round: number, previous?:
   const settings = (n: number) => {
     const mode = config.schedule?.[Math.max(0, n - 1)] ?? config.schedule?.at(-1) ?? config.mode ?? 'ffa'
     const maps = config.mapIndices
-    const mapIndices = mode === 'ricochet' && maps.length >= 2 && maps.includes(2) && !maps.includes(4)
-      ? [4, ...maps.filter(i => i !== 2)] : [...maps]
+    const totalMatches = mode === 'boss' && config.competitors.length > 1 ? config.competitors.length : config.matches
+    const mapIndices = mode === 'boss' ? [maps[0]]
+      : mode === 'ricochet' && maps.length >= 2 && maps.includes(2) && !maps.includes(4)
+        ? [4, ...maps.filter(i => i !== 2)] : [...maps]
     return { ...modeSettings(mode, n, config.rules, config.modeConfig, config.ruleOverrides, config.modeOverrides),
-      mapIndices, maxTicks: config.maxTicks, totalMatches: config.matches }
+      mapIndices, maxTicks: config.maxTicks, totalMatches,
+      ...(totalMatches !== config.matches && { pointScale: config.matches / totalMatches }) }
   }
   const current = settings(round)
-  const prior = previous ?? (round > 1 ? settings(round - 1) : { ...current, mapIndices: config.mapIndices })
+  const prior = previous ?? (round > 1 ? settings(round - 1) : { ...current, mapIndices: config.mapIndices, totalMatches: config.matches })
   const environmentDelta = changes(values(prior), values(current))
   const version = previous?.rulesVersion ?? (current.mode === 'mutator' && round > 1 ? round - 1 : 1)
   return { ...current, environmentDelta, rulesVersion: version + Number(!!environmentDelta.length) }
@@ -306,17 +309,29 @@ export function rivalFacts(m: Metrics) {
 
 function upcomingBriefing(nextRound: number, next: RoundEnvironment, final: boolean) {
   const { mode, modeConfig: m, rules: r, mapIndices, maxTicks, totalMatches, mutatorName, mutatorSummary, environmentDelta } = next
-  const maps = Array.from({ length: totalMatches }, (_, i) => {
-    const index = mapIndices[i % mapIndices.length]
-    return `第 ${i + 1} 局「${presets[index]}」(#${index})`
-  })
+  const maps = mode === 'boss' ? `全轮锁定「${presets[mapIndices[0]]}」(#${mapIndices[0]})`
+    : Array.from({ length: totalMatches }, (_, i) => {
+      const index = mapIndices[i % mapIndices.length]
+      return `第 ${i + 1} 局「${presets[index]}」(#${index})`
+    }).join(' → ')
   const lines = [
     `## 赛前规则简报 · 第 ${nextRound} 轮${final ? '（终局验证）' : ''}`,
     `下一轮模式 ${mode} · ${gameModes[mode].name}，共 ${totalMatches} 局，每局上限 ${maxTicks} 帧（${roundTo(maxTicks * DT, 4)} 秒）。`,
-    `逐局地图顺序　${maps.join(' → ')}`,
+    `逐局地图顺序　${maps}`,
   ]
   if (mode === 'mutator') lines.push(`本轮突变「${mutatorName}」${mutatorSummary}`)
-  if (mode === 'boss') lines.push(`每局由当前总榜前 ${totalMatches} 名轮流担任泰坦，其余车组成联军，联军免友伤。泰坦（role=team="boss"）从场心出发，生命 ${roundTo(r.maxHp * m.bossHpMultiplier)}，伤害 ${roundTo(r.damage * m.bossDamageMultiplier)}，射击冷却 ${roundTo(r.cooldown * (m.bossCooldownMultiplier ?? 1), 2)} 秒，移速 ${roundTo(r.tankSpeed * (m.bossSpeedMultiplier ?? 1))} px/s，半径 ${m.bossRadius}px，开局带盾，每 ${m.bossShieldRegenSec} 秒补盾。联军身份为 role="hunter", team="hunters"。`)
+  if (mode === 'boss') {
+    const hp = r.maxHp * m.bossHpMultiplier
+    const ratio = m.bossHealRatio ?? physics.healRatio
+    const base = Math.round(totalMatches * (next.pointScale ?? 1))
+    lines.push(
+      `全员 ${totalMatches} 车轮庄，每人担任 1 次泰坦，其余 ${totalMatches - 1} 局担任联军。全轮共享同一空投随机序列，联军免友伤（role="hunter", team="hunters"）。`,
+      `泰坦（role=team="boss"）从场心出发，生命 ${roundTo(hp)}，伤害 ${roundTo(r.damage * m.bossDamageMultiplier)}，射击冷却 ${roundTo(r.cooldown * (m.bossCooldownMultiplier ?? 1), 2)} 秒，移速 ${roundTo(r.tankSpeed * (m.bossSpeedMultiplier ?? 1))} px/s，半径 ${m.bossRadius}px，开局带盾，每 ${m.bossShieldRegenSec} 秒补盾。`,
+      `泰坦拾取维修包按 bossHealRatio 回复最大生命的 ${percent(ratio)}（${roundTo(hp * ratio)} HP），联军回复 ${percent(physics.healRatio)}（${roundTo(r.maxHp * physics.healRatio)} HP）。`,
+      `单局保留原始积分，轮次总分按 ×(${base}/${totalMatches})（基础局数/实际局数）等权折算计入赛季总榜。`,
+    )
+    if (r.autoPickups) lines.push('空投按初始地形确定落点，道具满额时替换最早投放的一个。')
+  }
   if (mode === 'koth') lines.push(`据点初始在场心，半径 ${m.hillRadius}px，每 ${m.hillShiftSec} 秒转移。车心独占每秒 +${m.kothPointsPerSec} 分，争夺停分，目标 ${m.targetScore} 分。`)
   lines.push(
     `基础参数　生命 ${r.maxHp}，车速 ${r.tankSpeed} px/s，弹速 ${r.bulletSpeed} px/s，冷却 ${r.cooldown}s，单发伤害 ${r.damage}，最多反弹 ${r.bounces} 次，视野 ${r.vision ? r.vision + 'px' : '全图'}，泥地移速 ×${m.mudSpeedScale}，控制器单帧限时 ${r.timeout}ms。`,
