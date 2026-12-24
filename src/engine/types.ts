@@ -65,7 +65,7 @@ export const gameModes: Record<GameMode, {
   name: string; description: string; modeConfig: ModeConfig; rules: Partial<SandboxRules>
 }> = {
   ffa: { name: '自由混战', description: '各自为战，留意缩圈，生存至最后。', modeConfig: { ...modeDefaults }, rules: {} },
-  boss: { name: '一对多·泰坦讨伐', description: '泰坦以重甲和周期护盾迎战联军，联军免友伤，共享胜利。',
+  boss: { name: '一对多·泰坦讨伐', description: '泰坦以重甲和周期护盾迎战联军，联军免友伤，有伤害或击杀的成员共享胜利。',
     modeConfig: { ...modeDefaults }, rules: { friendlyFire: false } },
   koth: { name: '山丘之王·据点争夺', description: '独占转移中的据点得分，争夺时停分，达标即胜。',
     modeConfig: { ...modeDefaults }, rules: {} },

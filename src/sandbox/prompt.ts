@@ -1,11 +1,13 @@
 import { DT, HEIGHT, WIDTH, modeDefaults, physics, startingItems, type GameMode, type ModeConfig } from '../engine/types'
 import {
-  bossWinPoints, damagePointsPer100, hunterSurviveBonus, hunterWinPoints, killPoints, noWinnerTopPoints, placementLadder,
+  bossDamagePointsPer100, bossKillPoints, bossWinPoints, damagePointsPer100, hillPointsPer25,
+  hunterDamagePointsPer100, hunterKillPoints, hunterSurviveBonus, hunterWinPoints, killPoints, noWinnerTopPoints, placementLadder,
 } from '../engine/world'
 
-const combatPoints = `每击杀 +${killPoints} 分，每造成 100 点有效伤害 +${damagePointsPer100} 分（仅计炮弹对敌方的实际扣血）。`
-export const rankPoints = `吃鸡第 1 名 ${placementLadder[0]} 分（超时无胜者首名 ${noWinnerTopPoints} 分），第 2～8 名依次 ${placementLadder.slice(1).join('/')} 分，第 9 名起及多车局末名 0 分，并列平分所占名次分（并列首名或全灭时首位按 ${noWinnerTopPoints} 分计）。${combatPoints}`
-export const bossWin = `${combatPoints}泰坦清场胜另加 ${bossWinPoints} 分。联军击毁泰坦全员共享胜利，各加 ${hunterWinPoints} 分，存活者再加 ${hunterSurviveBonus} 分。超时双方仍在或同时全灭为平局，只算击杀与伤害分。`
+const combatPoints = `每击杀 +${killPoints} 分，标准 100 血下每造成 100 点有效伤害 +${damagePointsPer100} 分。基础生命值调整后，每造成 1 倍 rules.maxHp 有效伤害 +${damagePointsPer100} 分。有效伤害仅计炮弹对敌方的实际扣血。`
+export const rankPoints = `吃鸡第 1 名 ${placementLadder[0]} 分（超时无胜者首名 ${noWinnerTopPoints} 分），第 2～8 名依次 ${placementLadder.slice(1).join('/')} 分，第 9 名起及多车局末名 0 分，并列平分所占名次分（并列首名或无胜者时首位按 ${noWinnerTopPoints} 分计）。${combatPoints}`
+export const hillPoints = `先达目标分或提前清场成为唯一存活方即胜。未达标清场时胜者排首位，否则据点分唯一领先者胜，最高分并列则平局。其余名次依次比据点分、存活、击杀、血量。沿用常规名次与战斗计分，额外每 25 点据点分 +${hillPointsPer25} 分，按比例计算。`
+export const bossWin = `泰坦每击杀 +${bossKillPoints} 分，每造成 100 点有效伤害 +${bossDamagePointsPer100} 分，清场胜另加 +${bossWinPoints} 分。联军击毁泰坦的最后一击 +${hunterKillPoints} 分，对泰坦每造成 100 点有效伤害 +${hunterDamagePointsPer100} 分。泰坦被击毁时，造成过有效伤害或完成击杀的联军共享胜利，各加 +${hunterWinPoints} 分，存活者再加 +${hunterSurviveBonus} 分。0 伤害且无击杀者不享胜利与加分。超时双方仍在或同归于尽为平局，只算击杀与伤害分。`
 
 export const template = `function think(state, memory) {
   const { self, enemies, tick } = state
@@ -53,7 +55,8 @@ bullets[] 含 x,y,vx,vy,owner(车id),botId,team,bounces(已反弹次数),maxBoun
 zone{active,x,y,radius} 给出当前安全区。hill{active,x,y,radius,ownerBotId,ownerTeam,contested,scores(按botId),targetScore,nextShiftTick} 给出据点状态。
 rules 有 maxHp,tankSpeed,bulletSpeed,cooldown,damage,bounces,shrinking,vision(0全图),autoPickups,friendlyFire(同模型友伤),timeout(单帧毫秒)。
 mode 和 modeConfig 决定专属机制。constants 含固定物理常量（如 maxPickups=${physics.maxPickups}）和 modeConfig 全部字段。默认 zoneShrinkRate=${modeDefaults.zoneShrinkRate}、zoneDamagePerSec=${modeDefaults.zoneDamagePerSec}，以当局配置为准。
-ffa、ricochet、mutator 仅清场成为唯一存活方才记 1 胜。超时多方存活或全灭均平局，无人加胜场。koth 达标或提前清场获胜，限时据点分唯一领先者胜。上述模式${rankPoints}
+ffa、ricochet、mutator 仅清场成为唯一存活方才记 1 胜。超时多方存活或全灭均平局，无人加胜场。${rankPoints}
+koth ${hillPoints}
 boss ${bossWin}
 每帧检查 rulesVersion。rulesDelta 是最近一次变化的 [{key,from,to}]。首帧和版本变化时根据实际 rules、constants、modeConfig 与地形重新计算射程、提前量、避险和占点时机，清除过期路径。以当帧值为准。
 返回 {move,turn,aimAngle,fire,say}。move 前进/负值倒车，turn 底盘转向，均为 [-1,1]。aimAngle 是炮塔世界角，也可省略它改用 turretTurn ∈ [-1,1]。fire 为布尔值，say 可选，限24字。
@@ -63,7 +66,7 @@ export const prompt = `为 2D 坦克混战写一个 JavaScript 控制器，只�
 ${controllerSpec}
 ${zoneBrief(modeDefaults)}shrinking=false 时不缩圈，也没有圈伤。
 rules.autoPickups=true 时，${pickupBrief()}自绘地图上落点被墙挡住时跳过该道具。
-ffa 自由混战各自为战。boss 泰坦 team=boss，默认血量×3.2、伤害×1.35、半径24，开局有盾并每14秒补盾。联军 role=hunter,team=hunters，免友伤，击毁泰坦共享胜利。koth 山丘之王，车心独占据点每秒默认10分，多方争夺停分，达100即胜，限时据点分并列第一则平局。ricochet 弹射暗室，默认3次反弹，伤害=基础伤害×(1+bounces×ricochetDamageBonus)，默认加成0.35。mutator 每轮按预设改变参数。
+ffa 自由混战各自为战。boss 泰坦 team=boss，默认血量×3.2、伤害×1.35、半径24，开局有盾并每14秒补盾。联军 role=hunter,team=hunters，免友伤，击毁泰坦时有伤害或击杀的联军共享胜利。koth 山丘之王，车心独占据点每秒默认10分，多方争夺停分，达100即胜，限时据点分并列第一则平局。ricochet 弹射暗室，默认3次反弹，伤害=基础伤害×(1+bounces×ricochetDamageBonus)，默认加成0.35。mutator 每轮按预设改变参数。
 constants 默认值 ${JSON.stringify({...physics, ...modeDefaults})}
 参考模板如下：
 ${template}`

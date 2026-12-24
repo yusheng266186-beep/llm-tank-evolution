@@ -18,8 +18,8 @@ function frame(w: World, tileDiffs: TileDiff[]): ReplayFrame {
 }
 
 export function standings(w: World, survival: (t: Tank) => number, rules?: SandboxRules, damageDealt?: (t: Tank) => number) {
-  const result = outcome(w, survival, rules)
-  const rows = placements(w, result, damageDealt).map(({ tank: t, rank, points }) => ({
+  const result = outcome(w, survival, rules, damageDealt)
+  const rows = placements(w, result, damageDealt, rules).map(({ tank: t, rank, points }) => ({
     botId: t.botId, rank, points, role: t.role, team: t.team, hillScore: roundTo(t.hillScore),
     kills: t.kills, damageDealt: roundTo(damageDealt?.(t) ?? 0), hp: roundTo(t.hp), survivalTicks: survival(t),
   }))

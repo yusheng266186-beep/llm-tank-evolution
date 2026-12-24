@@ -373,25 +373,28 @@ export function hillWon(w: World) {
   return w.hill.active && w.tanks.some(t => t.hillScore >= w.hill.targetScore)
 }
 
-// 网页和联赛共用胜负顺序。联军全员共享胜场，限时双方仍在则平局。
-export function outcome(w: World, survival: (t: Tank) => number = () => 0, rules?: SandboxRules) {
+// 网页和联赛共用胜负顺序。没有伤害记录时保留联军全员共享胜场的旧行为。
+export function outcome(w: World, survival: (t: Tank) => number = () => 0, rules?: SandboxRules,
+  damageDealt?: (tank: Tank) => number) {
   const live = w.tanks.filter(t => t.hp > 0)
   const boss = w.mode === 'boss'
-  const byScore = w.hill.active && (hillWon(w) || (w.scenario.maxTicks > 0 && w.tick >= w.scenario.maxTicks))
   const teams = rules ? teamCount(w, rules, live) : new Set(live.map(t => t.team)).size
   const winningTeam = teams === 1 ? live[0].team : null
+  const hillClear = w.mode === 'koth' && winningTeam !== null && !hillWon(w)
+  let winners = winningTeam !== null ? live : []
+  if (boss) winners = w.tanks.filter(t => t.team === winningTeam
+    && (winningTeam !== 'hunters' || !damageDealt || damageDealt(t) > 0 || t.kills > 0))
   const compare = (a: Tank, b: Tank) => {
     const alive = Number(b.hp > 0) - Number(a.hp > 0)
     const strength = b.kills - a.kills || b.hp - a.hp
-    if (boss) return Number(b.team === winningTeam) - Number(a.team === winningTeam)
+    if (boss) return Number(winners.includes(b)) - Number(winners.includes(a))
+      || (damageDealt && (b.kills - a.kills || damageDealt(b) - damageDealt(a)))
       || alive || strength || survival(b) - survival(a)
-    if (byScore) return b.hillScore - a.hillScore || alive || strength
+    if (w.mode === 'koth') return (hillClear && alive) || b.hillScore - a.hillScore || alive || strength
     return alive || (a.hp ? strength : survival(b) - survival(a))
   }
   const sorted = [...w.tanks].sort(compare)
-  let winners = live.length && teams === 1 ? live : []
-  if (boss) winners = w.tanks.filter(t => t.team === winningTeam)
-  else if (byScore) {
+  if (w.mode === 'koth' && !hillClear) {
     const first = sorted[0]
     const tie = sorted.some(t => t.botId !== first.botId && t.hillScore === first.hillScore)
     winners = first && !tie ? [first] : []
@@ -403,12 +406,18 @@ export const placementLadder = [12, 8, 6, 4, 3, 2, 1, 1] as const
 export const noWinnerTopPoints = 9
 export const killPoints = 3
 export const damagePointsPer100 = 1
+export const bossKillPoints = 1
+export const bossDamagePointsPer100 = 0.5
 export const bossWinPoints = 12
+export const hunterKillPoints = 3
+export const hunterDamagePointsPer100 = 2
 export const hunterWinPoints = 4
-export const hunterSurviveBonus = 2
+export const hunterSurviveBonus = 1
+export const hillPointsPer25 = 1
 
 export function placements(w: World, { sorted, compare, winners }: ReturnType<typeof outcome>,
-  damageDealt?: (tank: Tank) => number) {
+  damageDealt?: (tank: Tank) => number, rules?: SandboxRules) {
+  const hpUnit = Math.max(1, rules?.maxHp ?? 100)
   const rows: { tank: Tank; rank: number; points: number }[] = []
   for (let i = 0; i < sorted.length;) {
     let end = i + 1
@@ -423,12 +432,19 @@ export function placements(w: World, { sorted, compare, winners }: ReturnType<ty
       }
     }
     for (const tank of sorted.slice(i, end)) {
-      let bonus = pool / (end - i)
-      if (w.mode === 'boss' && winners.includes(tank)) {
-        bonus = tank.role === 'boss' ? bossWinPoints : hunterWinPoints + (tank.hp > 0 ? hunterSurviveBonus : 0)
-      }
       const damage = Math.max(0, damageDealt?.(tank) ?? 0)
-      const raw = bonus + tank.kills * killPoints + damage / 100 * damagePointsPer100
+      let raw: number
+      if (w.mode !== 'boss') {
+        raw = pool / (end - i) + tank.kills * killPoints + damage / hpUnit * damagePointsPer100
+        if (w.mode === 'koth') raw += tank.hillScore / 25 * hillPointsPer25
+      } else if (tank.role === 'boss') {
+        const bonus = winners.includes(tank) ? bossWinPoints : 0
+        raw = bonus + tank.kills * bossKillPoints + damage / 100 * bossDamagePointsPer100
+      } else {
+        const active = !damageDealt || damage > 0 || tank.kills > 0
+        const bonus = winners.includes(tank) && active ? hunterWinPoints + (tank.hp > 0 ? hunterSurviveBonus : 0) : 0
+        raw = bonus + tank.kills * hunterKillPoints + damage / 100 * hunterDamagePointsPer100
+      }
       rows.push({ tank, rank: i + 1, points: Number(raw.toFixed(2)) })
     }
     i = end

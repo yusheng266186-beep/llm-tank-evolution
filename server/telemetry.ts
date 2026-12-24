@@ -3,7 +3,7 @@ import { changes, modeSettings } from '../src/engine/modes'
 import { presets } from '../src/engine/maps'
 import { distance, solid, walls } from '../src/engine/world'
 import { charter } from './charter'
-import { bossWin, controllerSpec, pickupBrief, rankPoints, zoneBrief } from '../src/sandbox/prompt'
+import { bossWin, controllerSpec, hillPoints, pickupBrief, rankPoints, zoneBrief } from '../src/sandbox/prompt'
 import type { BattleChatter, DeathMoment, LeagueConfig, Metrics, RoundEnvironment, RoundSummary, RoundTelemetry, Snapshot } from './types'
 import type { WorkerRunner } from './workerPool'
 
@@ -263,8 +263,7 @@ export class Telemetry {
 }
 
 const regularWin = '仅清场成为唯一存活者记 1 胜。超时多车存活或全灭均为平局，本局无胜者，无人加胜场。存活车优先，依次比击杀、剩余血量，阵亡车按存活时长排序。'
-const hillWin = '先达目标分或提前淘汰所有对手即胜。限时据点分唯一领先者胜，最高分并列则平局。名次依次比据点分、存活、击杀、血量。'
-export const scoring = `常规模式${regularWin}${rankPoints}山丘之王${hillWin}沿用常规模式计分。泰坦讨伐${bossWin}`
+export const scoring = `常规模式${regularWin}${rankPoints}山丘之王${hillPoints}泰坦讨伐${bossWin}`
 export const percent = (n: number) => roundTo(n * 100) + '%'
 
 export function trend(m: Metrics, previous?: Metrics) {
@@ -325,7 +324,7 @@ function upcomingBriefing(nextRound: number, next: RoundEnvironment, final: bool
       ? [`钢墙和边界反弹，每次增加基础伤害的 ${percent(m.ricochetDamageBonus)}，伤害 = 基础伤害 × (1 + 已反弹次数 × ${m.ricochetDamageBonus})。`] : []),
     r.shrinking ? zoneBrief(m, maxTicks) : 'shrinking=false，本轮不缩圈，全图无圈伤。',
     r.autoPickups ? pickupBrief(mode) : 'autoPickups=false，本轮没有初始道具，也不补刷。',
-    '胜负与计分　' + (mode === 'boss' ? bossWin : (mode === 'koth' ? hillWin : regularWin) + rankPoints),
+    '胜负与计分　' + (mode === 'boss' ? bossWin : (mode === 'koth' ? hillPoints : regularWin) + rankPoints),
     `rulesVersion ${next.rulesVersion}`,
     ...(!environmentDelta.length ? [nextRound === 1 ? '首轮起跑。' : '下一轮规则参数与刚结束的比赛一致。']
       : ['环境与参数变更（刚结束的比赛 → 下一轮）', ...environmentDelta.map(d =>

@@ -368,7 +368,7 @@ test('泰坦护盾周期、独立碰撞半径、联军免友伤和全量感知',
   boss.hp = 0
   assert.deepEqual(outcome(w).winners, [a, b])
   a.kills = 1
-  assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [9, 4, 0])
+  assert.deepEqual(standings(w, () => 0).rows.map(r => r.points), [8, 4, 0])
   boss.hp = 1
   a.hp = 0
   assert.deepEqual(outcome(w).winners, [boss])
@@ -396,6 +396,24 @@ test('四车四局轮任泰坦，录像保留身份且旧格式仍可播放', as
   assert.deepEqual([tank.team, tank.radius, tank.role], [tank.botId, 18, 'normal'])
 })
 
+test('山丘未达标清场时唯一存活方优先，达标或全灭时按据点分判胜', () => {
+  const w = makeWorld(blank(), 'koth')
+  const a = spawn(w, bots[0], defaults, spawns[0])!
+  const b = spawn(w, bots[1], defaults, spawns[1])!
+  a.hillScore = 75
+  a.hp = 0
+  b.hillScore = 25
+  const clear = standings(w, () => 0, defaults)
+  assert.deepEqual(clear.winners, [b])
+  assert.deepEqual(clear.rows.map(r => [r.botId, r.points]), [[b.botId, 13], [a.botId, 3]])
+  b.hp = 0
+  assert.deepEqual(outcome(w).winners, [a])
+  b.hp = 10
+  a.hillScore = 100
+  assert.deepEqual(outcome(w).winners, [a])
+  assert.equal(standings(w, () => 0).rows[0].points, 16)
+})
+
 test('山丘独占、争夺停分、转移、限时排序和达标提前结算', async () => {
   const w = makeWorld(blank(), 'koth', { hillShiftSec: 2 }, { maxTicks: 120 })
   const a = spawn(w, bots[0], defaults, w.hill)!
@@ -414,13 +432,12 @@ test('山丘独占、争夺停分、转移、限时排序和达标提前结算',
   step(w, defaults, new Map())
   assert.notEqual(w.hill.x, a.x)
   assert.equal(w.hill.nextShiftTick, 240)
-  a.hp = 0
   b.kills = 3
   assert.deepEqual(outcome(w).winners, [a])
-  assert.equal(standings(w, () => 0).rows[0].points, 12)
+  assert.equal(standings(w, () => 0).rows[0].points, 12.4)
   b.hillScore = a.hillScore
   assert.deepEqual(outcome(w).winners, [])
-  assert.equal(standings(w, () => 0).rows[0].points, 9 + 3 * b.kills)
+  assert.equal(standings(w, () => 0).rows[0].points, 9.4 + 3 * b.kills)
   const data = await runRoundMatches({ ...config, mode: 'koth', matches: 1, maxTicks: 700,
     modeConfig: { hillRadius: 600 } }, bots.slice(0, 1), 1, replay => {
     const seek = replayWorld(replay)
@@ -913,7 +930,7 @@ test('13 车完整轮换与名次分、泰坦胜分、联军共享分', async ()
   boss.tanks[1].hp = 10
   const result = standings(boss, () => 0)
   assert.equal(result.winners.length, 12)
-  assert.deepEqual(result.rows.map(r => r.points), [6, ...Array(11).fill(4), 0])
+  assert.deepEqual(result.rows.map(r => r.points), [5, ...Array(11).fill(4), 0])
   const data = await runRoundMatches({ ...config, mode: 'boss', maxTicks: 6, matches: 1 }, bots, 13, replay => {
     assert.equal(replay.bots[12].role, 'boss')
     assert.equal(replay.frames[0].tanks.length, 13)
@@ -1629,7 +1646,54 @@ test('常规模式按存活方清场，友伤分队、单车测试、并列和�
   }
 })
 
-test('泰坦讨伐按存活、击杀、血量、存活时长细分联军名次且阵亡队友共享胜场', () => {
+test('泰坦与联军分别计战斗分，胜场只给有效参战者，贡献优先于存活', () => {
+  const w = makeWorld(blank(), 'boss')
+  const [boss, carry, front, idle] = bots.map((bot, i) => spawn(w, bot, defaults, startPoint(i, 13, 0, 0), !i)!)
+  for (const t of w.tanks.slice(1)) t.hp = 0
+  boss.kills = 12
+  const settle = () => standings(w, () => 0, defaults,
+    t => t === boss ? boss.kills * 100 : t === carry ? 250 : t === front ? 150 : 0)
+  assert.equal(settle().rows[0].points, 30)
+  boss.hp = 0
+  boss.kills = 6
+  carry.hp = idle.hp = 100
+  carry.kills = 1
+  const win = settle()
+  assert.deepEqual(win.winners, [carry, front])
+  assert.deepEqual(win.rows.slice(0, 4).map(r => [r.botId, r.points]),
+    [[carry.botId, 13], [front.botId, 7], [boss.botId, 9], [idle.botId, 0]])
+  idle.kills = 1
+  assert.ok(settle().winners.includes(idle))
+  idle.kills = 0
+  boss.hp = 10
+  const draw = settle()
+  assert.deepEqual(draw.winners, [])
+  assert.deepEqual(draw.rows.slice(0, 4).map(r => r.points), [9, 8, 3, 0])
+})
+
+test('突变按基础血量归一化，标准血量沿用原始战斗分和舍入顺序', () => {
+  for (const mode of ['ffa', 'ricochet', 'mutator'] as const) {
+    const w = makeWorld(blank(), mode)
+    const t = spawn(w, bots[0], defaults, spawns[0])!
+    if (mode === 'ricochet') {
+      // R3 首局第 12 名的实际扣血合计，先把伤害舍入到 73.5 会少算 0.01 分。
+      t.hp = 0
+      t.kills = 1
+      spawn(w, bots[1], defaults, spawns[1])
+      assert.equal(standings(w, () => 0, defaults, tank => tank === t ? 73.50000000000001 : 0).rows[1].points, 3.74)
+      t.hp = 100
+      w.tanks[1].hp = 0
+    }
+    t.kills = 2
+    if (mode === 'mutator') assert.equal(standings(w, () => 0, { ...defaults, maxHp: 210 }, () => 210).rows[0].points, 19)
+    for (const damage of [0, 100, 161.97, 186, 194.77, 210]) {
+      const expected = Number((12 + t.kills * 3 + damage / 100).toFixed(2))
+      assert.equal(standings(w, () => 0, defaults, () => damage).rows[0].points, expected)
+    }
+  }
+})
+
+test('无伤害记录时泰坦讨伐按存活、击杀、血量、存活时长细分联军名次且阵亡队友共享胜场', () => {
   const w = makeWorld(blank(), 'boss')
   const [boss, a, b, c, d, e] = bots.slice(0, 6).map((bot, i) => spawn(w, bot, defaults, spawns[i])!)
   boss.hp = b.hp = d.hp = 0
@@ -1639,7 +1703,7 @@ test('泰坦讨伐按存活、击杀、血量、存活时长细分联军名次�
   const { winners, rows } = standings(w, t => t.id, defaults)
   assert.deepEqual(winners, [a, b, c, d, e])
   assert.deepEqual(rows.map(r => r.botId), [e, a, c, d, b, boss].map(t => t.botId))
-  assert.deepEqual(rows.map(r => [r.rank, r.points]), [[1, 9], [2, 6], [3, 6], [4, 13], [5, 13], [6, 0]])
+  assert.deepEqual(rows.map(r => [r.rank, r.points]), [[1, 8], [2, 5], [3, 5], [4, 13], [5, 13], [6, 0]])
   boss.hp = 1
   assert.deepEqual(standings(w, t => t.id).winners, [])
   assert.ok(standings(w, t => t.id).rows.every(r => r.points === 3 * r.kills))
@@ -1667,7 +1731,10 @@ test('突变覆盖赛季基线，手动改参优先，折射密室仅替换符�
   assert.match(brief, /只落在当前安全区内.*最多同时保留 6 个道具/)
   assert.match(brief, /胜负与计分.*仅清场.*无人加胜场.*吃鸡第 1 名 12 分.*超时无胜者首名 9 分.*8\/6\/4\/3\/2\/1\/1 分.*并列平分.*每击杀 \+3 分.*每造成 100 点有效伤害 \+1 分/)
   const bossBrief = buildFeedbackPrompt({ ...config, mode: 'boss' }, bots[0], '', [])
-  assert.match(bossBrief, /胜负与计分.*每击杀 \+3 分.*100 点有效伤害 \+1 分.*清场胜另加 12 分.*各加 4 分.*存活者再加 2 分.*平局，只算击杀与伤害分/)
+  assert.match(brief, /每造成 1 倍 rules\.maxHp 有效伤害 \+1 分/)
+  assert.match(bossBrief, /胜负与计分.*泰坦每击杀 \+1 分.*100 点有效伤害 \+0\.5 分.*清场胜另加 \+12 分.*最后一击 \+3 分.*100 点有效伤害 \+2 分.*有效伤害或完成击杀.*各加 \+4 分.*存活者再加 \+1 分.*0 伤害且无击杀者不享胜利与加分.*平局，只算击杀与伤害分/)
+  const hillBrief = buildFeedbackPrompt({ ...config, mode: 'koth' }, bots[0], '', [])
+  assert.match(hillBrief, /胜负与计分.*先达目标分或提前清场成为唯一存活方.*沿用常规名次与战斗计分.*每 25 点据点分 \+1 分/)
 })
 
 test('整数帧空投只在末圈内补到六件，圈内全是墙则跳过投放', () => {
@@ -1930,12 +1997,13 @@ test('网页五局限时、名次、平局、胜场与泰坦积分和无头联�
     w.observer!.hit(b, 5)
     c.hp = 0
     a.kills = 1
+    if (scenario === '联军胜') w.observer!.hit(a, 150, { ...bullet, owner: c.id, botId: c.botId })
     if (scenario === '联军胜' || scenario === '全灭') a.hp = 0
     if (scenario === '泰坦胜' || scenario === '全灭') b.hp = 0
     if (mode === 'koth') b.hillScore = 8
-    const { rows, winners } = standings(w, () => w.tick, game.rules, t => t === a ? 100 : 0)
+    const { rows, winners } = standings(w, () => w.tick, game.rules, t => t === a ? 100 : scenario === '联军胜' && t === c ? 150 : 0)
     if (mode === 'boss') {
-      const expected = scenario === '联军胜' ? [4, 6, 4] : scenario === '泰坦胜' ? [16, 0, 0] : [4, 0, 0]
+      const expected = scenario === '泰坦胜' ? [13.5, 0, 0] : [1.5, 0, scenario === '联军胜' ? 7 : 0]
       assert.deepEqual(w.tanks.map(t => rows.find(r => r.botId === t.botId)!.points), expected)
     }
     game['finishRound']()

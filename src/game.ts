@@ -577,16 +577,16 @@ export class Game {
 
   private finishRound() {
     const w = this.world
-    const result = outcome(w, t => this.tracker.get(t.botId)?.deathTick || w.tick, this.rules)
+    const damageDealt = (t: Tank) => this.tracker.get(t.botId)?.damage.get(t.id) ?? 0
+    const result = outcome(w, t => this.tracker.get(t.botId)?.deathTick || w.tick, this.rules, damageDealt)
     const { winners, live } = result
     const wonId = new Set(winners.map(t => t.botId))
     this.result = resultText(winners, live.length)
     report(w, this.result, winners[0]?.color)
 
     // 按 botId 汇总本局明细并排定名次与积分
-    const damageDealt = (t: Tank) => this.tracker.get(t.botId)?.damage.get(t.id) ?? 0
     const grouped = new Map<string, ReturnType<typeof placements>>()
-    for (const row of placements(w, result, damageDealt)) {
+    for (const row of placements(w, result, damageDealt, this.rules)) {
       const id = row.tank.botId
       const list = grouped.get(id) ?? []
       list.push(row)
