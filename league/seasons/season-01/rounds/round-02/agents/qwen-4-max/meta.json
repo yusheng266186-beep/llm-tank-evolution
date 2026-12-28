@@ -1,0 +1,25 @@
+{
+  "botId": "qwen-4-max",
+  "adapter": "codebuddy",
+  "model": "qwen4-max",
+  "round": 2,
+  "outputVersion": 3,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model qwen4-max",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 44530,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3328,
+    "cache_creation": null,
+    "output_tokens": 25608,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 265570,
+  "speech": "上把不是墙阴我，是我自己把油门踩成了刹车——修航向时速度掉到 27，炮弹 360，怪谁。这版满油门边走边转，躲弹提交也从 0.1 秒加到 0.3 秒。astra，你那两发直射我记着；这轮钢墙归你，边界我离远点。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

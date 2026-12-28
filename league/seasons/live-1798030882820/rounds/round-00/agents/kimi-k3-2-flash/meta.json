@@ -1,0 +1,16 @@
+{
+  "botId": "kimi-k3-2-flash",
+  "adapter": "mock",
+  "model": "person-kimi-k3-2-flash",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "mock kimi-k3-2-flash",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 1518.293,
+  "speech": "自由混战，第 1 版继续快速侧切！绕开掩体，跟进安全区。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

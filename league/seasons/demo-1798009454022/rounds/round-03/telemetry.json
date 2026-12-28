@@ -1,0 +1,3925 @@
+{
+  "round": 3,
+  "matches": [
+    {
+      "matchIndex": 1,
+      "mapIndex": 0,
+      "mapName": "十字要塞",
+      "durationTicks": 1605,
+      "winnerBotId": "workbuddy",
+      "standings": [
+        {
+          "botId": "workbuddy",
+          "rank": 1,
+          "points": 6,
+          "kills": 2,
+          "hp": 70,
+          "survivalTicks": 1605
+        },
+        {
+          "botId": "doubao",
+          "rank": 2,
+          "points": 3,
+          "kills": 1,
+          "hp": 0,
+          "survivalTicks": 1605
+        },
+        {
+          "botId": "codex",
+          "rank": 3,
+          "points": 1,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 1036
+        },
+        {
+          "botId": "antigravity",
+          "rank": 4,
+          "points": 0,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 642
+        }
+      ]
+    },
+    {
+      "matchIndex": 2,
+      "mapIndex": 1,
+      "mapName": "砖墙迷宫",
+      "durationTicks": 3085,
+      "winnerBotId": "codex",
+      "standings": [
+        {
+          "botId": "codex",
+          "rank": 1,
+          "points": 5,
+          "kills": 1,
+          "hp": 44,
+          "survivalTicks": 3085
+        },
+        {
+          "botId": "doubao",
+          "rank": 2,
+          "points": 2,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 3085
+        },
+        {
+          "botId": "workbuddy",
+          "rank": 3,
+          "points": 1,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 2565
+        },
+        {
+          "botId": "antigravity",
+          "rank": 4,
+          "points": 0,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 1172
+        }
+      ]
+    },
+    {
+      "matchIndex": 3,
+      "mapIndex": 2,
+      "mapName": "空旷狙击场",
+      "durationTicks": 2523,
+      "winnerBotId": "workbuddy",
+      "standings": [
+        {
+          "botId": "workbuddy",
+          "rank": 1,
+          "points": 6,
+          "kills": 2,
+          "hp": 42,
+          "survivalTicks": 2523
+        },
+        {
+          "botId": "antigravity",
+          "rank": 2,
+          "points": 3,
+          "kills": 1,
+          "hp": 0,
+          "survivalTicks": 2523
+        },
+        {
+          "botId": "codex",
+          "rank": 3,
+          "points": 1,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 858
+        },
+        {
+          "botId": "doubao",
+          "rank": 4,
+          "points": 0,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 529
+        }
+      ]
+    },
+    {
+      "matchIndex": 4,
+      "mapIndex": 3,
+      "mapName": "四象限据点",
+      "durationTicks": 3128,
+      "winnerBotId": "workbuddy",
+      "standings": [
+        {
+          "botId": "workbuddy",
+          "rank": 1,
+          "points": 6,
+          "kills": 2,
+          "hp": 56,
+          "survivalTicks": 3128
+        },
+        {
+          "botId": "antigravity",
+          "rank": 2,
+          "points": 3,
+          "kills": 1,
+          "hp": 0,
+          "survivalTicks": 3128
+        },
+        {
+          "botId": "codex",
+          "rank": 3,
+          "points": 1,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 1343
+        },
+        {
+          "botId": "doubao",
+          "rank": 4,
+          "points": 0,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 1099
+        }
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "botId": "workbuddy",
+      "rank": 1,
+      "wins": 3,
+      "points": 19,
+      "kills": 6,
+      "deaths": 1,
+      "avgSurvivalSec": 40.92,
+      "shotsFired": 140,
+      "shotsHit": 34,
+      "hitRate": 0.2429,
+      "damageDealt": 414,
+      "damageTaken": 352,
+      "bricksBroken": 6,
+      "pickups": {
+        "heal": 3,
+        "rapid": 0,
+        "shield": 0
+      },
+      "stuckRatio": 0.0014,
+      "blockedShotRatio": 0.0429,
+      "mudRatio": 0.0938,
+      "zoneDamageTaken": 100,
+      "avgSpeed": 96.96,
+      "avgEngagementDistance": 302.89,
+      "avgMs": 0.01239,
+      "maxMs": 0.4283,
+      "timeouts": 0,
+      "errors": [],
+      "say": [
+        "绕圈牵制，第 3 版！"
+      ]
+    },
+    {
+      "botId": "codex",
+      "rank": 2,
+      "wins": 1,
+      "points": 8,
+      "kills": 1,
+      "deaths": 3,
+      "avgSurvivalSec": 26.34,
+      "shotsFired": 119,
+      "shotsHit": 27,
+      "hitRate": 0.2269,
+      "damageDealt": 366,
+      "damageTaken": 356,
+      "bricksBroken": 12,
+      "pickups": {
+        "heal": 0,
+        "rapid": 1,
+        "shield": 2
+      },
+      "stuckRatio": 0.0002,
+      "blockedShotRatio": 0.0084,
+      "mudRatio": 0.025,
+      "zoneDamageTaken": 0,
+      "avgSpeed": 100.38,
+      "avgEngagementDistance": 401.92,
+      "avgMs": 0.01223,
+      "maxMs": 0.3835,
+      "timeouts": 0,
+      "errors": [],
+      "say": [
+        "侧翼压制，第 3 版！"
+      ]
+    },
+    {
+      "botId": "antigravity",
+      "rank": 3,
+      "wins": 0,
+      "points": 6,
+      "kills": 2,
+      "deaths": 4,
+      "avgSurvivalSec": 31.1,
+      "shotsFired": 128,
+      "shotsHit": 28,
+      "hitRate": 0.2188,
+      "damageDealt": 340,
+      "damageTaken": 440,
+      "bricksBroken": 14,
+      "pickups": {
+        "heal": 1,
+        "rapid": 0,
+        "shield": 0
+      },
+      "stuckRatio": 0,
+      "blockedShotRatio": 0.0313,
+      "mudRatio": 0.0186,
+      "zoneDamageTaken": 0,
+      "avgSpeed": 94.04,
+      "avgEngagementDistance": 273.83,
+      "avgMs": 0.01346,
+      "maxMs": 0.6394,
+      "timeouts": 0,
+      "errors": [],
+      "say": [
+        "远距游击，第 3 版！"
+      ]
+    },
+    {
+      "botId": "doubao",
+      "rank": 4,
+      "wins": 0,
+      "points": 5,
+      "kills": 1,
+      "deaths": 4,
+      "avgSurvivalSec": 26.32,
+      "shotsFired": 60,
+      "shotsHit": 20,
+      "hitRate": 0.3333,
+      "damageDealt": 268,
+      "damageTaken": 440,
+      "bricksBroken": 4,
+      "pickups": {
+        "heal": 1,
+        "rapid": 1,
+        "shield": 1
+      },
+      "stuckRatio": 0.0019,
+      "blockedShotRatio": 0.0333,
+      "mudRatio": 0.0184,
+      "zoneDamageTaken": 100,
+      "avgSpeed": 103.1,
+      "avgEngagementDistance": 289.91,
+      "avgMs": 0.01208,
+      "maxMs": 0.9218,
+      "timeouts": 0,
+      "errors": [],
+      "say": [
+        "贴身突击，第 3 版！"
+      ]
+    }
+  ],
+  "deathMoments": {
+    "codex": [
+      {
+        "matchIndex": 1,
+        "tick": 1036,
+        "cause": "被 workbuddy 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 900,
+            "x": 355.7,
+            "y": 402.5,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 114.73,
+              "angle": 1.677,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 1.7398900541320728,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 915,
+            "x": 377.37,
+            "y": 415.57,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 108.32,
+              "angle": 1.831,
+              "speed": 75.6
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -0.7857873903743535,
+              "aimAngle": 1.7780458599466202,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 930,
+            "x": 400.87,
+            "y": 418,
+            "hp": 30,
+            "speed": 102,
+            "nearWall": true,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 115.32,
+              "angle": 2.056,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 381.21,
+                "y": 458.25,
+                "vx": 123.16,
+                "vy": -338.28
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 2.0970322902881398,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 945,
+            "x": 426.9,
+            "y": 418,
+            "hp": 16,
+            "speed": 102.16,
+            "nearWall": true,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 133.09,
+              "angle": 2.269,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 454.27,
+                "y": 220.71,
+                "vx": 38.28,
+                "vy": 357.96
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -0.33031109455063334,
+              "aimAngle": 2.2182689386706502,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 960,
+            "x": 435.21,
+            "y": 420.48,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": true,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 128.55,
+              "angle": 2.363,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 463.84,
+                "y": 310.2,
+                "vx": 38.28,
+                "vy": 357.96
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 2.4115741370509256,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 975,
+            "x": 411.43,
+            "y": 418,
+            "hp": 16,
+            "speed": 74.01,
+            "nearWall": true,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 107.31,
+              "angle": 2.228,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 368.82,
+                "y": 471.44,
+                "vx": 218.77,
+                "vy": -285.9
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 2.217641502969708,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 990,
+            "x": 422.9,
+            "y": 432.51,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 86.82,
+              "angle": 2.273,
+              "speed": 57.75
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.2369310260741075,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1005,
+            "x": 448.45,
+            "y": 432.16,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 91.27,
+              "angle": 2.427,
+              "speed": 57.75
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -0.46077370559688774,
+              "aimAngle": 2.4148825571825174,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1020,
+            "x": 471.82,
+            "y": 420.3,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": true,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 102.46,
+              "angle": 2.474,
+              "speed": 57.75
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -0.10355757893309848,
+              "aimAngle": 2.469913639028348,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1035,
+            "x": 495.85,
+            "y": 415.63,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 111.42,
+              "angle": 2.605,
+              "speed": 57.75
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 472.81,
+                "y": 420.81,
+                "vx": 284.64,
+                "vy": -220.41
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 2.6123700689641804,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1036,
+            "x": 497.6,
+            "y": 415.77,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 111.99,
+              "angle": 2.617,
+              "speed": 57.75
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 477.55,
+                "y": 417.13,
+                "vx": 284.64,
+                "vy": -220.41
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 2.6234538359574966,
+              "turretTurn": 0,
+              "fire": true
+            }
+          }
+        ]
+      },
+      {
+        "matchIndex": 3,
+        "tick": 858,
+        "cause": "被 workbuddy 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 720,
+            "x": 726.32,
+            "y": 372.27,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 337.91,
+              "angle": -0.274,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 759.83,
+                "y": 371.46,
+                "vx": -359.82,
+                "vy": 11.41
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.3408275452356308,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 735,
+            "x": 729.01,
+            "y": 377.83,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 335.54,
+              "angle": -0.37,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.4293351040228206,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 750,
+            "x": 734.22,
+            "y": 399.28,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 333.53,
+              "angle": -0.51,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 864.88,
+                "y": 323.19,
+                "vx": -349.64,
+                "vy": 85.74
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.5777895084737878,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 765,
+            "x": 736.65,
+            "y": 373.61,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 313.07,
+              "angle": -0.523,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 777.47,
+                "y": 344.62,
+                "vx": -349.64,
+                "vy": 85.74
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -0.5904683640116044,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 780,
+            "x": 748.94,
+            "y": 350.94,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 292.06,
+              "angle": -0.567,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.6350084944088571,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 795,
+            "x": 743.06,
+            "y": 325.64,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 270.71,
+              "angle": -0.557,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 862.67,
+                "y": 286.39,
+                "vx": -312.24,
+                "vy": 179.18
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -0.22031519168306693,
+              "aimAngle": -0.6049186802346694,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 810,
+            "x": 727.65,
+            "y": 305.1,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 248.85,
+              "angle": -0.462,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 784.61,
+                "y": 331.19,
+                "vx": -312.24,
+                "vy": 179.18
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.44350629487604265,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 825,
+            "x": 702.07,
+            "y": 302.71,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 258.31,
+              "angle": -0.33,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "antigravity",
+                "x": 624,
+                "y": 439.78,
+                "vx": 357.69,
+                "vy": -40.71
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -0.3820164618672384,
+              "aimAngle": -0.267401008101708,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 840,
+            "x": 704.44,
+            "y": 303.96,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 254.01,
+              "angle": -0.235,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "antigravity",
+                "x": 713.42,
+                "y": 429.6,
+                "vx": 357.69,
+                "vy": -40.71
+              },
+              {
+                "botId": "workbuddy",
+                "x": 822.07,
+                "y": 258.03,
+                "vx": -339.04,
+                "vy": 121.05
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.17043794589239672,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 855,
+            "x": 725.07,
+            "y": 318.57,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 227.57,
+              "angle": -0.213,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 737.31,
+                "y": 288.29,
+                "vx": -339.04,
+                "vy": 121.05
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.1512528580583533,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 858,
+            "x": 721.95,
+            "y": 314.36,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 226.22,
+              "angle": -0.175,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 720.36,
+                "y": 294.35,
+                "vx": -339.04,
+                "vy": 121.05
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.13382044914555719,
+              "turretTurn": 0,
+              "fire": true
+            }
+          }
+        ]
+      },
+      {
+        "matchIndex": 4,
+        "tick": 1343,
+        "cause": "被 antigravity 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 1200,
+            "x": 211.61,
+            "y": 291.11,
+            "hp": 2,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 152.95,
+              "angle": -2.026,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.7914532064417319,
+              "aimAngle": -2.0426663655415203,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1215,
+            "x": 229.96,
+            "y": 295.42,
+            "hp": 2,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 148.58,
+              "angle": -2.125,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.05985130455169523,
+              "aimAngle": -2.1150172238052276,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1230,
+            "x": 224.49,
+            "y": 297.63,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 131.71,
+              "angle": -2.003,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "antigravity",
+                "x": 201.32,
+                "y": 235.05,
+                "vx": 201.27,
+                "vy": 298.48
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -0.8099114062680864,
+              "aimAngle": -2.0495858805252967,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1245,
+            "x": 205.74,
+            "y": 305.03,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 146.68,
+              "angle": -1.934,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "antigravity",
+                "x": 351.37,
+                "y": 419,
+                "vx": 140.83,
+                "vy": -331.31
+              },
+              {
+                "botId": "workbuddy",
+                "x": 394.71,
+                "y": 313.74,
+                "vx": -358.72,
+                "vy": -30.35
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -1.9673511230769445,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1260,
+            "x": 189.94,
+            "y": 327.94,
+            "hp": 2,
+            "speed": 152.25,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 166.73,
+              "angle": -1.811,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 305.03,
+                "y": 306.15,
+                "vx": -358.72,
+                "vy": -30.35
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -0.43744481330552387,
+              "aimAngle": -1.8657086259498397,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1275,
+            "x": 190.11,
+            "y": 339.43,
+            "hp": 2,
+            "speed": 152.25,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 173.16,
+              "angle": -1.685,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 215.35,
+                "y": 298.56,
+                "vx": -358.72,
+                "vy": -30.35
+              },
+              {
+                "botId": "antigravity",
+                "x": 170.85,
+                "y": 208.39,
+                "vx": 50.33,
+                "vy": 356.46
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -1.6227614638553984,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1290,
+            "x": 216.32,
+            "y": 365.07,
+            "hp": 2,
+            "speed": 152.25,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 203.61,
+              "angle": -1.773,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 388.04,
+                "y": 335,
+                "vx": -351.6,
+                "vy": -77.3
+              },
+              {
+                "botId": "antigravity",
+                "x": 183.43,
+                "y": 297.51,
+                "vx": 50.33,
+                "vy": 356.46
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -0.908283664856474,
+              "aimAngle": -1.8040265651439007,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1305,
+            "x": 249.44,
+            "y": 363.65,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 222.59,
+              "angle": -1.999,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 300.14,
+                "y": 315.67,
+                "vx": -351.6,
+                "vy": -77.3
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -2.0246314777115355,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1320,
+            "x": 264.6,
+            "y": 342.86,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 201.65,
+              "angle": -2.077,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -0.3620265809116731,
+              "aimAngle": -2.039795669151598,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1335,
+            "x": 263.2,
+            "y": 317.59,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 154.33,
+              "angle": -2.165,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 140.62,
+                "y": 268.46,
+                "vx": 358.72,
+                "vy": -30.35
+              },
+              {
+                "botId": "workbuddy",
+                "x": 418.48,
+                "y": 380.79,
+                "vx": -359.17,
+                "vy": -24.49
+              },
+              {
+                "botId": "antigravity",
+                "x": 223.49,
+                "y": 254.18,
+                "vx": 192.75,
+                "vy": 304.05
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -2.197462281479102,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1343,
+            "x": 253.45,
+            "y": 307.75,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 144.62,
+              "angle": -2.137,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 188.45,
+                "y": 264.42,
+                "vx": 358.72,
+                "vy": -30.35
+              },
+              {
+                "botId": "workbuddy",
+                "x": 370.59,
+                "y": 377.52,
+                "vx": -359.17,
+                "vy": -24.49
+              },
+              {
+                "botId": "antigravity",
+                "x": 247.59,
+                "y": 292.18,
+                "vx": 192.75,
+                "vy": 304.05
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -2.125173846324649,
+              "turretTurn": 0,
+              "fire": true
+            }
+          }
+        ]
+      }
+    ],
+    "antigravity": [
+      {
+        "matchIndex": 1,
+        "tick": 642,
+        "cause": "被 doubao 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 495,
+            "x": 776.82,
+            "y": 403.34,
+            "hp": 44,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 105.27,
+              "angle": -0.711,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -0.707093168963883,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 510,
+            "x": 786.64,
+            "y": 426.63,
+            "hp": 44,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 95.48,
+              "angle": -1.032,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -1.0509409176412505,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 525,
+            "x": 774.32,
+            "y": 449.12,
+            "hp": 44,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 97.59,
+              "angle": -1.145,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "doubao",
+                "x": 800.39,
+                "y": 393.38,
+                "vx": -157.43,
+                "vy": 323.75
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -1.1689015544075714,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 540,
+            "x": 768.31,
+            "y": 474.31,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 99.74,
+              "angle": -1.28,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -1.31923855055899,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 555,
+            "x": 754.26,
+            "y": 489.67,
+            "hp": 30,
+            "speed": 57.75,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 108.63,
+              "angle": -1.416,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -1.4772324592729393,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 570,
+            "x": 740.18,
+            "y": 488.08,
+            "hp": 30,
+            "speed": 57.75,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 107.01,
+              "angle": -1.084,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 608.19,
+                "y": 618.96,
+                "vx": 242.87,
+                "vy": -265.73
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -1.0411572340808408,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 585,
+            "x": 726.79,
+            "y": 491.82,
+            "hp": 16,
+            "speed": 57.75,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 116.63,
+              "angle": -0.941,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 668.91,
+                "y": 552.52,
+                "vx": 242.87,
+                "vy": -265.73
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.9736208195734117,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 600,
+            "x": 720.28,
+            "y": 504.49,
+            "hp": 2,
+            "speed": 57.75,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 143.34,
+              "angle": -1.121,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -1.1754146206446827,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 615,
+            "x": 708.25,
+            "y": 511.47,
+            "hp": 2,
+            "speed": 57.75,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 154.12,
+              "angle": -1.126,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 655.25,
+                "y": 695.76,
+                "vx": 282.42,
+                "vy": -223.25
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -1.0729302029495993,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 630,
+            "x": 694.14,
+            "y": 508.77,
+            "hp": 2,
+            "speed": 57.75,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 146.97,
+              "angle": -0.89,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 725.85,
+                "y": 639.94,
+                "vx": 282.42,
+                "vy": -223.25
+              },
+              {
+                "botId": "codex",
+                "x": 514.01,
+                "y": 586.94,
+                "vx": 305.43,
+                "vy": 190.56
+              },
+              {
+                "botId": "doubao",
+                "x": 743.81,
+                "y": 440.53,
+                "vx": -197.77,
+                "vy": 300.81
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 0.5832404203810939,
+              "aimAngle": -0.8523364093875826,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 642,
+            "x": 683.63,
+            "y": 504.03,
+            "hp": 0,
+            "speed": 57.75,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 160.97,
+              "angle": -0.828,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 575.09,
+                "y": 625.05,
+                "vx": 305.43,
+                "vy": 190.56
+              },
+              {
+                "botId": "doubao",
+                "x": 704.26,
+                "y": 500.69,
+                "vx": -197.77,
+                "vy": 300.81
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 0.14865277193414864,
+              "aimAngle": -0.8457067302937485,
+              "turretTurn": 0,
+              "fire": true
+            }
+          }
+        ]
+      },
+      {
+        "matchIndex": 2,
+        "tick": 1172,
+        "cause": "被 codex 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 1035,
+            "x": 956.27,
+            "y": 269.54,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 149.33,
+              "angle": 0.749,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": -1,
+              "aimAngle": 0.7309704878821002,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1050,
+            "x": 977.35,
+            "y": 263,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 117.22,
+              "angle": 0.985,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 1.041885251419523,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1065,
+            "x": 952.43,
+            "y": 267.27,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 123.39,
+              "angle": 0.849,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 991.83,
+                "y": 310.49,
+                "vx": -234.64,
+                "vy": -273.03
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 0.8268605867715539,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1080,
+            "x": 954.51,
+            "y": 266.95,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 120.52,
+              "angle": 0.875,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": -1,
+              "aimAngle": 0.8455246531814167,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1095,
+            "x": 978.69,
+            "y": 259.58,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": true,
+            "nearest": {
+              "botId": "codex",
+              "distance": 109.93,
+              "angle": 1.12,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": -1,
+              "aimAngle": 1.1472384716038435,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1110,
+            "x": 954.09,
+            "y": 265.41,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 129.28,
+              "angle": 0.869,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 1011.78,
+                "y": 335.68,
+                "vx": -235.2,
+                "vy": -272.55
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 0.8604048812244433,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1125,
+            "x": 952.77,
+            "y": 264.26,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 146.37,
+              "angle": 0.877,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": -1,
+              "aimAngle": 0.8460939293800727,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1140,
+            "x": 977.37,
+            "y": 258.42,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": true,
+            "nearest": {
+              "botId": "codex",
+              "distance": 113.43,
+              "angle": 1.118,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": -1,
+              "aimAngle": 1.1418325980229915,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1155,
+            "x": 955.78,
+            "y": 264.2,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 121.24,
+              "angle": 0.93,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 0.9084962363030324,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1170,
+            "x": 951.06,
+            "y": 262.96,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 150.35,
+              "angle": 0.899,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 970.98,
+                "y": 291.78,
+                "vx": -234.48,
+                "vy": -273.17
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": -1,
+              "aimAngle": 0.9111881814948483,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1172,
+            "x": 954.46,
+            "y": 263.8,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 150.69,
+              "angle": 0.925,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 963.17,
+                "y": 282.67,
+                "vx": -234.48,
+                "vy": -273.17
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": -1,
+              "aimAngle": 0.9404475790429283,
+              "turretTurn": 0,
+              "fire": true
+            }
+          }
+        ]
+      },
+      {
+        "matchIndex": 3,
+        "tick": 2523,
+        "cause": "被 workbuddy 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 2385,
+            "x": 222.12,
+            "y": 250.5,
+            "hp": 42,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 216.95,
+              "angle": -0.133,
+              "speed": 75.6
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -0.6986553974534904,
+              "aimAngle": -0.16316007297914736,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2400,
+            "x": 245.88,
+            "y": 260.72,
+            "hp": 42,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 205.14,
+              "angle": -0.281,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 384.11,
+                "y": 226.45,
+                "vx": -347.7,
+                "vy": 93.3
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.3157482333207788,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2415,
+            "x": 250.9,
+            "y": 259.75,
+            "hp": 42,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 208.64,
+              "angle": -0.366,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 297.18,
+                "y": 249.77,
+                "vx": -347.7,
+                "vy": 93.3
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.4062507843823223,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2430,
+            "x": 227.41,
+            "y": 250.41,
+            "hp": 28,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 225.27,
+              "angle": -0.256,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 78.14,
+                "y": 345.45,
+                "vx": 347.6,
+                "vy": 93.67
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.20292332815289005,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2445,
+            "x": 240.87,
+            "y": 259.47,
+            "hp": 28,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 215.51,
+              "angle": -0.316,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 165.04,
+                "y": 368.86,
+                "vx": 347.6,
+                "vy": 93.67
+              },
+              {
+                "botId": "workbuddy",
+                "x": 418.39,
+                "y": 203.91,
+                "vx": -337.35,
+                "vy": 125.66
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.34974982904055785,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2460,
+            "x": 266.1,
+            "y": 257.98,
+            "hp": 28,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 199.69,
+              "angle": -0.436,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 334.05,
+                "y": 235.32,
+                "vx": -337.35,
+                "vy": 125.66
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.474758542590203,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2475,
+            "x": 240.83,
+            "y": 257.87,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 224.51,
+              "angle": -0.403,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.3494422533637282,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2490,
+            "x": 239.57,
+            "y": 256.79,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 218.39,
+              "angle": -0.324,
+              "speed": 75.6
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -0.5598558113924692,
+              "aimAngle": -0.3455833620983967,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2505,
+            "x": 264.32,
+            "y": 262.58,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 209.82,
+              "angle": -0.406,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 368.39,
+                "y": 218.86,
+                "vx": -330.59,
+                "vy": 142.52
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.42675993386446753,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2520,
+            "x": 255.41,
+            "y": 262.14,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 218.45,
+              "angle": -0.365,
+              "speed": 75.6
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 285.75,
+                "y": 254.49,
+                "vx": -330.59,
+                "vy": 142.52
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.33334290314320947,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 2523,
+            "x": 250.33,
+            "y": 260.87,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 221.64,
+              "angle": -0.361,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 269.22,
+                "y": 261.62,
+                "vx": -330.59,
+                "vy": 142.52
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.42063397111254297,
+              "turretTurn": 0,
+              "fire": false
+            }
+          }
+        ]
+      },
+      {
+        "matchIndex": 4,
+        "tick": 3128,
+        "cause": "被 workbuddy 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 2985,
+            "x": 310.76,
+            "y": 343.56,
+            "hp": 16,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 281.57,
+              "angle": 0.521,
+              "speed": 57.75
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.005008084746925268,
+              "aimAngle": 0.5525554368685686,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3000,
+            "x": 309.18,
+            "y": 324.73,
+            "hp": 16,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 290.9,
+              "angle": 0.623,
+              "speed": 57.75
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.08826912757980625,
+              "aimAngle": 0.654152975694883,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3015,
+            "x": 308.99,
+            "y": 311.86,
+            "hp": 16,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 294.49,
+              "angle": 0.704,
+              "speed": 57.75
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.0773060804823736,
+              "aimAngle": 0.734569075284852,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3030,
+            "x": 309.49,
+            "y": 305.02,
+            "hp": 16,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 295.5,
+              "angle": 0.77,
+              "speed": 57.75
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.06783380783989547,
+              "aimAngle": 0.8019239907623865,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3045,
+            "x": 309.21,
+            "y": 307.17,
+            "hp": 16,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 295.39,
+              "angle": 0.845,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.07530843638447997,
+              "aimAngle": 0.9048057168856815,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3060,
+            "x": 310.63,
+            "y": 324.06,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 278.68,
+              "angle": 0.889,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 196.3,
+                "y": 165.75,
+                "vx": 343.34,
+                "vy": -108.26
+              },
+              {
+                "botId": "workbuddy",
+                "x": 402.93,
+                "y": 419.14,
+                "vx": -264.23,
+                "vy": -244.51
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 0.9654340769864983,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3075,
+            "x": 329.95,
+            "y": 340.36,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 273.07,
+              "angle": 0.845,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 0.8238270581653976,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3090,
+            "x": 316.81,
+            "y": 327.77,
+            "hp": 2,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 289.55,
+              "angle": 0.844,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 1,
+              "aimAngle": 0.8582925016797891,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3105,
+            "x": 316.09,
+            "y": 314.95,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 279.61,
+              "angle": 0.928,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 432.08,
+                "y": 455.74,
+                "vx": -237.61,
+                "vy": -270.45
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 0.9725569097727195,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3120,
+            "x": 333.65,
+            "y": 333.14,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 276.69,
+              "angle": 0.937,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 372.68,
+                "y": 388.13,
+                "vx": -237.61,
+                "vy": -270.45
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 0.9493686530329509,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3128,
+            "x": 347.46,
+            "y": 334.18,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 279.56,
+              "angle": 1.003,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 342.98,
+                "y": 354.32,
+                "vx": -237.61,
+                "vy": -270.45
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 1.037252942115486,
+              "turretTurn": 0,
+              "fire": false
+            }
+          }
+        ]
+      }
+    ],
+    "doubao": [
+      {
+        "matchIndex": 1,
+        "tick": 1605,
+        "cause": "被 workbuddy 的炮弹击毁（反弹 1 次）",
+        "samples": [
+          {
+            "tick": 1455,
+            "x": 920.95,
+            "y": 309.55,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 254.04,
+              "angle": 2.41,
+              "speed": 57.75
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 901.37,
+                "y": 344.92,
+                "vx": 294.1,
+                "vy": -207.62
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 2.4184207356624148,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1470,
+            "x": 923.79,
+            "y": 334.88,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 233.35,
+              "angle": 2.548,
+              "speed": 57.75
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 760.89,
+                "y": 448.56,
+                "vx": 305.08,
+                "vy": -191.11
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.5745639497154134,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1485,
+            "x": 931.88,
+            "y": 359.75,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 228.54,
+              "angle": 2.721,
+              "speed": 57.75
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 837.16,
+                "y": 400.78,
+                "vx": 305.08,
+                "vy": -191.11
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -0.2796101021823935,
+              "aimAngle": 2.7481428097543548,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1500,
+            "x": 944.82,
+            "y": 382.5,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 236.54,
+              "angle": 2.818,
+              "speed": 57.75
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 913.43,
+                "y": 353,
+                "vx": 305.08,
+                "vy": -191.11
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.7861800904360705,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1515,
+            "x": 971.69,
+            "y": 391.23,
+            "hp": 2,
+            "speed": 152.25,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 269.04,
+              "angle": 2.864,
+              "speed": 57.75
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.8612501046040673,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1530,
+            "x": 1001.98,
+            "y": 370.59,
+            "hp": 2,
+            "speed": 152.25,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 293.12,
+              "angle": 2.798,
+              "speed": 57.75
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.7720721625855984,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1545,
+            "x": 1002.81,
+            "y": 333.95,
+            "hp": 2,
+            "speed": 152.25,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 307.69,
+              "angle": 2.64,
+              "speed": 57.75
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 1099.02,
+                "y": 211.26,
+                "vx": -305.08,
+                "vy": -191.11
+              },
+              {
+                "botId": "workbuddy",
+                "x": 894.02,
+                "y": 415.11,
+                "vx": 346.82,
+                "vy": -96.52
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.612992180612325,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1560,
+            "x": 978.79,
+            "y": 313.34,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 301.9,
+              "angle": 2.494,
+              "speed": 57.75
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 980.72,
+                "y": 390.98,
+                "vx": 346.82,
+                "vy": -96.52
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 2.4651914835048565,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1575,
+            "x": 964.57,
+            "y": 298,
+            "hp": 2,
+            "speed": 16.13,
+            "nearWall": true,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 304.9,
+              "angle": 2.379,
+              "speed": 57.75
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 2.346474500535769,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1590,
+            "x": 974.39,
+            "y": 317.71,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 302.63,
+              "angle": 2.4,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 1087.66,
+                "y": 343.52,
+                "vx": -346.82,
+                "vy": -96.52
+              },
+              {
+                "botId": "workbuddy",
+                "x": 851.54,
+                "y": 393.67,
+                "vx": 256.29,
+                "vy": -252.82
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": -1,
+              "aimAngle": 2.36271185632674,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1605,
+            "x": 983.02,
+            "y": 324.95,
+            "hp": 0,
+            "speed": 152.25,
+            "nearWall": false,
+            "nearest": {
+              "botId": "workbuddy",
+              "distance": 306.43,
+              "angle": 2.351,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 1000.95,
+                "y": 319.39,
+                "vx": -346.82,
+                "vy": -96.52
+              },
+              {
+                "botId": "workbuddy",
+                "x": 911.34,
+                "y": 334.68,
+                "vx": 256.29,
+                "vy": -252.82
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -0.18285332505787516,
+              "aimAngle": 2.293178033985515,
+              "turretTurn": 0,
+              "fire": true
+            }
+          }
+        ]
+      },
+      {
+        "matchIndex": 2,
+        "tick": 3085,
+        "cause": "安全区外持续掉血",
+        "samples": [
+          {
+            "tick": 2940,
+            "x": 184.09,
+            "y": 550.23,
+            "hp": 19.33,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 743.05,
+              "angle": -0.247,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.28516838152863017,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2955,
+            "x": 180.65,
+            "y": 575.27,
+            "hp": 17.33,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 750.44,
+              "angle": -0.266,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.22554831048162385,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2970,
+            "x": 182.24,
+            "y": 556.38,
+            "hp": 15.33,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 732.11,
+              "angle": -0.223,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.24410332644471136,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2985,
+            "x": 187.37,
+            "y": 549.51,
+            "hp": 13.33,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 737.56,
+              "angle": -0.246,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.28425989032718,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3000,
+            "x": 182.35,
+            "y": 574.28,
+            "hp": 11.33,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 747.01,
+              "angle": -0.269,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.2277078673953812,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3015,
+            "x": 185.13,
+            "y": 555.52,
+            "hp": 9.33,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 725.48,
+              "angle": -0.223,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.2035862041658085,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3030,
+            "x": 190.69,
+            "y": 548.99,
+            "hp": 7.33,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 731.97,
+              "angle": -0.245,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.2834855912752034,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3045,
+            "x": 184.11,
+            "y": 573.4,
+            "hp": 5.33,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 743.08,
+              "angle": -0.268,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.22631735480989398,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3060,
+            "x": 188.07,
+            "y": 554.86,
+            "hp": 3.33,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 719.44,
+              "angle": -0.223,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.20601678296064707,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3075,
+            "x": 192.69,
+            "y": 545.68,
+            "hp": 1.33,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 727.54,
+              "angle": -0.24,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -0.27975074277211104,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3085,
+            "x": 179.11,
+            "y": 543.09,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 742.12,
+              "angle": -0.241,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": -1,
+              "aimAngle": -0.19979124803091453,
+              "turretTurn": 0,
+              "fire": false
+            }
+          }
+        ]
+      },
+      {
+        "matchIndex": 3,
+        "tick": 529,
+        "cause": "被 antigravity 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 390,
+            "x": 108.17,
+            "y": 451.64,
+            "hp": 30,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 96.51,
+              "angle": 2.246,
+              "speed": 75.6
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": -0.32016886782740467,
+              "aimAngle": 2.217030233815382,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 405,
+            "x": 104.22,
+            "y": 462.1,
+            "hp": 30,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 96.55,
+              "angle": 2.115,
+              "speed": 75.6
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": -0.16469926565364867,
+              "aimAngle": 2.0901249802145374,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 420,
+            "x": 101.71,
+            "y": 476.07,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 94.85,
+              "angle": 2.006,
+              "speed": 75.6
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -0.12950778938863997,
+              "aimAngle": 1.9725942899775128,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 435,
+            "x": 102.8,
+            "y": 484.06,
+            "hp": 16,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 76.53,
+              "angle": 2.25,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.7670605381270111,
+              "aimAngle": 2.2982373777628773,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 450,
+            "x": 104.42,
+            "y": 465.28,
+            "hp": 16,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 90.6,
+              "angle": 2.142,
+              "speed": 75.6
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.05488200702749506,
+              "aimAngle": 2.1326985011823254,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 465,
+            "x": 105.58,
+            "y": 458.52,
+            "hp": 16,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 94.7,
+              "angle": 2.118,
+              "speed": 75.6
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.008321385387087243,
+              "aimAngle": 2.162551984540019,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 480,
+            "x": 103.11,
+            "y": 466.29,
+            "hp": 2,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 73.5,
+              "angle": 2.198,
+              "speed": 75.6
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 1,
+              "aimAngle": 2.255450258207675,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 495,
+            "x": 109.25,
+            "y": 455.09,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 92.82,
+              "angle": 2.153,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 0.30265438917933746,
+              "aimAngle": 2.1826206700255812,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 510,
+            "x": 112.26,
+            "y": 452.7,
+            "hp": 2,
+            "speed": 75.6,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 94.75,
+              "angle": 2.152,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.72,
+              "turn": 0.05621276739871965,
+              "aimAngle": 2.192143419039232,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 525,
+            "x": 108.41,
+            "y": 456.16,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 85.9,
+              "angle": 2.098,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "antigravity",
+                "x": 81.19,
+                "y": 496.61,
+                "vx": 184.74,
+                "vy": -308.98
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.06483957911835,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 529,
+            "x": 104.37,
+            "y": 461.85,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "antigravity",
+              "distance": 73.26,
+              "angle": 2.036,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "antigravity",
+                "x": 91.97,
+                "y": 478.58,
+                "vx": 184.74,
+                "vy": -308.98
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.01140282829585,
+              "turretTurn": 0,
+              "fire": true
+            }
+          }
+        ]
+      },
+      {
+        "matchIndex": 4,
+        "tick": 1099,
+        "cause": "被 workbuddy 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 960,
+            "x": 500.91,
+            "y": 210.64,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 211.34,
+              "angle": 2.474,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "antigravity",
+                "x": 316.63,
+                "y": 257.72,
+                "vx": 194.14,
+                "vy": 303.17
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.470496965934138,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 975,
+            "x": 493.14,
+            "y": 207.01,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 232.09,
+              "angle": 2.403,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 400.52,
+                "y": 280.22,
+                "vx": 262.62,
+                "vy": -246.23
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 2.3625302672425215,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 990,
+            "x": 509.27,
+            "y": 226.47,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 256.62,
+              "angle": 2.484,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 466.18,
+                "y": 218.66,
+                "vx": 262.62,
+                "vy": -246.23
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 2.484606187181348,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1005,
+            "x": 500.61,
+            "y": 213.4,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 283.54,
+              "angle": 2.449,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.466188940187253,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1020,
+            "x": 493.09,
+            "y": 209.29,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 299.86,
+              "angle": 2.476,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 2.5248474484986874,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1035,
+            "x": 507.95,
+            "y": 229.73,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 302.01,
+              "angle": 2.644,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 379.58,
+                "y": 288.96,
+                "vx": 257.02,
+                "vy": -252.07
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 2.7022600925113975,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1050,
+            "x": 500.14,
+            "y": 216.14,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 286.68,
+              "angle": 2.662,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "codex",
+                "x": 441.69,
+                "y": 253.25,
+                "vx": 257.02,
+                "vy": 252.07
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.7091329934924153,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1065,
+            "x": 489.75,
+            "y": 210.09,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 255.57,
+              "angle": 2.655,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "antigravity",
+                "x": 438.74,
+                "y": 376.89,
+                "vx": 187,
+                "vy": -307.62
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 2.6799788754555345,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1080,
+            "x": 505.88,
+            "y": 229.56,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 245.9,
+              "angle": 2.83,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 617.37,
+                "y": 265.62,
+                "vx": -329.03,
+                "vy": -146.07
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 2.8828289322811718,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1095,
+            "x": 499.6,
+            "y": 218.96,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 249.03,
+              "angle": 2.881,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 535.11,
+                "y": 229.1,
+                "vx": -329.03,
+                "vy": -146.07
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.9348942001144134,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1099,
+            "x": 494.35,
+            "y": 214.35,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "codex",
+              "distance": 250.37,
+              "angle": 2.876,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "workbuddy",
+                "x": 513.18,
+                "y": 219.36,
+                "vx": -329.03,
+                "vy": -146.07
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 2.9178647837386436,
+              "turretTurn": 0,
+              "fire": false
+            }
+          }
+        ]
+      }
+    ],
+    "workbuddy": [
+      {
+        "matchIndex": 2,
+        "tick": 2565,
+        "cause": "安全区外持续掉血",
+        "samples": [
+          {
+            "tick": 2415,
+            "x": 173.29,
+            "y": 103.8,
+            "hp": 20,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 459.26,
+              "angle": 1.571,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 1.5817633254950032,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2430,
+            "x": 169.11,
+            "y": 128.73,
+            "hp": 18,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 411.81,
+              "angle": 1.539,
+              "speed": 65.55
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 1.5216314622594225,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2445,
+            "x": 168.99,
+            "y": 119.79,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 443.94,
+              "angle": 1.563,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 1.5642491149251463,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2460,
+            "x": 176.98,
+            "y": 102.79,
+            "hp": 14,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 462.43,
+              "angle": 1.579,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 1.5944626857298576,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2475,
+            "x": 171.01,
+            "y": 127.35,
+            "hp": 12,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 414.62,
+              "angle": 1.544,
+              "speed": 73.94
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 1.4919355292092884,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2490,
+            "x": 171.31,
+            "y": 121.85,
+            "hp": 10,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 440.52,
+              "angle": 1.569,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 1.5734725048400091,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2505,
+            "x": 180.73,
+            "y": 101.89,
+            "hp": 8,
+            "speed": 105,
+            "nearWall": true,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 465.5,
+              "angle": 1.586,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 1.6067646817874885,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2520,
+            "x": 173.03,
+            "y": 125.96,
+            "hp": 6,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 417.52,
+              "angle": 1.55,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 1.5037374593632138,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2535,
+            "x": 173.62,
+            "y": 120.51,
+            "hp": 4,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 440.5,
+              "angle": 1.574,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": 1.5820143253728642,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2550,
+            "x": 180.65,
+            "y": 101.18,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": true,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 468.31,
+              "angle": 1.585,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 1.6098914416847236,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 2565,
+            "x": 171.45,
+            "y": 124.73,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao",
+              "distance": 420.41,
+              "angle": 1.549,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 1.5064901764392022,
+              "turretTurn": 0,
+              "fire": false
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

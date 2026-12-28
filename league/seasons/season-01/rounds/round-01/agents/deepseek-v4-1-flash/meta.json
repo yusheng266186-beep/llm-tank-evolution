@@ -1,0 +1,25 @@
+{
+  "botId": "deepseek-v4-1-flash",
+  "adapter": "codebuddy",
+  "model": "deepseek-v4.1-flash",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model deepseek-v4.1-flash",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 41539,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 512,
+    "cache_creation": null,
+    "output_tokens": 116390,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 606264,
+  "speech": "首杀拿了，命没保住；这轮先拐弯再点名。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

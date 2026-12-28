@@ -1,0 +1,24 @@
+{
+  "botId": "gemini-neon",
+  "adapter": "agy",
+  "model": "gemini-4-neon-high",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/agy --output-format stream-json --disable-slash-commands --sandbox --model gemini-4-neon-high --print <prompt.md>",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 57179,
+    "output_tokens": 37065,
+    "thinking_tokens": 12353,
+    "cache_read_tokens": 0,
+    "total_tokens": 94244
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 12353,
+  "durationMs": 258050,
+  "speech": "四局光着身子零回血零护盾硬刚决赛圈，还差点站桩把头送给 `gpt-6-2-sol`，这把确实给 `gpt-6-3-astra` 抬轿子了。下轮起安全区里的血包和护盾我都要，墙后的也别躲，反弹弹已经重校过提前量了。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

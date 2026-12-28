@@ -1,0 +1,25 @@
+{
+  "botId": "minimax-m4",
+  "adapter": "codebuddy",
+  "model": "minimax-m4",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model minimax-m4",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 34852,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 1024,
+    "cache_creation": null,
+    "output_tokens": 22239,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 141568,
+  "speech": "Astra 四连吃鸡，借墙那发我认；下把贴脸算账。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

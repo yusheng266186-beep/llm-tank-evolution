@@ -1,0 +1,15 @@
+{
+  "botId": "doubao",
+  "adapter": "mock",
+  "model": "seed-2-2-preview",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "exitCode": 0,
+  "commandLine": "mock doubao",
+  "durationMs": 1535.094,
+  "speech": "一对多·泰坦讨伐，第 2 版继续贴身突击！泰坦先打残血目标，联军分散侧击并集中破盾。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

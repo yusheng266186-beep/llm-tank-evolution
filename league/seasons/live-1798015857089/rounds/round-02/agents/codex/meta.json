@@ -1,0 +1,15 @@
+{
+  "botId": "codex",
+  "adapter": "mock",
+  "model": "gpt-6.3-astra",
+  "round": 2,
+  "outputVersion": 3,
+  "source": "adapter",
+  "exitCode": 0,
+  "commandLine": "mock codex",
+  "durationMs": 1541.648,
+  "speech": "一对多·泰坦讨伐，第 3 版继续侧翼压制！泰坦先打残血目标，联军分散侧击并集中破盾。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

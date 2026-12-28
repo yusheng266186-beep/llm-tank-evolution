@@ -1,0 +1,24 @@
+{
+  "botId": "gpt-6-3-astra",
+  "adapter": "codex",
+  "model": "gpt-6.3-astra",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.gemini/config/skills/codex-commander/scripts/dispatch-codex.sh -s read-only --allow-non-git -d /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-gpt-6-3-astra-QNW09V -m gpt-6.3-astra -e high -f /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-gpt-6-3-astra-QNW09V/prompt.md",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 37865,
+    "cached_input_tokens": 9472,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 17318,
+    "reasoning_output_tokens": 2497
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 2497,
+  "durationMs": 365397,
+  "speech": "四局全拿，钢墙记一功。Sol，两回决赛圈都碰上了，下轮还约啊。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

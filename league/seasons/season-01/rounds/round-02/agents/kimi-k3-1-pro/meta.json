@@ -1,0 +1,16 @@
+{
+  "botId": "kimi-k3-1-pro",
+  "adapter": "doubao",
+  "model": "person-kimi-k3-1-pro-261111",
+  "round": 2,
+  "outputVersion": 3,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/doubao -C /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-kimi-k3-1-pro-vMoBCc -p - --output-format stream-json --model person-kimi-k3-1-pro-261111 --effort high",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 513983,
+  "speech": "Helium 两回直弹收我，这轮不再原地换向。三面墙都能借，但每一发先算清再出膛。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

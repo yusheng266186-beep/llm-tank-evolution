@@ -1,0 +1,3258 @@
+--- a/bot.js
++++ b/bot.js
+@@ -11,63 +11,71 @@
+     const R = S.rules;
+     const C = S.constants;
+     const MC = S.modeConfig || {};
++    const sc = S.scenario || {};
+     const E = S.enemies || [];
+     const P = S.pickups || [];
+     const B = S.bullets || [];
+     const Z = S.zone;
+     const H = S.hill;
+-    const sc = S.scenario || {};
+     const tick = S.tick;
+     const dt = S.dt || C.dt || 1 / 60;
+ 
+     const {
+-        abs, min, max, sqrt, sin, cos, atan2,
+-        floor, ceil, PI
++        abs, min, max, sqrt, floor, ceil,
++        sin, cos, atan2, PI
+     } = Math;
+ 
+-    const TAU = 2 * PI;
++    const TAU = PI * 2;
+     const W = A.width;
+     const L = A.height;
+     const tile = A.tileSize;
+     const cols = A.cols;
+     const rows = A.rows;
+     const N = cols * rows;
+-
+     const steel = T.steel;
+     const brick = T.brick;
+     const mud = T.mud;
+     const boost = T.boost;
+-    const mudScale = T.mudSpeedScale || MC.mudSpeedScale || 0.55;
+-    const boostScale = T.boostSpeedScale || 1.45;
+ 
++    const sx = me.x;
++    const sy = me.y;
+     const rad = me.radius || C.tankRadius;
+     const br = C.bulletRadius;
+     const speed = R.tankSpeed;
+     const bs = R.bulletSpeed;
+-    const turnRate = C.chassisTurnRate;
+-    const turretRate = C.turretTurnRate;
++    const tr = C.chassisTurnRate;
++    const tt = C.turretTurnRate;
+     const muzzle = max(0, rad - C.muzzleInset);
+-    const reach = bs * C.bulletLifeSec + muzzle;
++    const reach = muzzle + bs * C.bulletLifeSec;
++    const mudScale = T.mudSpeedScale != null
++        ? T.mudSpeedScale : MC.mudSpeedScale || 0.55;
++    const boostScale = T.boostSpeedScale || 1.45;
+     const cd = R.cooldown *
+         (me.rapid > 0 ? C.rapidCooldownScale : 1);
++    const bossMult = MC.bossDamageMultiplier ||
++        C.bossDamageMultiplier || 1.35;
+     const damage = R.damage *
+-        (me.role === "boss"
+-            ? (MC.bossDamageMultiplier || 1.35) : 1);
+-
+-    const sx = me.x;
+-    const sy = me.y;
++        (me.role === "boss" ? bossMult : 1);
++    const incoming = R.damage *
++        (me.role === "hunter" ? bossMult : 1);
++    const bankBonus = MC.ricochetDamageBonus != null
++        ? MC.ricochetDamageBonus
++        : C.ricochetDamageBonus || 0;
+     const zoneOn = !!(Z && Z.active);
+     const shrink = R.shrinking
+-        ? (MC.zoneShrinkRate || C.zoneShrinkRate || 0) : 0;
++        ? (MC.zoneShrinkRate != null
++            ? MC.zoneShrinkRate : C.zoneShrinkRate || 0)
++        : 0;
+     const zoneMin = C.zoneMinRadius || 0;
+-    const zoneDPS = MC.zoneDamagePerSec ||
+-        C.zoneDamagePerSec || 8;
+-    const timeLeft = sc.timeLeftSec == null
+-        ? 9999 : sc.timeLeftSec;
+-    const koth = S.mode === "koth" && H && H.active;
+-    const enemyDamage = R.damage *
+-        (S.mode === "boss" && me.role === "hunter"
+-            ? (MC.bossDamageMultiplier || 1.35) : 1);
++    const zoneDPS = MC.zoneDamagePerSec != null
++        ? MC.zoneDamagePerSec : C.zoneDamagePerSec || 8;
++    const left = sc.timeLeftSec == null
++        ? 1e6 : sc.timeLeftSec;
++    const age = tick * dt;
++    const hill = !!(S.mode === "koth" && H && H.active);
++    const ffa = S.mode === "ffa";
++    const duelMode = S.mode === "boss";
++    const pickupR = rad + C.pickupRadius;
+ 
+     function clamp(x, a, b) {
+         return x < a ? a : x > b ? b : x;
+@@ -101,83 +109,111 @@
+         return (floor(i / cols) + 0.5) * tile;
+     }
+ 
+-    function valueAt(x, y) {
+-        const r = clamp(floor(y / tile), 0, rows - 1);
+-        const c = clamp(floor(x / tile), 0, cols - 1);
+-        return G[r][c];
++    function terrain(x, y) {
++        return G[clamp(floor(y / tile), 0, rows - 1)]
++            [clamp(floor(x / tile), 0, cols - 1)];
+     }
+ 
+-    function terrainSpeed(x, y) {
+-        const v = valueAt(x, y);
++    function scale(x, y) {
++        const v = terrain(x, y);
+         return v === mud ? mudScale :
+             v === boost ? boostScale : 1;
+     }
+ 
+-    function solid(t) {
+-        return t === steel || t === brick;
++    function solid(v) {
++        return v === steel || v === brick;
+     }
+ 
+-    function zoneRadius(t) {
+-        return zoneOn
+-            ? max(zoneMin, Z.radius - shrink * t)
+-            : 100000;
++    function margin(x, y, t) {
++        if (!zoneOn) return 1e6;
++        return max(zoneMin, Z.radius - shrink * max(0, t)) -
++            dist(x, y, Z.x, Z.y);
+     }
+ 
+-    function outside(x, y, t) {
+-        return zoneOn
+-            ? dist(x, y, Z.x, Z.y) - zoneRadius(t)
+-            : -100000;
++    function reserve(t) {
++        if (!zoneOn) return 0;
++        const r = max(zoneMin, Z.radius - shrink * t);
++        return min(
++            48 + shrink * 1.3,
++            max(9, r * 0.32)
++        );
+     }
+ 
+-    const reset = !M.initialized ||
++    function blocked(x, y, r) {
++        if (x < r || y < r || x > W - r || y > L - r) {
++            return true;
++        }
++
++        const x0 = max(0, floor((x - r) / tile));
++        const x1 = min(cols - 1, floor((x + r) / tile));
++        const y0 = max(0, floor((y - r) / tile));
++        const y1 = min(rows - 1, floor((y + r) / tile));
++
++        for (let j = y0; j <= y1; j++) {
++            for (let i = x0; i <= x1; i++) {
++                if (!solid(G[j][i])) continue;
++
++                const dx = x - clamp(x, i * tile, (i + 1) * tile);
++                const dy = y - clamp(y, j * tile, (j + 1) * tile);
++
++                if (dx * dx + dy * dy < r * r - 0.025) {
++                    return true;
++                }
++            }
++        }
++        return false;
++    }
++
++    const reset = !M.v2 ||
+         M.version !== S.rulesVersion ||
+         M.map !== sc.mapIndex ||
+         M.match !== sc.matchIndex ||
+         tick === 0;
+ 
+     if (reset) {
+-        M.initialized = true;
++        M.v2 = true;
+         M.version = S.rulesVersion;
+         M.map = sc.mapIndex;
+         M.match = sc.matchIndex;
+         M.tracks = {};
++        M.samples = [];
++        M.focus = null;
+         M.route = [];
++        M.mode = "hunt";
++        M.item = "";
++        M.itemSignature = "";
+         M.nextPlan = -1;
+-        M.focus = null;
+-        M.bank = null;
+-        M.shots = 0;
+-        M.prevCD = me.cooldown;
+-        M.lastSay = -1000;
++        M.cost = null;
++        M.lastMove = 0;
++        M.lastTurn = 0;
++        M.lastDir = me.angle;
+         M.anchorX = sx;
+         M.anchorY = sy;
+         M.anchorTick = tick;
+-        M.driven = 0;
++        M.drive = 0;
+         M.jamUntil = -1;
+-        M.lastMove = 0;
+-        M.lastTurn = 0;
+-        M.lastDir = me.angle;
++        M.lastSay = -1000;
++        M.lastFire = -1000;
+         M.lastSeen = null;
+-        M.sample = null;
+-        M.pickKey = "";
+-        M.walls = [];
++        M.bank = null;
+         M.bricks = [];
++        M.walls = [];
+         M.faces = [];
+         M.roam = (sc.matchIndex || 1) % 4;
+-    }
+-
+-    if (me.cooldown > M.prevCD + dt * 1.5 &&
+-        !reset) {
+-        M.shots++;
++        M.goal = -1;
++        M.lastHP = me.hp;
++        M.lastShield = me.shield;
++        M.lastRapid = me.rapid || 0;
++        M.lastKills = me.kills || 0;
+     }
+-    M.prevCD = me.cooldown;
+ 
+-    // 地形几何缓存。砖墙消失时立即重新构建。
++    // 实时几何缓存，保留独立砖块以核验破障目标。
+     let rebuild = reset;
+ 
+     if (!rebuild) {
+         for (let i = 0; i < M.bricks.length; i++) {
+-            const q = M.bricks[i];
+-            if (G[floor(q / cols)][q % cols] !== brick) {
++            const k = M.bricks[i];
++            if (G[floor(k / cols)][k % cols] !== brick) {
+                 rebuild = true;
+                 break;
+             }
+@@ -186,8 +222,8 @@
+ 
+     if (rebuild) {
+         const walls = [];
+-        const bricks = [];
+         const faces = [];
++        const bricks = [];
+ 
+         function face(axis, p, lo, hi, side) {
+             faces.push([axis, p, lo, hi, side]);
+@@ -200,81 +236,86 @@
+ 
+         for (let y = 0; y < rows; y++) {
+             let x = 0;
++
+             while (x < cols) {
+-                const type = G[y][x];
++                const v = G[y][x];
+ 
+-                if (!solid(type)) {
++                if (v === brick) {
++                    const k = y * cols + x;
++                    bricks.push(k);
++                    walls.push([
++                        x * tile, y * tile,
++                        (x + 1) * tile, (y + 1) * tile,
++                        brick, k
++                    ]);
+                     x++;
+                     continue;
+                 }
+-
+-                const start = x;
+ 
+-                while (x < cols && G[y][x] === type) {
+-                    if (type === brick) {
+-                        bricks.push(y * cols + x);
+-                    }
++                if (v !== steel) {
+                     x++;
++                    continue;
+                 }
+ 
++                const start = x;
++
++                while (x < cols && G[y][x] === steel) x++;
++
+                 const x0 = start * tile;
+                 const x1 = x * tile;
+                 const y0 = y * tile;
+                 const y1 = y0 + tile;
+ 
+-                walls.push([x0, y0, x1, y1, type]);
++                walls.push([x0, y0, x1, y1, steel, -1]);
+ 
+-                if (type === steel) {
+-                    if (start > 0 &&
+-                        !solid(G[y][start - 1])) {
+-                        face(0, x0 - br, y0, y1, -1);
+-                    }
+-                    if (x < cols && !solid(G[y][x])) {
+-                        face(0, x1 + br, y0, y1, 1);
++                if (start > 0 && !solid(G[y][start - 1])) {
++                    face(0, x0 - br, y0, y1, -1);
++                }
++
++                if (x < cols && !solid(G[y][x])) {
++                    face(0, x1 + br, y0, y1, 1);
++                }
++
++                for (let j = start; j < x; j++) {
++                    if (y > 0 && !solid(G[y - 1][j])) {
++                        face(1, y0 - br,
++                            j * tile, (j + 1) * tile, -1);
+                     }
+ 
+-                    for (let j = start; j < x; j++) {
+-                        if (y > 0 &&
+-                            !solid(G[y - 1][j])) {
+-                            face(1, y0 - br,
+-                                j * tile, (j + 1) * tile, -1);
+-                        }
+-                        if (y + 1 < rows &&
+-                            !solid(G[y + 1][j])) {
+-                            face(1, y1 + br,
+-                                j * tile, (j + 1) * tile, 1);
+-                        }
++                    if (y + 1 < rows &&
++                        !solid(G[y + 1][j])) {
++                        face(1, y1 + br,
++                            j * tile, (j + 1) * tile, 1);
+                     }
+                 }
+             }
+         }
+ 
+         M.walls = walls;
+-        M.bricks = bricks;
+         M.faces = faces;
++        M.bricks = bricks;
+         M.nextPlan = -1;
+         M.bank = null;
++        M.cost = null;
+     }
+ 
+     const walls = M.walls;
+ 
+-    // 射线与膨胀矩形相交。
+-    // 返回距离、碰撞轴、材质及墙体索引。
+     function cast(x, y, ux, uy, limit, pad) {
+         const ix = 1 / (abs(ux) < 1e-10 ? 1e-10 : ux);
+         const iy = 1 / (abs(uy) < 1e-10 ? 1e-10 : uy);
+ 
+         let best = limit;
+-        let axis = -1;
+         let mat = 0;
+-        let index = -1;
++        let axis = -1;
++        let key = -1;
+ 
+         if (abs(ux) > 1e-9) {
+             const d = ((ux > 0 ? W - pad : pad) - x) * ix;
+             if (d >= 0 && d < best) {
+                 best = d;
+-                axis = 0;
+                 mat = steel;
++                axis = 0;
+             }
+         }
+ 
+@@ -282,8 +323,8 @@
+             const d = ((uy > 0 ? L - pad : pad) - y) * iy;
+             if (d >= 0 && d < best) {
+                 best = d;
+-                axis = 1;
+                 mat = steel;
++                axis = 1;
+             }
+         }
+ 
+@@ -294,9 +335,9 @@
+             let b = (w[2] + pad - x) * ix;
+ 
+             if (a > b) {
+-                const t = a;
++                const z = a;
+                 a = b;
+-                b = t;
++                b = z;
+             }
+ 
+             if (a >= best || b < 0.001) continue;
+@@ -305,434 +346,496 @@
+             let d = (w[3] + pad - y) * iy;
+ 
+             if (c > d) {
+-                const t = c;
++                const z = c;
+                 c = d;
+-                d = t;
++                d = z;
+             }
+ 
+             if (c >= best || d < 0.001 ||
+                 a > d || c > b) continue;
+ 
+-            const enter = a > c ? a : c;
+-            if (enter < -0.01 || enter >= best) continue;
++            const enter = max(a, c);
+ 
++            if (enter < -0.02 || enter >= best) continue;
++
+             best = max(0, enter);
+-            axis = a > c ? 0 : 1;
+             mat = w[4];
+-            index = i;
++            key = w[5];
++            axis = a > c ? 0 : 1;
+         }
+ 
+-        return {
+-            d: best,
+-            axis: axis,
+-            mat: mat,
+-            index: index
+-        };
++        return { d: best, mat: mat, axis: axis, key: key };
+     }
+ 
+     function clear(x, y, u, v, pad, allowance) {
+         const dx = u - x;
+         const dy = v - y;
+         const d = len(dx, dy);
+-        const range = d - (allowance || 0);
+-
+-        if (range <= 0.01) return true;
++        const limit = d - (allowance || 0);
+ 
+-        return cast(
+-            x, y, dx / d, dy / d, range, pad
+-        ).mat === 0;
++        return limit < 0.05 ||
++            cast(x, y, dx / d, dy / d, limit, pad).mat === 0;
+     }
+ 
+-    function blocked(x, y, r) {
+-        if (x < r || y < r ||
+-            x > W - r || y > L - r) return true;
++    function driveClear(x, y, u, v) {
++        const d = dist(x, y, u, v);
++        if (d < 1) return true;
+ 
+-        const left = max(0, floor((x - r) / tile));
+-        const right = min(cols - 1, floor((x + r) / tile));
+-        const top = max(0, floor((y - r) / tile));
+-        const bottom = min(rows - 1, floor((y + r) / tile));
++        if (clear(x, y, u, v, rad - 0.12, 0) &&
++            !blocked(u, v, rad)) return true;
+ 
+-        for (let j = top; j <= bottom; j++) {
+-            for (let i = left; i <= right; i++) {
+-                if (!solid(G[j][i])) continue;
++        const n = ceil(d / 6);
+ 
+-                const dx = x - clamp(x, i * tile, (i + 1) * tile);
+-                const dy = y - clamp(y, j * tile, (j + 1) * tile);
++        for (let i = 1; i <= n; i++) {
++            const f = i / n;
+ 
+-                if (dx * dx + dy * dy < r * r - 0.02) {
+-                    return true;
+-                }
+-            }
++            if (blocked(
++                x + (u - x) * f,
++                y + (v - y) * f,
++                rad - 0.08
++            )) return false;
+         }
+-
+-        return false;
++        return true;
+     }
+ 
+-    // 追踪敌人速度、转向与历史提前量误差。
++    const currentMargin = margin(sx, sy, 0);
++    const urgentZone = zoneOn &&
++        margin(sx, sy, 2.3) < reserve(2.3);
++    const wounded = me.hp < me.maxHp * 0.42;
++
++    // 敌人状态与运动模型。
+     const enemies = [];
++    let visible = 0;
+     let topKills = -1;
+     let topHP = -1;
+-    let nearest = null;
+-    let nearestD = 1e9;
+-    let focus = null;
+-    let focusScore = -1e9;
+-    let visibleCount = 0;
++    let nearestD = Infinity;
+ 
+     for (let i = 0; i < E.length; i++) {
+         const e = E[i];
+         const id = "$" + e.id;
+         const old = M.tracks[id];
+-        const gap = old ? (tick - old.tick) * dt : 99;
++        const gap = old ? (tick - old.tick) * dt : 10;
++        const rr = e.radius || C.tankRadius;
+ 
+         let vx = Number.isFinite(e.vx) ? e.vx : 0;
+         let vy = Number.isFinite(e.vy) ? e.vy : 0;
+         let omega = 0;
+         let stable = 0;
+-        let lead = old ? old.lead : 1;
++        let recentHit = 0;
++        let reversed = 0;
++        let weights = old && old.weights
++            ? old.weights : [0.42, 0.25, 0.23, 0.10];
+ 
+-        if (old && gap > 0 && gap < 0.15) {
++        if (old && gap > 0 && gap < 0.16) {
+             const mx = (e.x - old.x) / gap;
+             const my = (e.y - old.y) / gap;
+ 
+-            if (len(mx, my) < speed * boostScale * 1.45) {
+-                vx = vx * 0.62 + mx * 0.38;
+-                vy = vy * 0.62 + my * 0.38;
++            if (len(mx, my) < speed * boostScale * 1.6) {
++                vx = vx * 0.42 + mx * 0.58;
++                vy = vy * 0.42 + my * 0.58;
+             }
+ 
+-            const change = len(vx - old.vx, vy - old.vy);
+-            stable = change < speed * 0.28
+-                ? min(1.5, old.stable + gap) : 0;
++            const dv = len(vx - old.vx, vy - old.vy);
++            stable = dv < speed * 0.25
++                ? min(2, old.stable + gap) : 0;
+ 
++            reversed = max(0, (old.reversed || 0) - gap);
++
++            if (vx * old.vx + vy * old.vy <
++                -speed * speed * 0.22) {
++                reversed = 0.48;
++            }
++
+             const av = clamp(
+-                norm(e.angle - old.angle) / gap,
+-                -turnRate, turnRate
++                norm(e.angle - old.angle) / gap, -tr, tr
+             );
+-            omega = old.omega * 0.65 + av * 0.35;
+ 
++            omega = old.omega * 0.56 + av * 0.44;
++            recentHit = e.hp < old.hp - 0.2
++                ? 1.6 : max(0, old.recentHit - gap);
++
+             if (vx * old.vx + vy * old.vy > 0) {
+-                vx = vx * 0.76 + old.vx * 0.24;
+-                vy = vy * 0.76 + old.vy * 0.24;
++                vx = vx * 0.8 + old.vx * 0.2;
++                vy = vy * 0.8 + old.vy * 0.2;
+             }
+         }
+ 
+         const track = {
+-            x: e.x, y: e.y,
+-            vx: vx, vy: vy,
+-            angle: e.angle, omega: omega,
+-            stable: stable, lead: lead,
+-            tick: tick
++            x: e.x, y: e.y, angle: e.angle,
++            vx: vx, vy: vy, omega: omega,
++            stable: stable, reversed: reversed,
++            recentHit: recentHit,
++            hp: e.hp, weights: weights, tick: tick
+         };
+ 
+         M.tracks[id] = track;
+ 
+         const d = dist(sx, sy, e.x, e.y);
+-        const los = clear(
+-            sx, sy, e.x, e.y, br, e.radius * 0.6
+-        );
+-
++        const los = clear(sx, sy, e.x, e.y, br, rr * 0.65);
+         const hp = e.hp + (e.shield ? damage : 0);
+-        const kill = hp <= damage + 0.01;
+ 
+-        const q = {
+-            e: e, id: id, tr: track, d: d,
+-            los: los, hp: hp, kill: kill,
+-            path: null
+-        };
++        if (los) visible++;
++        nearestD = min(nearestD, d);
+ 
+-        enemies.push(q);
++        if ((e.kills || 0) > topKills) {
++            topKills = e.kills || 0;
++            topHP = e.hp;
++        } else if ((e.kills || 0) === topKills) {
++            topHP = max(topHP, e.hp);
++        }
+ 
+-        if (los) visibleCount++;
++        enemies.push({
++            e: e, id: id,
++            tr: track, r: rr,
++            d: d, hp: hp,
++            los: los,
++            kill: hp <= damage + 0.01,
++            paths: null,
++            direct: false,
++            cross: 0
++        });
++    }
+ 
+-        if (d < nearestD) {
+-            nearestD = d;
+-            nearest = q;
++    // 用发射时保存的多条预测轨迹进行延迟校准。
++    for (let i = M.samples.length - 1; i >= 0; i--) {
++        const s = M.samples[i];
++
++        if (tick < s.until) continue;
++
++        const t = M.tracks[s.id];
++
++        if (t && t.tick === tick) {
++            let total = 0;
++            const likelihood = [];
++
++            for (let k = 0; k < 4; k++) {
++                const p = s.positions[k];
++                const dx = t.x - p.x;
++                const dy = t.y - p.y;
++                const cross = abs(dx * s.uy - dy * s.ux);
++                const along = abs(dx * s.ux + dy * s.uy);
++                const err = cross + along * 0.24;
++
++                likelihood[k] = 1 / (1 + err * err / 300);
++                total += likelihood[k];
++            }
++
++            let sum = 0;
++
++            for (let k = 0; k < 4; k++) {
++                t.weights[k] = max(
++                    0.055,
++                    t.weights[k] * 0.76 +
++                    likelihood[k] / max(0.001, total) * 0.24
++                );
++                sum += t.weights[k];
++            }
++
++            for (let k = 0; k < 4; k++) {
++                t.weights[k] /= sum;
++            }
+         }
+ 
+-        if (e.kills > topKills) {
+-            topKills = e.kills;
+-            topHP = e.hp;
+-        } else if (e.kills === topKills) {
+-            topHP = max(topHP, e.hp);
++        M.samples.splice(i, 1);
++    }
++
++    const myKills = me.kills || 0;
++    const leading = enemies.length > 0 &&
++        (myKills > topKills ||
++            (myKills === topKills && me.hp > topHP + 0.05));
++
++    const preserve = !hill && !duelMode && leading &&
++        (left < 20 || (myKills > topKills && left < 33));
++
++    const desperate = !hill && !duelMode &&
++        !leading && left < 17;
++
++    // 目标选择包含交叉火力、残血、历史弱点和实际路径代价。
++    let focus = null;
++    let focusValue = -Infinity;
++
++    for (let i = 0; i < enemies.length; i++) {
++        const q = enemies[i];
++        const e = q.e;
++
++        for (let j = 0; j < enemies.length; j++) {
++            if (i === j) continue;
++
++            const a = enemies[j].e;
++            const d = dist(e.x, e.y, a.x, a.y);
++
++            if (d < 375 &&
++                clear(e.x, e.y, a.x, a.y, br, 12)) {
++                const err = abs(norm(
++                    atan2(e.y - a.y, e.x - a.x) -
++                    a.turretAngle
++                ));
++
++                q.cross += err < 0.43 ? 1 : 0.35;
++            }
+         }
+ 
++        const k = cell(e.x, e.y);
++        const pathCost = M.cost &&
++            Number.isFinite(M.cost[k]) ? M.cost[k] : q.d;
++
+         let score =
+-            160 - d * 0.27 +
+-            (los ? 93 : 0) +
+-            (1 - min(1, hp / max(1, e.maxHp))) * 92 +
+-            (kill ? 175 : hp <= damage * 2 ? 60 : 0) +
+-            (e.rapid > 0 ? 7 : 0) +
+-            (M.focus === e.id ? 24 : 0);
++            240 - q.d * 0.32 -
++            max(0, pathCost - q.d) * 0.13 +
++            (q.los ? 91 : 0) +
++            (1 - clamp(q.hp / max(1, e.maxHp), 0, 1)) * 154 +
++            (q.kill ? 265 : q.hp <= 2 * damage ? 115 : 0) +
++            (q.tr.recentHit > 0 ? 44 : 0) +
++            min(2, q.cross) * 31 +
++            (M.focus === e.id ? 34 : 0) +
++            (e.cooldown > 0.42 ? 15 : 0) -
++            (e.shield ? 14 : 0);
+ 
+-        if (koth &&
++        if (ffa && age < 13 &&
++            e.botId === "doubao-2-2-turbo") {
++            score += 68 * (1 - age / 23);
++        }
++
++        if (desperate &&
++            (e.kills || 0) === topKills) {
++            score += 44;
++        }
++
++        if (hill &&
+             dist(e.x, e.y, H.x, H.y) < H.radius) {
+-            score += 100;
++            score += 155;
+         }
+ 
+-        if (score > focusScore) {
+-            focusScore = score;
+-            focus = q;
++        if (zoneOn && margin(e.x, e.y, 2) < 0) {
++            score -= q.los ? 8 : 85;
+         }
+-    }
+ 
+-    if (focus) {
+-        M.lastSeen = {
+-            x: focus.e.x,
+-            y: focus.e.y,
+-            tick: tick
+-        };
++        if (score > focusValue) {
++            focusValue = score;
++            focus = q;
++        }
+     }
+ 
+     const newFocus = focus ? focus.e.id : null;
+ 
+     if (newFocus !== M.focus) {
+         M.focus = newFocus;
+-        M.nextPlan = min(M.nextPlan, tick + 2);
++        M.nextPlan = -1;
+     }
+-
+-    if (M.sample && tick >= M.sample.until) {
+-        const sample = M.sample;
+-        const tr = M.tracks[sample.id];
+-
+-        if (tr && tr.tick === tick) {
+-            const dx = tr.x - sample.x;
+-            const dy = tr.y - sample.y;
+-            const den = sample.vx * sample.vx +
+-                sample.vy * sample.vy;
+-
+-            if (den > speed * speed * 0.15) {
+-                const ratio = clamp(
+-                    (dx * sample.vx + dy * sample.vy) /
+-                    (den * sample.t), -0.35, 1.2
+-                );
+-
+-                tr.lead = clamp(
+-                    tr.lead * 0.76 + ratio * 0.24,
+-                    0.22, 1.08
+-                );
+-            }
+-        }
+ 
+-        M.sample = null;
++    if (focus) {
++        M.lastSeen = {
++            x: focus.e.x, y: focus.e.y, tick: tick
++        };
+     }
+ 
+-    const leading = E.length > 0 &&
+-        (me.kills > topKills ||
+-            (me.kills === topKills && me.hp > topHP + 3));
++    const advantage = !!me.shield ||
++        me.rapid > 0.25 ||
++        !!(focus && me.hp > focus.hp + damage * 1.8);
+ 
+-    const preserve = timeLeft < 17 && leading && !koth;
+-    const desperate = timeLeft < 14 && !leading && !koth;
+-    const wounded = me.hp < me.maxHp * 0.43;
+-    const advantage = !!me.shield || me.rapid > 0 ||
+-        (focus && me.hp > focus.hp + damage * 2);
++    const reloadWindow = !!(focus &&
++        focus.e.cooldown > 0.37 &&
++        me.cooldown < focus.e.cooldown + 0.08);
+ 
+-    let ideal = 218;
++    let ideal = 158;
+ 
+-    if (wounded) ideal += 58;
+-    if (visibleCount >= 2) ideal += 42;
+-    if (advantage) ideal -= 50;
+-    if (focus && focus.hp <= damage * 2) ideal -= 60;
+-    if (desperate) ideal -= 75;
+-    if (preserve) ideal += 125;
++    if (reloadWindow) ideal -= 39;
++    if (advantage) ideal -= 30;
++    if (focus && focus.hp <= damage * 2) ideal -= 29;
++    if (visible >= 2) ideal += 31;
++    if (wounded && !advantage) ideal += 36;
++    if (desperate) ideal -= 39;
++    if (preserve) ideal += 145;
+ 
+-    ideal = clamp(ideal, 95, 395);
++    ideal = clamp(ideal, 81, 365);
+ 
+-    // 道具收益包含维修浪费、争抢距离和剩余强化时间。
++    // 补给与战斗独立竞价，避免道具收益被射界评分淹没。
+     const items = [];
+-    let pickKey = "";
++    let itemSignature = "";
+ 
+     for (let i = 0; i < P.length; i++) {
+         const p = P[i];
+         let value = 0;
+ 
+         if (p.type === "heal") {
+-            const missing = me.maxHp - me.hp;
+-            const restored = min(missing, me.maxHp * C.healRatio);
++            const restored = min(
++                me.maxHp - me.hp,
++                me.maxHp * C.healRatio
++            );
+ 
+-            if (restored >= min(10, damage * 0.7)) {
+-                value = 52 + restored * 6.5 +
+-                    (wounded ? 86 : 0);
++            if (restored > 2.5) {
++                value = 88 + restored * 9.4 +
++                    (wounded ? 125 : 0) +
++                    (left < 19 ? 79 : 0);
+             }
+-        } else if (p.type === "shield") {
+-            value = me.shield ? 0 : 197 + (wounded ? 42 : 0);
++        } else if (p.type === "shield" && !me.shield) {
++            value = 355 + (wounded ? 65 : 0);
+         } else if (p.type === "rapid") {
+-            value = me.rapid > C.rapidDurationSec * 0.55
+-                ? 30 : 210 + (desperate ? 65 : 0);
++            const remaining = me.rapid || 0;
++            value = remaining > C.rapidDurationSec * 0.6
++                ? 35 : 436 - remaining * 27;
++
++            if (desperate) value += 55;
+         }
+ 
+         if (value <= 0) continue;
+ 
++        const key = p.type + "/" +
++            floor(p.x) + "/" + floor(p.y);
+         const ourD = dist(sx, sy, p.x, p.y);
+-        let theirD = 1e9;
++        let theirD = Infinity;
+ 
+         for (let j = 0; j < enemies.length; j++) {
+             const e = enemies[j].e;
+-            theirD = min(theirD, dist(e.x, e.y, p.x, p.y));
++            theirD = min(theirD, dist(p.x, p.y, e.x, e.y));
+         }
+-
+-        if (theirD + 65 < ourD) value *= 0.58;
+-        if (theirD < 32 && ourD > 80) value *= 0.35;
+ 
+-        const key = p.type + "/" +
+-            floor(p.x) + "/" + floor(p.y);
++        if (theirD + 60 < ourD) value *= 0.68;
++        if (theirD < pickupR && ourD > 75) value *= 0.25;
+ 
+-        pickKey += key + "|";
++        itemSignature += key + "|";
+ 
+         items.push({
+-            x: p.x, y: p.y,
+-            value: value,
+-            key: key,
+-            type: p.type
++            x: p.x, y: p.y, type: p.type,
++            key: key, value: value,
++            ourD: ourD, theirD: theirD
+         });
+     }
+ 
+-    if (M.pickKey !== pickKey) {
+-        M.pickKey = pickKey;
++    if (M.itemSignature !== itemSignature ||
++        me.hp < M.lastHP - 0.1 ||
++        !!me.shield !== !!M.lastShield ||
++        (me.rapid || 0) > M.lastRapid + 0.2 ||
++        myKills !== M.lastKills) {
++        M.itemSignature = itemSignature;
+         M.nextPlan = -1;
+     }
+ 
+-    // 卡墙检测。
+-    M.driven += abs(M.lastMove) * speed * dt;
++    M.drive += abs(M.lastMove) * speed * dt;
+ 
+-    if (tick - M.anchorTick >= 21) {
+-        const actual = dist(sx, sy, M.anchorX, M.anchorY);
++    if ((tick - M.anchorTick) * dt >= 0.32) {
++        const moved = dist(sx, sy, M.anchorX, M.anchorY);
+ 
+-        if (M.driven > 20 && actual < 6) {
+-            M.jamUntil = tick + 29;
++        if (M.drive > 17 && moved < 5.5) {
++            M.jamUntil = tick + ceil(0.44 / dt);
+             M.nextPlan = -1;
+         }
+ 
+         M.anchorX = sx;
+         M.anchorY = sy;
+         M.anchorTick = tick;
+-        M.driven = 0;
++        M.drive = 0;
+     }
+ 
+     const jammed = tick < M.jamUntil;
+ 
+-    // 全局路径规划。
++    // 全局最短路。堆节点同时携带编号与距离。
+     function plan() {
+         const start = cell(sx, sy);
+         const cost = new Float64Array(N);
++        const eta = new Float64Array(N);
+         const prev = new Int32Array(N);
+         const kind = new Int8Array(N);
+         const weight = new Float64Array(N);
+-        const heapI = [];
+-        const heapD = [];
++        const breakTime = new Float64Array(N);
++        const heap = [];
+ 
+         cost.fill(Infinity);
++        eta.fill(Infinity);
+         prev.fill(-1);
+ 
+         for (let i = 0; i < N; i++) {
+-            const r = floor(i / cols);
+-            const c = i % cols;
+-            const v = G[r][c];
++            const y = floor(i / cols);
++            const x = i % cols;
++            const v = G[y][x];
+ 
+             kind[i] = v;
+-
+-            if (v === steel) {
+-                weight[i] = Infinity;
+-                continue;
+-            }
+-
+-            if (v === brick) {
+-                const hp = D && D[r]
+-                    ? (D[r][c] || 1) : T.brickMaxHp;
+-                weight[i] = 1 +
+-                    hp * cd * speed * 0.83 / tile;
+-                continue;
+-            }
+ 
+-            if (rad > tile * 0.5 &&
+-                blocked(cx(i), cy(i), rad)) {
++            if (v === steel ||
++                (rad > tile * 0.5 &&
++                    v !== brick && blocked(cx(i), cy(i), rad))) {
+                 weight[i] = Infinity;
+                 continue;
+             }
+ 
+-            let w = v === mud ? 1 / mudScale :
++            weight[i] = v === mud ? 1 / mudScale :
+                 v === boost ? 1 / boostScale : 1;
+ 
+-            if (zoneOn) {
+-                const out = outside(cx(i), cy(i), 1.1);
+-                if (out > 0) {
+-                    w += 1.8 + min(3, out / 65);
+-                }
+-            }
++            if (v === brick) {
++                const hp = D && D[y]
++                    ? (D[y][x] || 1) : T.brickMaxHp;
+ 
+-            for (let j = 0; j < enemies.length; j++) {
+-                const e = enemies[j].e;
+-                const d = dist(cx(i), cy(i), e.x, e.y);
+-                if (d < 85) {
+-                    w += (85 - d) * 0.023;
++                breakTime[i] = max(
++                    0.1, min(me.cooldown || 0, cd)
++                ) + max(0, hp - 1) * cd + 0.22;
++
++                if (rad > tile * 0.5) {
++                    weight[i] = Infinity;
+                 }
+             }
+-
+-            weight[i] = w;
+         }
+ 
+         weight[start] = 1;
+ 
+         function push(i, d) {
+-            let p = heapI.length;
+-            heapI.push(i);
+-            heapD.push(d);
++            const node = [d, i];
++            let p = heap.length;
++            heap.push(node);
+ 
+             while (p > 0) {
+-                const a = (p - 1) >> 1;
+-                if (heapD[a] <= d) break;
+-                heapI[p] = heapI[a];
+-                heapD[p] = heapD[a];
+-                p = a;
++                const parent = (p - 1) >> 1;
++                if (heap[parent][0] <= d) break;
++
++                heap[p] = heap[parent];
++                p = parent;
+             }
+ 
+-            heapI[p] = i;
+-            heapD[p] = d;
++            heap[p] = node;
+         }
+ 
+         function pop() {
+-            const result = heapI[0];
+-            const lastI = heapI.pop();
+-            const lastD = heapD.pop();
+-            const n = heapI.length;
++            const root = heap[0];
++            const last = heap.pop();
++            const n = heap.length;
+ 
+             if (n > 0) {
+                 let p = 0;
++
+                 while (true) {
+-                    let j = p * 2 + 1;
++                    let j = 2 * p + 1;
+                     if (j >= n) break;
+ 
+-                    if (j + 1 < n && heapD[j + 1] < heapD[j]) {
+-                        j++;
+-                    }
++                    if (j + 1 < n &&
++                        heap[j + 1][0] < heap[j][0]) j++;
+ 
+-                    if (heapD[j] >= lastD) break;
+-                    heapD[p] = heapI[j];
+-                    heapI[p] = heapD.length >= 0
+-                        ? heapI[j] : lastI;
++                    if (heap[j][0] >= last[0]) break;
++
++                    heap[p] = heap[j];
+                     p = j;
+                 }
+ 
+-                heapI[p] = lastI;
+-                heapD[p] = lastD;
++                heap[p] = last;
+             }
+ 
+-            return result;
++            return root;
+         }
+ 
+         cost[start] = 0;
++        eta[start] = 0;
+         push(start, 0);
+ 
+-        while (heapI.length > 0) {
+-            const currentD = heapD[0];
+-            const i = pop();
++        while (heap.length) {
++            const node = pop();
++            const i = node[1];
+ 
+-            if (currentD > cost[i] + 0.0001) continue;
++            if (node[0] > cost[i] + 0.0001) continue;
+ 
+             const x = i % cols;
+             const y = floor(i / cols);
+ 
+             for (let dy = -1; dy <= 1; dy++) {
+                 for (let dx = -1; dx <= 1; dx++) {
+-                    if (dx === 0 && dy === 0) continue;
++                    if (!dx && !dy) continue;
+ 
+                     const nx = x + dx;
+                     const ny = y + dy;
+@@ -741,25 +844,56 @@
+                         ny < 0 || ny >= rows) continue;
+ 
+                     const j = ny * cols + nx;
+-                    if (weight[j] === Infinity) continue;
+ 
++                    if (!Number.isFinite(weight[j])) continue;
++
+                     if (dx && dy) {
+                         const a = i + dx;
+                         const b = i + dy * cols;
+ 
+-                        if (weight[a] === Infinity ||
+-                            weight[b] === Infinity ||
++                        if (!Number.isFinite(weight[a]) ||
++                            !Number.isFinite(weight[b]) ||
+                             kind[a] === brick ||
+                             kind[b] === brick ||
+-                            kind[j] === brick ||
+-                            kind[i] === brick) continue;
++                            kind[i] === brick ||
++                            kind[j] === brick) continue;
+                     }
+ 
+-                    const dd = tile * (dx && dy ? 1.41421356 : 1);
+-                    const nd = currentD + dd * weight[j];
++                    const dd = tile * (dx && dy ? 1.414214 : 1);
++                    const travel = dd * weight[j] / speed;
++                    const arrival = eta[i] + travel + breakTime[j];
++                    const px = cx(j);
++                    const py = cy(j);
+ 
++                    let extra = 0;
++
++                    if (zoneOn) {
++                        const z = margin(px, py, arrival + 1.1);
++
++                        if (z < 0) {
++                            extra += dd * (1.5 + min(3, -z / 55));
++                        } else if (z < 29) {
++                            extra += dd * (29 - z) / 55;
++                        }
++                    }
++
++                    for (let k = 0; k < enemies.length; k++) {
++                        const q = enemies[k];
++                        const e = q.e;
++                        const d = dist(px, py, e.x, e.y);
++
++                        if (d < 68) {
++                            extra += (68 - d) *
++                                (q === focus ? 0.24 : 0.88);
++                        }
++                    }
++
++                    const nd = cost[i] + travel * speed +
++                        breakTime[j] * speed * 1.13 + extra;
++
+                     if (nd + 0.001 < cost[j]) {
+                         cost[j] = nd;
++                        eta[j] = arrival;
+                         prev[j] = i;
+                         push(j, nd);
+                     }
+@@ -767,69 +901,99 @@
+             }
+         }
+ 
+-        let best = -Infinity;
++        M.cost = cost;
++
+         let goal = start;
++        let best = -Infinity;
+         let goalItem = null;
++        let kindGoal = preserve ? "cover" : "hunt";
+ 
++        const hillNeed = hill
++            ? max(0, (H.targetScore || MC.targetScore || 100) -
++                (me.hillScore || 0))
++            : 0;
++
++        const hillFinish = hill
++            ? hillNeed / max(0.01, MC.kothPointsPerSec || 10)
++            : Infinity;
++
++        const shouldCenter = urgentZone && !hill;
++
+         for (let i = 0; i < N; i++) {
+             if (!Number.isFinite(cost[i]) ||
+-                kind[i] === steel ||
+-                kind[i] === brick) continue;
++                solid(kind[i])) continue;
+ 
+             const x = cx(i);
+             const y = cy(i);
+-            const travel = cost[i];
+-            const eta = travel / max(1, speed);
+-            let score = -travel * 0.34;
++            const arrival = eta[i] + 0.35;
++            let score = -cost[i] * 0.43;
+ 
+-            if (kind[i] === mud) score -= 22;
+-            if (kind[i] === boost) score += 13;
++            if (kind[i] === mud) score -= 24;
++            if (kind[i] === boost) score += 16;
+ 
+             if (zoneOn) {
+-                const margin = outside(x, y, eta + 2.1);
+-                score -= max(0, margin + 24) * 2.9;
+-                score -= max(0, margin) * 3.3;
++                const z = margin(x, y, arrival + 2.7);
++                const safe = reserve(arrival + 2.7);
+ 
+-                if (Z.radius < 240) {
+-                    score -= dist(x, y, Z.x, Z.y) * 0.13;
++                score -= max(0, safe - z) * 7.1;
++                score -= max(0, -z) * 11;
++
++                if (shouldCenter) {
++                    score += min(105, z) * 1.94;
+                 }
++
++                if (Z.radius < 195 || preserve) {
++                    score -= dist(x, y, Z.x, Z.y) * 0.19;
++                }
+             }
+ 
+-            if (koth) {
++            if (hill) {
+                 const hd = dist(x, y, H.x, H.y);
+-                const need = max(0,
+-                    (H.targetScore || MC.targetScore || 100) -
+-                    (me.hillScore || 0));
+-                const finishTime = need /
+-                    (MC.kothPointsPerSec || 10);
+ 
+-                score -= max(0, hd - H.radius + 18) * 3.2;
++                score -= max(0, hd - H.radius + 15) * 4.3;
+ 
+-                if (hd < H.radius - 7) {
+-                    score += 320 + (finishTime < 3 ? 140 : 0);
++                if (hd < H.radius - 4) {
++                    score += 555 + (hillFinish < 3.5 ? 170 : 0);
+                 }
++
++                if (H.nextShiftTick > tick) {
++                    const until = (H.nextShiftTick - tick) * dt;
++                    if (arrival > until && until < 2.5) {
++                        score -= 100;
++                    }
++                }
+             }
+ 
+             if (focus) {
+                 const f = focus.e;
+-                const fd = dist(x, y, f.x, f.y);
+-                const far = max(0, fd - ideal);
+-                const close = max(0, ideal - fd);
++                const fx = f.x + focus.tr.vx * min(0.38, arrival);
++                const fy = f.y + focus.tr.vy * min(0.38, arrival);
++                const d = dist(x, y, fx, fy);
+ 
+-                score -= far * (preserve ? 0.13 : 0.88);
+-                score -= close * (desperate ? 0.48 : 1.04);
++                const line = d < min(620, reach) &&
++                    clear(x, y, f.x, f.y, br, focus.r * 0.55);
+ 
+-                const canSee = fd < min(reach, 680) &&
+-                    clear(x, y, f.x, f.y, br, f.radius * 0.55);
++                if (preserve) {
++                    score += min(390, d) * 0.43;
++                    score += line ? -136 : 76;
++                } else {
++                    const combatFactor = shouldCenter ? 0.38 :
++                        hill ? 0.52 : 1;
+ 
+-                if (canSee) {
+-                    score += preserve ? -55 :
+-                        (focus.kill ? 170 : 112);
++                    score -= combatFactor * (
++                        max(0, d - ideal) * 1.31 +
++                        max(0, ideal - d) * 0.78
++                    );
+ 
+-                    if (wounded && !advantage) score -= 24;
+-                    if (fd < 95) score -= 48;
+-                } else if (preserve) {
+-                    score += 47;
++                    if (line) {
++                        score += combatFactor *
++                            (focus.kill ? 235 : 164);
++
++                        if (d < 205) score += 31;
++                        if (d < 65) score -= 65;
++                    } else if (!shouldCenter && !hill) {
++                        score -= 76;
++                    }
+                 }
+ 
+                 for (let j = 0; j < enemies.length; j++) {
+@@ -837,73 +1001,184 @@
+                     if (q === focus) continue;
+ 
+                     const e = q.e;
+-                    const ed = dist(x, y, e.x, e.y);
++                    const d2 = dist(x, y, e.x, e.y);
+ 
+-                    if (ed < 170) {
+-                        score -= (170 - ed) * 1.08;
++                    if (d2 < 155) {
++                        score -= (155 - d2) * 1.12;
+                     }
+ 
+-                    if (ed < 440 &&
+-                        clear(x, y, e.x, e.y, br, e.radius * 0.5)) {
+-                        score -= (440 - ed) * 0.16 +
+-                            (canSee ? 66 : 23);
++                    if (d2 < 395 &&
++                        clear(x, y, e.x, e.y, br, q.r * 0.55)) {
++                        score -= (395 - d2) * 0.18 +
++                            (line ? 53 : 19);
+                     }
+                 }
+-            } else if (!koth) {
++            } else if (!hill) {
+                 let tx = zoneOn ? Z.x : W * 0.5;
+                 let ty = zoneOn ? Z.y : L * 0.5;
+ 
+                 if (M.lastSeen &&
+-                    tick - M.lastSeen.tick < 180) {
++                    (tick - M.lastSeen.tick) * dt < 2.5) {
+                     tx = M.lastSeen.x;
+                     ty = M.lastSeen.y;
+                 } else if (R.vision > 0) {
+                     const a = M.roam * PI * 0.5 + PI * 0.25;
+-                    const rr = zoneOn
+-                        ? min(220, Z.radius * 0.58) : 220;
+-                    tx += cos(a) * rr;
+-                    ty += sin(a) * rr;
++                    const r = zoneOn
++                        ? min(210, Z.radius * 0.5) : 210;
++
++                    tx += cos(a) * r;
++                    ty += sin(a) * r;
+                 }
+ 
+-                score -= dist(x, y, tx, ty) * 0.95;
++                score -= dist(x, y, tx, ty) * 1.15;
+             }
+ 
+-            let item = null;
+-            let itemBonus = 0;
++            if (M.goal === i) score += 12;
+ 
+-            for (let j = 0; j < items.length; j++) {
+-                const p = items[j];
+-                const d = dist(x, y, p.x, p.y);
++            if (score > best) {
++                best = score;
++                goal = i;
++            }
++        }
+ 
+-                if (d > rad + C.pickupRadius + 3) continue;
++        if (hill) kindGoal = "hill";
++        else if (shouldCenter) kindGoal = "safe";
+ 
+-                let bonus = p.value - d * 0.7;
+-                if (M.goalItem === p.key) bonus += 25;
++        // 战术落点陷入隔墙局部最优时，沿可达路线推进。
++        if (focus && !focus.los && !preserve &&
++            !shouldCenter && !hill) {
+ 
+-                if (bonus > itemBonus) {
+-                    itemBonus = bonus;
+-                    item = p;
++            const fk = cell(focus.e.x, focus.e.y);
++            const gx = cx(goal);
++            const gy = cy(goal);
++
++            if (Number.isFinite(cost[fk]) &&
++                !clear(gx, gy, focus.e.x, focus.e.y,
++                    br, focus.r * 0.55)) {
++
++                let k = fk;
++                let candidate = -1;
++
++                for (let n = 0; n < N && k >= 0; n++) {
++                    const x = cx(k);
++                    const y = cy(k);
++                    const d = dist(x, y, focus.e.x, focus.e.y);
++
++                    if (!solid(kind[k]) &&
++                        margin(x, y, eta[k] + 2.5) >
++                            reserve(eta[k] + 2.5) &&
++                        d < ideal + 45 &&
++                        clear(x, y, focus.e.x, focus.e.y,
++                            br, focus.r * 0.5)) {
++                        candidate = k;
++                    }
++
++                    if (k === start) break;
++                    k = prev[k];
+                 }
++
++                if (candidate >= 0 &&
++                    cost[candidate] < 1150) {
++                    goal = candidate;
++                }
+             }
++        }
+ 
+-            score += itemBonus;
++        let bestItem = -Infinity;
++        let itemCell = -1;
++        let chosen = null;
+ 
+-            if (M.goalCell === i) score += 13;
++        for (let j = 0; j < items.length; j++) {
++            const p = items[j];
++            const base = cell(p.x, p.y);
++            const bx = base % cols;
++            const by = floor(base / cols);
++            let bestAccess = Infinity;
++            let access = -1;
+ 
+-            if (score > best) {
+-                best = score;
+-                goal = i;
+-                goalItem = item;
++            for (let dy = -1; dy <= 1; dy++) {
++                for (let dx = -1; dx <= 1; dx++) {
++                    const x = bx + dx;
++                    const y = by + dy;
++
++                    if (x < 0 || x >= cols ||
++                        y < 0 || y >= rows) continue;
++
++                    const k = y * cols + x;
++
++                    if (solid(kind[k]) ||
++                        !Number.isFinite(cost[k])) continue;
++
++                    const d = dist(cx(k), cy(k), p.x, p.y);
++
++                    if (d > pickupR - 1 &&
++                        !driveClear(cx(k), cy(k), p.x, p.y)) {
++                        continue;
++                    }
++
++                    const value = cost[k] + max(0, d - pickupR + 3);
++
++                    if (value < bestAccess) {
++                        bestAccess = value;
++                        access = k;
++                    }
++                }
+             }
++
++            if (access < 0) continue;
++
++            const arrival = eta[access] + 0.45;
++            const z = margin(p.x, p.y, arrival + 2.6);
++
++            if (z < min(24, reserve(arrival)) ||
++                arrival > left - 0.15) continue;
++
++            let score = p.value - bestAccess * 0.76;
++
++            if (M.item === p.key) score += 77;
++            if (p.ourD < 115) score += 66;
++
++            if (p.theirD + 40 < bestAccess) {
++                score -= min(140, (bestAccess - p.theirD) * 0.43);
++            }
++
++            if (focus && focus.kill && focus.los &&
++                focus.d < 245) score -= 182;
++
++            if (focus && focus.los && focus.d < 120 &&
++                !wounded) score -= 61;
++
++            if (shouldCenter &&
++                z < currentMargin + 13) score -= 205;
++
++            if (hill &&
++                dist(p.x, p.y, H.x, H.y) > H.radius) {
++                score -= 365;
++            }
++
++            if (preserve && p.type === "rapid") score -= 135;
++            if (preserve && p.type === "heal") score += 108;
++
++            if (score > bestItem) {
++                bestItem = score;
++                itemCell = access;
++                chosen = p;
++            }
+         }
+ 
++        if (chosen && bestItem > (desperate ? 112 : 54)) {
++            goal = itemCell;
++            goalItem = chosen;
++            kindGoal = "item";
++        }
++
+         const route = [];
+         let q = goal;
+ 
+         for (let n = 0; n < N && q >= 0; n++) {
+             route.push({
+                 x: cx(q), y: cy(q),
+-                brick: kind[q] === brick
++                k: q, brick: kind[q] === brick
+             });
+ 
+             if (q === start) break;
+@@ -913,59 +1188,55 @@
+         route.reverse();
+ 
+         if (goalItem &&
+-            !blocked(goalItem.x, goalItem.y, rad)) {
++            !blocked(goalItem.x, goalItem.y, rad) &&
++            driveClear(cx(goal), cy(goal),
++                goalItem.x, goalItem.y)) {
+             route.push({
+-                x: goalItem.x, y: goalItem.y,
++                x: goalItem.x,
++                y: goalItem.y,
++                k: goal,
+                 brick: false
+             });
+         }
+ 
+         M.route = route;
+-        M.goalCell = goal;
+-        M.goalItem = goalItem ? goalItem.key : null;
+-        M.nextPlan = tick + (jammed ? 7 : 14);
++        M.goal = goal;
++        M.mode = kindGoal;
++        M.item = goalItem ? goalItem.key : "";
++        M.nextPlan = tick + (jammed || urgentZone ? 6 : 11);
+     }
+ 
+-    if (tick >= M.nextPlan ||
+-        !M.route || !M.route.length) {
+-        plan();
+-    }
++    if (tick >= M.nextPlan || !M.route.length) plan();
+ 
++    const route = M.route;
+     let wx = sx;
+     let wy = sy;
+-    let breach = null;
+     let routeIndex = -1;
+-
+-    const route = M.route;
+-    const navPad = max(1, rad - 0.12);
++    let breach = null;
+ 
+-    for (let i = 0; i < route.length && i < 12; i++) {
++    for (let i = 0; i < min(12, route.length); i++) {
+         const p = route[i];
+ 
+-        if (p.brick && valueAt(p.x, p.y) === brick) {
+-            if (dist(sx, sy, p.x, p.y) < 235) {
+-                const dx = p.x - sx;
+-                const dy = p.y - sy;
+-                const d = len(dx, dy);
++        if (p.brick && terrain(p.x, p.y) === brick) {
++            const dx = p.x - sx;
++            const dy = p.y - sy;
++            const d = len(dx, dy);
+ 
+-                if (d > 0.1) {
+-                    const hit = cast(
+-                        sx, sy, dx / d, dy / d, d + 2, br
+-                    );
++            if (d > 1 && d < 255) {
++                const hit = cast(sx, sy, dx / d, dy / d, d + 1, br);
+ 
+-                    if (hit.mat === brick) {
+-                        breach = {
+-                            x: p.x, y: p.y,
+-                            d: d, hit: hit
+-                        };
+-                    }
++                if (hit.mat === brick && hit.key === p.k) {
++                    breach = {
++                        x: p.x, y: p.y,
++                        d: d, k: p.k
++                    };
+                 }
+             }
+ 
+             break;
+         }
+ 
+-        if (clear(sx, sy, p.x, p.y, navPad, 0)) {
++        if (driveClear(sx, sy, p.x, p.y)) {
+             wx = p.x;
+             wy = p.y;
+             routeIndex = i;
+@@ -978,315 +1249,424 @@
+     }
+ 
+     if (jammed && route.length > 1 &&
+-        dist(sx, sy, wx, wy) < 8) {
+-        const p = route[1];
+-        if (!p.brick) {
+-            wx = p.x;
+-            wy = p.y;
+-        }
++        dist(sx, sy, wx, wy) < 6 &&
++        !route[1].brick) {
++        wx = route[1].x;
++        wy = route[1].y;
+     }
+ 
+     const goalD = dist(sx, sy, wx, wy);
++    const navigating = M.mode === "item" ||
++        M.mode === "safe" || M.mode === "hill" ||
++        M.mode === "cover" || !focus || !focus.los ||
++        routeIndex < route.length - 1 ||
++        goalD > 85 || jammed;
+ 
+     if (!focus && R.vision > 0 &&
+-        goalD < 24 && tick % 45 === 0) {
++        goalD < 28 && tick % 35 === 0) {
+         M.roam = (M.roam + 1) % 4;
+         M.nextPlan = -1;
+     }
+ 
+-    // 敌车轨迹预测，包含一定转向惯性与碰墙滑动。
+-    function buildPrediction(q) {
+-        const e = q.e;
+-        const tr = q.tr;
+-        const path = [[e.x, e.y]];
++    // 四种轨迹假设。预测过程包含转向、地形与墙面滑动。
++    const predictionStep = 0.08;
+ 
+-        let x = e.x;
+-        let y = e.y;
+-        let vx = tr.vx;
+-        let vy = tr.vy;
++    function buildPaths(q) {
++        const e = q.e;
++        const t = q.tr;
++        const paths = [];
++        const initialScale = max(0.2, scale(e.x, e.y));
+ 
+-        const v = len(vx, vy);
+-        const maxV = speed * boostScale * 1.1;
++        let vx0 = t.vx;
++        let vy0 = t.vy;
++        const v = len(vx0, vy0);
++        const cap = speed * boostScale * 1.12;
+ 
+-        if (v > maxV) {
+-            vx *= maxV / v;
+-            vy *= maxV / v;
++        if (v > cap) {
++            vx0 *= cap / v;
++            vy0 *= cap / v;
+         }
+ 
+-        const step = 0.09;
+-        const count = ceil(min(C.bulletLifeSec, 3.6) / step);
++        const count = ceil(
++            min(3.3, C.bulletLifeSec + 0.35) / predictionStep
++        );
+ 
+-        for (let i = 1; i <= count; i++) {
+-            const t = i * step;
++        for (let k = 0; k < 4; k++) {
++            let x = e.x;
++            let y = e.y;
++            let vx = vx0;
++            let vy = vy0;
++            const path = [[x, y]];
+ 
+-            if (t < 0.55 && abs(tr.omega) > 0.45) {
+-                const a = tr.omega * step *
+-                    max(0, 1 - t / 0.62) * 0.7;
+-                const u = vx * cos(a) - vy * sin(a);
+-                vy = vx * sin(a) + vy * cos(a);
+-                vx = u;
+-            }
++            for (let j = 1; j <= count; j++) {
++                const time = j * predictionStep;
++                let factor = 1;
+ 
+-            let factor = 1;
++                if (k === 1 && time < 0.78) {
++                    const a = t.omega * predictionStep *
++                        max(0, 1 - time / 0.85);
+ 
+-            if (t > 0.22) {
+-                factor = clamp(
+-                    tr.lead +
+-                    (tr.stable > 0.3 ? 0.05 : -0.06),
+-                    0.2, 1.06
+-                );
+-            }
++                    const u = vx * cos(a) - vy * sin(a);
++                    vy = vx * sin(a) + vy * cos(a);
++                    vx = u;
++                }
+ 
+-            if (t > 0.72) {
+-                factor *= max(0.27, 1 - (t - 0.72) * 0.43);
+-            }
++                if (k === 2) {
++                    factor = max(0, 1 - time / 0.29);
++                }
+ 
+-            const nx = x + vx * factor * step;
+-            const ny = y + vy * factor * step;
+-            const rr = e.radius || C.tankRadius;
++                if (k === 3) {
++                    factor = time < 0.12 ? 0.52 :
++                        time < 0.22 ? -0.36 : -0.87;
++                }
+ 
+-            if (!blocked(nx, ny, rr)) {
+-                x = nx;
+-                y = ny;
+-            } else {
+-                if (!blocked(nx, y, rr)) x = nx;
+-                else vx = 0;
+-                if (!blocked(x, ny, rr)) y = ny;
+-                else vy = 0;
++                if (time > 0.8) {
++                    factor *= max(0.26, 1 - (time - 0.8) * 0.47);
++                }
++
++                const h = predictionStep * factor *
++                    scale(x, y) / initialScale;
++                const nx = x + vx * h;
++                const ny = y + vy * h;
++
++                if (!blocked(nx, ny, q.r)) {
++                    x = nx;
++                    y = ny;
++                } else {
++                    if (!blocked(nx, y, q.r)) x = nx;
++                    else vx = 0;
++
++                    if (!blocked(x, ny, q.r)) y = ny;
++                    else vy = 0;
++                }
++
++                path.push([x, y]);
+             }
+ 
+-            path.push([x, y]);
++            paths.push(path);
+         }
+ 
+-        q.path = path;
++        q.paths = paths;
++
++        const w = t.weights.slice();
++
++        if (t.stable > 0.38) w[0] *= 1.37;
++        if (abs(t.omega) > 0.7) w[1] *= 1.65;
++        if (t.reversed > 0) {
++            w[2] *= 1.35;
++            w[3] *= 1.38;
++        }
++
++        if (q.d < 115) {
++            w[2] *= 1.45;
++            w[3] *= 0.75;
++        }
++
++        const sum = w[0] + w[1] + w[2] + w[3];
++        for (let i = 0; i < 4; i++) w[i] /= sum;
++        q.weights = w;
+     }
+ 
+-    function predict(q, t) {
+-        if (!q.path) buildPrediction(q);
++    function predict(q, time, k) {
++        if (!q.paths) buildPaths(q);
+ 
+-        const path = q.path;
+-        const f = clamp(t / 0.09, 0, path.length - 1);
++        const p = q.paths[k];
++        const f = clamp(time / predictionStep, 0, p.length - 1);
+         const i = floor(f);
+-        const j = min(i + 1, path.length - 1);
++        const j = min(i + 1, p.length - 1);
+         const a = f - i;
+ 
+         return {
+-            x: path[i][0] + (path[j][0] - path[i][0]) * a,
+-            y: path[i][1] + (path[j][1] - path[i][1]) * a
++            x: p[i][0] + (p[j][0] - p[i][0]) * a,
++            y: p[i][1] + (p[j][1] - p[i][1]) * a
+         };
+     }
+ 
+-    // 火控系统。
++    function allyInLine(x, y, ux, uy, d) {
++        if (!R.friendlyFire || !S.allies) return false;
++
++        for (let i = 0; i < S.allies.length; i++) {
++            const a = S.allies[i];
++            const dx = a.x - x;
++            const dy = a.y - y;
++            const along = dx * ux + dy * uy;
++
++            if (along > 0 && along < d &&
++                abs(dx * uy - dy * ux) <
++                    (a.radius || C.tankRadius) + br + 2) {
++                return true;
++            }
++        }
++
++        return false;
++    }
++
++    // 火控按多个运动模型的共同命中窗口评分。
++    const aimDelay = me.cooldown > dt * 1.1
++        ? min(0.23, me.cooldown) : 0;
++
+     let shot = null;
+     let bestShot = -Infinity;
+-    const aimDelay = clamp(me.cooldown, 0, 0.32);
+ 
+-    function offer(angle, score, type, q, range, flight, face) {
+-        const error = abs(norm(angle - me.turretAngle));
++    function offer(a, score, type, q, d, flight, confidence, face) {
++        const err = abs(norm(a - me.turretAngle));
+ 
+-        score -= error * 14;
+-        if (me.cooldown < 0.12) score -= error * 12;
++        score -= err * (me.cooldown < 0.14 ? 25 : 12);
+ 
+         if (score > bestShot) {
+             bestShot = score;
+             shot = {
+-                angle: angle,
+-                type: type,
+-                q: q,
+-                range: range,
+-                flight: flight,
+-                face: face
++                angle: a, type: type,
++                q: q, d: d, flight: flight,
++                confidence: confidence, face: face
+             };
+         }
+     }
+-
+-    function fireValue(q, d) {
+-        const e = q.e;
+ 
+-        return 320 - d * 0.31 +
+-            (q.kill ? 205 : q.hp <= damage * 2 ? 74 : 0) +
+-            (1 - clamp(q.hp / max(1, e.maxHp), 0, 1)) * 82 +
+-            (q === focus ? 21 : 0) +
+-            (e.rapid > 0 ? 12 : 0) -
+-            (e.shield ? 14 : 0);
++    function priority(q) {
++        return (q.kill ? 230 : q.hp <= damage * 2 ? 93 : 0) +
++            (q === focus ? 33 : 0) +
++            (1 - clamp(q.hp / max(1, q.e.maxHp), 0, 1)) * 68 +
++            (q.tr.recentHit > 0 ? 18 : 0) +
++            min(2, q.cross) * 12;
+     }
+-
+-    function allyInLine(x, y, ux, uy, d) {
+-        if (!R.friendlyFire || !S.allies) return false;
+ 
+-        for (let i = 0; i < S.allies.length; i++) {
+-            const a = S.allies[i];
+-            const dx = a.x - x;
+-            const dy = a.y - y;
+-            const t = dx * ux + dy * uy;
++    function intercept(q, k, x, y) {
++        let t = max(0, (dist(x, y, q.e.x, q.e.y) - muzzle) / bs);
++        let p = predict(q, t + aimDelay, k);
+ 
+-            if (t > 0 && t < d &&
+-                abs(dx * uy - dy * ux) <
+-                    a.radius + br + 2) {
+-                return true;
+-            }
++        for (let j = 0; j < 3; j++) {
++            t = max(0, (dist(x, y, p.x, p.y) - muzzle) / bs);
++            p = predict(q, t + aimDelay, k);
+         }
+ 
+-        return false;
++        return { x: p.x, y: p.y, t: t };
+     }
+ 
+     for (let i = 0; i < enemies.length; i++) {
+         const q = enemies[i];
+         const e = q.e;
+-        let t = max(0, (q.d - muzzle) / bs);
+-        let p = predict(q, t + aimDelay);
+ 
+-        for (let k = 0; k < 3; k++) {
+-            t = max(0,
+-                (dist(sx, sy, p.x, p.y) - muzzle) / bs);
+-            p = predict(q, t + aimDelay);
++        if (q.d > reach + q.r + 80) continue;
++
++        const ps = [];
++        let meanX = 0;
++        let meanY = 0;
++
++        for (let k = 0; k < 4; k++) {
++            const p = intercept(q, k, sx, sy);
++            ps.push(p);
++            meanX += p.x * q.weights[k];
++            meanY += p.y * q.weights[k];
+         }
+ 
+-        let direct = false;
+-        const samples = [1, 0.67, 0.28, 0];
++        const candidates = [
++            [meanX, meanY],
++            [ps[0].x, ps[0].y],
++            [ps[1].x, ps[1].y],
++            [ps[2].x, ps[2].y],
++            [ps[3].x, ps[3].y],
++            [e.x, e.y],
++            [(ps[0].x + ps[2].x) * 0.5,
++                (ps[0].y + ps[2].y) * 0.5]
++        ];
+ 
+-        for (let k = 0; k < samples.length; k++) {
+-            const f = samples[k];
+-            const tx = e.x + (p.x - e.x) * f;
+-            const ty = e.y + (p.y - e.y) * f;
+-            const dx = tx - sx;
+-            const dy = ty - sy;
++        let previousAngle = 100;
++
++        for (let j = 0; j < candidates.length; j++) {
++            const dx = candidates[j][0] - sx;
++            const dy = candidates[j][1] - sy;
+             const d = len(dx, dy);
+ 
+-            if (d < 0.01 || d > reach + e.radius) continue;
++            if (d < 1 || d > reach + q.r) continue;
+ 
++            const a = atan2(dy, dx);
++
++            if (abs(norm(a - previousAngle)) < 0.002) continue;
++            previousAngle = a;
++
+             const ux = dx / d;
+             const uy = dy / d;
++            const flight = max(0, (d - muzzle) / bs);
+             const hit = cast(
+                 sx, sy, ux, uy,
+-                max(0.1, d - e.radius * 0.65), br
++                max(0.1, d - q.r * 0.68), br
+             );
+ 
+-            if (hit.mat === 0) {
+-                if (allyInLine(sx, sy, ux, uy, d)) continue;
++            if (hit.mat !== 0) {
++                if (j === 0 && hit.mat === brick &&
++                    q === focus && q.hp <= damage * 2 &&
++                    q.d < 212 && !preserve &&
++                    hit.key >= 0 && D &&
++                    D[floor(hit.key / cols)][hit.key % cols] === 1) {
++                    offer(a, 126, "finishBrick", null,
++                        hit.d, 0, 1, -1);
++                }
++                continue;
++            }
+ 
+-                const miss = dist(tx, ty, p.x, p.y);
+-                const penalty = min(130, miss * 1.15) + k * 5;
++            if (allyInLine(sx, sy, ux, uy, d)) continue;
+ 
+-                offer(
+-                    atan2(dy, dx),
+-                    fireValue(q, d) - penalty,
+-                    "direct", q, d, t, -1
+-                );
++            let confidence = 0;
++            const rr = q.r + br;
+ 
+-                direct = true;
+-                if (k === 0) break;
+-            } else if (k === 0 && hit.mat === brick &&
+-                !preserve && hit.d < 390) {
+-                offer(
+-                    atan2(dy, dx),
+-                    52 - hit.d * 0.08 +
+-                        (q === focus ? 19 : 0),
+-                    "brick", q, hit.d, 0, -1
++            for (let k = 0; k < 4; k++) {
++                const p = predict(q, flight + aimDelay, k);
++                const px = p.x - sx;
++                const py = p.y - sy;
++                const lateral = abs(px * uy - py * ux);
++                const along = px * ux + py * uy;
++                const longitudinal = abs(along - d);
++                const error = lateral + max(0, longitudinal - rr) * 0.12;
++
++                const probability = clamp(
++                    (rr * 1.32 - error) / (rr * 0.59),
++                    0, 1
+                 );
++
++                confidence += q.weights[k] * probability;
+             }
+-        }
+ 
+-        q.direct = direct;
++            const rangePenalty = d * 0.24 +
++                max(0, d - 270) * 0.22 +
++                max(0, flight - 0.7) * 22;
++
++            const score = 218 + priority(q) +
++                confidence * 178 - rangePenalty +
++                (d < 125 ? 40 : 0) +
++                (d < 200 ? 18 : 0);
++
++            if (confidence > 0.1) {
++                q.direct = true;
++                offer(a, score, "direct", q,
++                    d, flight, confidence, -1);
++            }
++        }
+     }
+ 
+-    if (breach) {
++    if (breach &&
++        !allyInLine(
++            sx, sy,
++            (breach.x - sx) / breach.d,
++            (breach.y - sy) / breach.d,
++            breach.d
++        )) {
++        const emergency = urgentZone || M.mode === "hill";
++
+         offer(
+             atan2(breach.y - sy, breach.x - sx),
+-            145 - breach.d * 0.12 +
+-                (zoneOn && outside(sx, sy, 0) > -25 ? 76 : 0),
+-            "breach", null, breach.d, 0, -1
++            (emergency ? 440 : M.mode === "item" ? 275 : 217) -
++                breach.d * 0.11,
++            "breach", null, breach.d, 0, 1, -1
+         );
+     }
+ 
+-    // 镜像法寻找一次反弹射线，并验证两段弹道。
++    // 镜像折射，验证第一碰撞面及反射后的第二段。
+     function tryBank(q, fi) {
+-        const face = M.faces[fi];
+-        if (!face) return;
+-
+-        const axis = face[0];
+-        const plane = face[1];
+-        const side = face[4];
+-        const e = q.e;
++        const f = M.faces[fi];
++        if (!f) return;
+ 
++        const axis = f[0];
++        const plane = f[1];
++        const side = f[4];
+         const sn = (axis === 0 ? sx : sy) - plane;
+-        const en = (axis === 0 ? e.x : e.y) - plane;
++        const en = (axis === 0 ? q.e.x : q.e.y) - plane;
+ 
+-        if (sn * side < 4 || en * side < -35) return;
++        if (sn * side < 5 || en * side < -20) return;
+ 
+         const mx = axis === 0 ? 2 * plane - sx : sx;
+         const my = axis === 1 ? 2 * plane - sy : sy;
+-        let d = dist(mx, my, e.x, e.y);
++        const initial = dist(mx, my, q.e.x, q.e.y);
+ 
+-        if (d > min(reach + 80, 1020)) return;
++        if (initial > min(reach + 45,
++            bankBonus > 0 ? 835 : 620)) return;
+ 
+-        let t = max(0, (d - muzzle) / bs);
+-        let p = predict(q, t + aimDelay);
++        const t0 = max(0, (initial - muzzle) / bs);
++        const rough = predict(q, t0 + aimDelay, 0);
++        const mn = axis === 0 ? mx : my;
++        const rn = axis === 0 ? rough.x : rough.y;
+ 
+-        for (let k = 0; k < 2; k++) {
+-            d = dist(mx, my, p.x, p.y);
+-            t = max(0, (d - muzzle) / bs);
+-            p = predict(q, t + aimDelay);
++        if (abs(rn - mn) < 0.01) return;
++
++        const roughF = (plane - mn) / (rn - mn);
++        const roughAlong = axis === 0
++            ? my + (rough.y - my) * roughF
++            : mx + (rough.x - mx) * roughF;
++
++        if (roughAlong < f[2] - 65 ||
++            roughAlong > f[3] + 65) return;
++
++        let px = 0;
++        let py = 0;
++
++        for (let k = 0; k < 4; k++) {
++            const p = intercept(q, k, mx, my);
++            px += p.x * q.weights[k];
++            py += p.y * q.weights[k];
+         }
+ 
+-        const pn = axis === 0 ? p.x : p.y;
+-        const mn = axis === 0 ? mx : my;
++        const pn = axis === 0 ? px : py;
+ 
+-        if ((pn - plane) * side < 3 ||
++        if ((pn - plane) * side < 4 ||
+             abs(pn - mn) < 0.01) return;
+ 
+-        const f = (plane - mn) / (pn - mn);
++        const ratio = (plane - mn) / (pn - mn);
+ 
+-        if (f <= 0 || f >= 1) return;
++        if (ratio <= 0 || ratio >= 1) return;
+ 
+-        const bx = mx + (p.x - mx) * f;
+-        const by = my + (p.y - my) * f;
++        const bx = mx + (px - mx) * ratio;
++        const by = my + (py - my) * ratio;
+         const along = axis === 0 ? by : bx;
+ 
+-        if (along < face[2] + 1.5 ||
+-            along > face[3] - 1.5) return;
++        if (along < f[2] + 2 || along > f[3] - 2) return;
+ 
+         const d1 = dist(sx, sy, bx, by);
+-        const d2 = dist(bx, by, p.x, p.y);
++        const d2 = dist(bx, by, px, py);
++        const d = d1 + d2;
+ 
+-        if (d1 < muzzle + 4 || d2 < 8 ||
+-            d1 + d2 > reach) return;
++        if (d1 < muzzle + 4 || d2 < 8 || d > reach) return;
+ 
+         const ux = (bx - sx) / d1;
+         const uy = (by - sy) / d1;
+ 
+-        if (abs(axis === 0 ? ux : uy) < 0.13) return;
++        if (abs(axis === 0 ? ux : uy) < 0.16) return;
+ 
+-        const hit = cast(sx, sy, ux, uy, d1 + 3, br);
++        const h1 = cast(sx, sy, ux, uy, d1 + 3, br);
+ 
+-        if (hit.mat !== steel ||
+-            hit.axis !== axis ||
+-            abs(hit.d - d1) > 2.2) return;
++        if (h1.mat !== steel || h1.axis !== axis ||
++            abs(h1.d - d1) > 1.8) return;
+ 
+         const rx = axis === 0 ? -ux : ux;
+         const ry = axis === 1 ? -uy : uy;
+ 
+-        const second = cast(
+-            bx + rx * 0.35,
+-            by + ry * 0.35,
+-            rx, ry,
+-            max(0.1, d2 - e.radius * 0.6), br
++        const h2 = cast(
++            bx + rx * 0.4, by + ry * 0.4,
++            rx, ry, max(0.1, d2 - q.r * 0.65), br
+         );
+ 
+-        if (second.mat !== 0) return;
+-        if (allyInLine(sx, sy, ux, uy, d1)) return;
+-        if (allyInLine(bx, by, rx, ry, d2)) return;
++        if (h2.mat !== 0 ||
++            allyInLine(sx, sy, ux, uy, d1) ||
++            allyInLine(bx, by, rx, ry, d2)) return;
+ 
+-        const bonus = MC.ricochetDamageBonus || 0;
+-        const value = fireValue(q, d1 + d2) -
+-            33 + bonus * 95 +
+-            (!q.direct ? 15 : 0) -
+-            (d1 + d2 > 650 ? 38 : 0);
++        const flight = max(0, (d - muzzle) / bs);
++        let confidence = 0;
+ 
++        for (let k = 0; k < 4; k++) {
++            const p = predict(q, flight + aimDelay, k);
++            const error = abs((p.x - bx) * ry - (p.y - by) * rx);
++
++            confidence += q.weights[k] *
++                clamp((q.r + br + 3 - error) / 12, 0, 1);
++        }
++
++        if (confidence < 0.24) return;
++
+         offer(
+             atan2(uy, ux),
+-            value, "bank", q,
+-            d1 + d2, t, fi
++            166 + priority(q) + confidence * 151 -
++                d * 0.29 + bankBonus * 118 -
++                max(0, d - 370) * 0.16,
++            "bank", q, d, flight, confidence, fi
+         );
+     }
+ 
+@@ -1300,28 +1680,23 @@
+             }
+         }
+ 
+-        const faces = M.faces;
+-        const phase = tick % 4;
++        const phase = tick % 5;
+ 
+         for (let j = 0; j < enemies.length; j++) {
+             const q = enemies[j];
+-
+-            if (q.direct &&
+-                !(MC.ricochetDamageBonus > 0)) continue;
+ 
+-            if (q.d > 900) continue;
++            if (q.d > 650 || (q.direct && bankBonus <= 0)) {
++                continue;
++            }
+ 
+-            for (let i = phase; i < faces.length; i += 4) {
++            for (let i = phase; i < M.faces.length; i += 5) {
+                 tryBank(q, i);
+             }
+         }
+     }
+ 
+     if (shot && shot.type === "bank") {
+-        M.bank = {
+-            face: shot.face,
+-            id: shot.q.e.id
+-        };
++        M.bank = { id: shot.q.e.id, face: shot.face };
+     } else if (shot && shot.type === "direct") {
+         M.bank = null;
+     }
+@@ -1332,87 +1707,132 @@
+     if (shot) {
+         aimAngle = shot.angle;
+ 
+-        const targetR = shot.q
+-            ? shot.q.e.radius + br : tile * 0.34;
+-        const tolerance = min(
+-            0.16,
+-            targetR * (shot.type === "bank" ? 0.31 : 0.55) /
+-            max(25, shot.range)
++        const err = abs(norm(aimAngle - me.turretAngle));
++        const rr = shot.q ? shot.q.r + br : tile * 0.32;
++        const tolerance = clamp(
++            rr * (shot.type === "bank" ? 0.28 : 0.48) /
++                max(22, shot.d),
++            0.008, 0.145
+         );
+ 
+-        const error = abs(norm(aimAngle - me.turretAngle));
+-        const ready = me.cooldown <= dt * 1.1;
++        const ready = me.cooldown <= dt * 1.05;
++        const aligned = err <= tolerance +
++            min(tt * dt * 0.65, 0.062);
+ 
+-        fire = ready &&
+-            error <= turretRate * dt * 0.91 + tolerance;
++        let useful = true;
+ 
+-        if (fire && shot.q &&
+-            (shot.type === "direct" || shot.type === "bank") &&
+-            shot.flight > 0.16 && shot.flight < 1.65) {
++        if (shot.q) {
+             const q = shot.q;
+-            M.sample = {
+-                id: q.id,
+-                x: q.e.x,
+-                y: q.e.y,
+-                vx: q.tr.vx,
+-                vy: q.tr.vy,
+-                t: shot.flight,
+-                until: tick + max(1, floor(shot.flight / dt))
+-            };
++            const d = shot.d;
++            const bank = shot.type === "bank";
++
++            let threshold = d < 145 ? 0.15 :
++                d < 245 ? 0.29 :
++                d < 360 ? 0.40 : 0.51;
++
++            if (bank) threshold += 0.09;
++            if (q.kill) threshold -= 0.16;
++            if (me.rapid > 0) threshold -= 0.09;
++            if (desperate) threshold -= 0.12;
++            if (q.tr.stable > 0.55) threshold -= 0.04;
++
++            const maxRange = min(reach,
++                bankBonus > 0 ? 705 :
++                    q.kill || desperate ? 585 :
++                    me.rapid > 0 ? 505 : 455);
++
++            useful = d < maxRange &&
++                shot.confidence >= max(0.11, threshold);
++
++            if (d > 270 && focus &&
++                focus.los && focus.d < 155 &&
++                q !== focus && !q.kill) {
++                useful = false;
++            }
++
++            if (preserve && d > 260 &&
++                !q.kill && shot.confidence < 0.62) {
++                useful = false;
++            }
+         }
++
++        fire = !!(ready && aligned && useful);
++
++        if (fire && shot.q &&
++            shot.flight > 0.13 && shot.flight < 1.8 &&
++            tick - M.lastFire > 2) {
++
++            const positions = [];
++
++            for (let k = 0; k < 4; k++) {
++                positions.push(predict(shot.q, shot.flight, k));
++            }
++
++            let ux = cos(shot.angle);
++            let uy = sin(shot.angle);
++
++            if (shot.type === "bank") {
++                const face = M.faces[shot.face];
++
++                if (face[0] === 0) ux = -ux;
++                else uy = -uy;
++            }
++
++            M.samples.push({
++                id: shot.q.id,
++                positions: positions,
++                ux: ux, uy: uy,
++                until: tick + max(1, floor(shot.flight / dt + 0.5))
++            });
++
++            if (M.samples.length > 8) M.samples.shift();
++        }
++
++        if (fire) M.lastFire = tick;
+     } else if (focus) {
+-        const p = predict(
+-            focus, min(1.3, focus.d / bs)
+-        );
++        const p = predict(focus,
++            min(1.1, focus.d / bs + aimDelay), 0);
++
+         aimAngle = atan2(p.y - sy, p.x - sx);
+-    } else if (goalD > 5) {
++    } else if (goalD > 1) {
+         aimAngle = atan2(wy - sy, wx - sx);
+     }
+ 
+-    // 将来弹展开为具有起止时间的直线段。
++    // 来弹逐段展开，按实际速度与剩余反弹次数计算。
+     const horizon = clamp(
+-        0.84 + 105 / max(150, bs),
+-        0.94, 1.36
++        0.79 + 107 / max(150, bs), 0.94, 1.32
+     );
+ 
+     const segments = [];
+-    let hazardCount = 0;
++    let hazards = 0;
+     let closeThreat = null;
+-    let closeThreatTime = 999;
++    let closeTime = Infinity;
+ 
+-    function addSegment(
+-        x, y, vx, vy, a, b, id, weight, virtual
+-    ) {
++    function segment(x, y, vx, vy, a, b, id, w, virtual) {
+         if (b <= a + 0.0001) return;
+ 
+         const ox = x - vx * a;
+         const oy = y - vy * a;
+         const vv = vx * vx + vy * vy;
+-        const pointT = clamp(
++
++        const t = clamp(
+             ((sx - ox) * vx + (sy - oy) * vy) /
+                 max(0.001, vv), a, b
+         );
+ 
+-        const closest = dist(
+-            sx, sy,
+-            ox + vx * pointT,
+-            oy + vy * pointT
+-        );
++        const d = dist(sx, sy, ox + vx * t, oy + vy * t);
+ 
+-        if (closest >
+-            rad + br + speed * boostScale * b + 40) return;
++        if (d > rad + br + speed * boostScale * b + 38) return;
+ 
+         segments.push({
+             x: ox, y: oy,
+             vx: vx, vy: vy,
+-            a: a, b: b,
+-            id: id, w: weight,
+-            virtual: virtual
++            a: a, b: b, id: id,
++            w: w, virtual: virtual
+         });
+ 
+-        if (!virtual && closest < rad + br + 40 &&
+-            pointT < closeThreatTime) {
+-            closeThreatTime = pointT;
++        if (!virtual && d < rad + br + 42 && t < closeTime) {
++            closeTime = t;
+             closeThreat = { vx: vx, vy: vy };
+         }
+     }
+@@ -1421,16 +1841,14 @@
+         const b = B[i];
+ 
+         if (b.owner === me.id) continue;
+-
+-        if (S.mode === "boss" &&
+-            !R.friendlyFire &&
+-            b.team === me.team) continue;
++        if (!R.friendlyFire && me.team != null &&
++            b.team === me.team && duelMode) continue;
+ 
+         const bv = len(b.vx, b.vy);
+-        if (bv < 0.01) continue;
+ 
+-        if (dist(sx, sy, b.x, b.y) >
+-            (bv + speed * boostScale) * horizon + rad + 35) {
++        if (bv < 0.01 ||
++            dist(sx, sy, b.x, b.y) >
++                (bv + speed * boostScale) * horizon + rad + 40) {
+             continue;
+         }
+ 
+@@ -1439,29 +1857,24 @@
+         let ux = b.vx / bv;
+         let uy = b.vy / bv;
+         let t = 0;
+-        let remaining = max(
+-            0,
++
++        let remaining = max(0,
+             (b.maxBounces == null ? R.bounces : b.maxBounces) -
+-            (b.bounces || 0)
+-        );
++            (b.bounces || 0));
+ 
+-        const id = hazardCount++;
+-        let weight = clamp(
+-            (b.damage || enemyDamage) / max(1, enemyDamage),
+-            0.65, 3
++        let w = clamp(
++            (b.damage || incoming) / max(1, incoming),
++            0.5, 4
+         );
+ 
+-        for (let j = 0; j < 7 && t < horizon; j++) {
+-            const hit = cast(
+-                x, y, ux, uy, (horizon - t) * bv, br
+-            );
++        const id = hazards++;
+ 
++        for (let j = 0; j < 8 && t < horizon; j++) {
++            const hit = cast(x, y, ux, uy, (horizon - t) * bv, br);
+             const end = min(horizon, t + hit.d / bv);
+ 
+-            addSegment(
+-                x, y, ux * bv, uy * bv,
+-                t, end, id, weight, false
+-            );
++            segment(x, y, ux * bv, uy * bv,
++                t, end, id, w, false);
+ 
+             if (hit.mat !== steel || remaining <= 0 ||
+                 end >= horizon - 0.0001) break;
+@@ -1472,65 +1885,57 @@
+             if (hit.axis === 0) ux = -ux;
+             else uy = -uy;
+ 
+-            x += ux * 0.25;
+-            y += uy * 0.25;
++            x += ux * 0.3;
++            y += uy * 0.3;
++            t = end + 0.3 / bv;
+             remaining--;
+-
+-            weight += MC.ricochetDamageBonus || 0;
+-            t = end + 0.25 / bv;
++            w += bankBonus;
+         }
+     }
+ 
+-    // 敌炮即将装填时，给潜在射线较低权重。
++    // 即将开火的敌炮提供预警，真实弹道拥有最高优先级。
+     for (let i = 0; i < enemies.length; i++) {
+         const q = enemies[i];
+         const e = q.e;
+ 
+-        if (!q.los || q.d > 395 ||
+-            e.cooldown > 0.32) continue;
++        if (!q.los || q.d > 410 ||
++            e.cooldown > 0.4) continue;
+ 
+-        const a = atan2(sy - e.y, sx - e.x);
+-        const err = abs(norm(a - e.turretAngle));
++        const bearing = atan2(sy - e.y, sx - e.x);
++        const err = abs(norm(bearing - e.turretAngle));
++
+         const delay = max(
+-            0.045,
+-            e.cooldown || 0,
+-            max(0, err - 0.12) / turretRate
++            0.035, e.cooldown || 0,
++            max(0, err - 0.13) / max(0.1, tt)
+         );
+ 
+-        if (delay > 0.34) continue;
++        if (delay > 0.38) continue;
+ 
+-        const angle = err < 0.24 ? e.turretAngle : a;
+-        const ux = cos(angle);
+-        const uy = sin(angle);
+-        const em = max(0, e.radius - C.muzzleInset);
++        const a = err < 0.27 ? e.turretAngle : bearing;
++        const ux = cos(a);
++        const uy = sin(a);
++        const em = max(0, q.r - C.muzzleInset);
+         const x = e.x + ux * em;
+         const y = e.y + uy * em;
+-        const hit = cast(
+-            x, y, ux, uy, bs * (horizon - delay), br
+-        );
++        const hit = cast(x, y, ux, uy, bs * (horizon - delay), br);
+ 
+-        addSegment(
++        segment(
+             x, y, ux * bs, uy * bs,
+-            delay,
+-            min(horizon, delay + hit.d / bs),
+-            hazardCount++, 1, true
++            delay, min(horizon, delay + hit.d / bs),
++            hazards++, err < 0.22 ? 1 : 0.65, true
+         );
+     }
+ 
+-    // 候选动作短期模拟。
+-    const risks = new Float64Array(max(1, hazardCount));
++    // 局部轨迹模拟与连续时间碰撞检测。
++    const risks = new Float64Array(max(1, hazards));
++    const dangerR = rad + br + 4.4;
++    const cautionR = rad + br + 21;
+     const desired = goalD > 1
+-        ? atan2(wy - sy, wx - sx)
+-        : M.lastDir;
++        ? atan2(wy - sy, wx - sx) : M.lastDir;
+ 
+-    const focusBearing = focus
++    const bearing = focus
+         ? atan2(focus.e.y - sy, focus.e.x - sx)
+         : desired;
+-
+-    const hitRadius = rad + br;
+-    const dangerRadius = hitRadius + 4.2;
+-    const cautionRadius = hitRadius + 22;
+-    const outsideNow = outside(sx, sy, 0);
+ 
+     let bestAction = null;
+     let bestActionScore = -Infinity;
+@@ -1539,58 +1944,51 @@
+         let x = sx;
+         let y = sy;
+         let angle = me.angle;
+-        let initial = norm(direction - angle);
+-
+-        let sign = forcedSign ||
+-            (abs(initial) > PI * 0.5 ? -1 : 1);
+-
++        let t = 0;
++        let steps = 0;
+         let firstMove = 0;
+         let firstTurn = 0;
+         let wallLoss = 0;
+-        let score = 0;
++        let travel = 0;
+         let zoneCost = 0;
+-        let pickupBonus = 0;
+-        let t = 0;
+-        let middleD = goalD;
++        let collected = 0;
++        let hillTime = 0;
++        let score = 0;
+         let earlyD = goalD;
+-        let steps = 0;
+-        let travel = 0;
+-        let enteredHill = 0;
++        let middleD = goalD;
++        let firstSide = 0;
++        let riskNear = 0;
+ 
++        const precise = style === 1 || style === 2;
++        const sign = forcedSign ||
++            (abs(norm(direction - angle)) > PI * 0.5 ? -1 : 1);
++
+         risks.fill(0);
+ 
+         const step = dt * max(2, floor(0.067 / dt));
+-        const stop = style === 3;
+-        const precise = style === 1 || style === 2;
+ 
+         while (t < horizon - 0.0001) {
+-            const h = min(
+-                horizon - t,
+-                steps === 0 ? dt : step
+-            );
+-
++            const h = min(horizon - t, steps === 0 ? dt : step);
+             let heading = direction;
+-            let remaining = 1e9;
++            let remain = Infinity;
+ 
+             if (precise) {
+-                remaining = dist(x, y, wx, wy);
++                remain = dist(x, y, wx, wy);
+ 
+-                if (remaining > 0.6) {
+-                    heading = atan2(wy - y, wx - x);
+-                }
++                if (remain > 0.5) heading = atan2(wy - y, wx - x);
+             }
+ 
+             const targetAngle = heading + (sign < 0 ? PI : 0);
+             const error = norm(targetAngle - angle);
+ 
+-            let turn = clamp(error / (turnRate * h), -1, 1);
++            let turn = clamp(error / max(0.001, tr * h), -1, 1);
+             let move = sign;
+ 
+-            if (stop) {
++            if (style === 3) {
+                 move = 0;
+                 turn = clamp(
+-                    norm(focusBearing - angle) / (turnRate * h),
+-                    -1, 1
++                    norm(bearing + PI * 0.5 - angle) /
++                        max(0.001, tr * h), -1, 1
+                 );
+             } else if (style === 4) {
+                 turn = 0;
+@@ -1598,22 +1996,19 @@
+                 turn = 1;
+             } else if (style === 6) {
+                 turn = -1;
++            } else if (style === 7 && t > 0.28) {
++                move = -sign;
+             } else if (precise) {
+-                if (remaining < 2.5) {
++                if (remain < 1.8) {
+                     move = 0;
+                 } else {
+-                    const maxMove = min(
+-                        1,
+-                        remaining /
+-                        max(1, speed * terrainSpeed(x, y) * h)
+-                    );
+-
+-                    move *= maxMove;
++                    move *= min(1,
++                        remain / max(1, speed * scale(x, y) * h));
+ 
+                     if (style === 2) {
+-                        if (abs(error) > 0.26) move = 0;
+-                        else if (abs(error) > 0.13) move *= 0.55;
+-                    } else if (abs(error) > 1.15) {
++                        if (abs(error) > 0.22) move = 0;
++                        else if (abs(error) > 0.11) move *= 0.52;
++                    } else if (abs(error) > 1.12) {
+                         move *= 0.38;
+                     }
+                 }
+@@ -1624,12 +2019,11 @@
+                 firstTurn = turn;
+             }
+ 
+-            angle = norm(angle + turn * turnRate * h);
++            angle = norm(angle + tr * turn * h);
+ 
+-            const velocity = speed * terrainSpeed(x, y) * move;
++            const velocity = speed * scale(x, y) * move;
+             const dx = cos(angle) * velocity * h;
+             const dy = sin(angle) * velocity * h;
+-
+             let nx = x + dx;
+             let ny = y + dy;
+ 
+@@ -1640,13 +2034,12 @@
+                 if (!blocked(x + dx, y, rad)) nx += dx;
+                 if (!blocked(nx, y + dy, rad)) ny += dy;
+ 
+-                const lost = len(dx, dy) - dist(x, y, nx, ny);
+-                wallLoss += max(0, lost);
++                wallLoss += max(0, len(dx, dy) - dist(x, y, nx, ny));
+             }
+ 
++            const end = t + h;
+             const avx = (nx - x) / h;
+             const avy = (ny - y) / h;
+-            const end = t + h;
+ 
+             for (let j = 0; j < segments.length; j++) {
+                 const g = segments[j];
+@@ -1655,17 +2048,14 @@
+ 
+                 const a = max(t, g.a);
+                 const b = min(end, g.b);
+-                const rx = x + avx * (a - t) -
+-                    g.x - g.vx * a;
+-                const ry = y + avy * (a - t) -
+-                    g.y - g.vy * a;
+-
++                const rx = x + avx * (a - t) - g.x - g.vx * a;
++                const ry = y + avy * (a - t) - g.y - g.vy * a;
+                 const rvx = avx - g.vx;
+                 const rvy = avy - g.vy;
+-                const vv = rvx * rvx + rvy * rvy;
+ 
+                 const u = clamp(
+-                    -(rx * rvx + ry * rvy) / max(0.001, vv),
++                    -(rx * rvx + ry * rvy) /
++                        max(0.001, rvx * rvx + rvy * rvy),
+                     0, b - a
+                 );
+ 
+@@ -1673,83 +2063,97 @@
+                 const py = ry + rvy * u;
+                 const dd = px * px + py * py;
+ 
+-                if (dd > cautionRadius * cautionRadius) continue;
++                if (dd > cautionR * cautionR) continue;
+ 
+                 const d = sqrt(dd);
+                 const at = a + u;
+-                let risk;
++                let risk = 0;
+ 
+                 if (g.virtual) {
+-                    risk = max(0, cautionRadius - d) * 2.75 *
+-                        (1 - 0.3 * at / horizon);
+-                } else if (d < dangerRadius) {
+-                    risk = (2850 +
+-                        (dangerRadius - d) * 8) *
+-                        (1 - 0.17 * at / horizon) * g.w;
++                    risk = max(0, cautionR - d) *
++                        (me.shield ? 1.8 : 3.15) *
++                        (1 - 0.36 * at / horizon) * g.w;
++                } else if (d < dangerR) {
++                    risk = (3100 + (dangerR - d) * 10) *
++                        (1 - 0.19 * at / horizon) * g.w;
+ 
+-                    if (!me.shield && me.hp <= enemyDamage * g.w) {
+-                        risk *= 1.65;
++                    if (me.shield) risk *= 0.58;
++                    if (!me.shield && me.hp <= incoming * g.w) {
++                        risk *= 1.7;
+                     }
++
++                    if (at < 0.25) riskNear = max(riskNear, risk);
+                 } else {
+-                    const gap = cautionRadius - d;
+-                    risk = gap * gap * 0.65 *
+-                        (1 - 0.35 * at / horizon) * g.w;
++                    const gap = cautionR - d;
++                    risk = gap * gap * 0.68 *
++                        (1 - 0.37 * at / horizon) * g.w;
+                 }
+ 
+                 if (risk > risks[g.id]) risks[g.id] = risk;
+             }
+ 
+             if (zoneOn) {
+-                const out = outside(nx, ny, end);
++                const z = margin(nx, ny, end);
++                const buffer = min(31, reserve(end));
+ 
+-                if (out > 0) {
+-                    zoneCost += h *
+-                        (zoneDPS * 15 + min(160, out * 1.6));
+-                } else if (out > -24) {
+-                    zoneCost += h * (24 + out) * 1.05;
++                if (z < 0) {
++                    zoneCost += h * (
++                        195 + zoneDPS * 24 + min(240, -z * 3.6)
++                    );
++                } else if (z < buffer) {
++                    zoneCost += h * (buffer - z) * 3.9;
+                 }
+             }
+ 
+             for (let j = 0; j < items.length; j++) {
+                 const p = items[j];
+-                const dxp = nx - p.x;
+-                const dyp = ny - p.y;
+-                const radius = rad + C.pickupRadius - 1;
+ 
+-                if (dxp * dxp + dyp * dyp < radius * radius) {
+-                    pickupBonus = max(
+-                        pickupBonus,
+-                        p.value * (0.8 - 0.14 * end / horizon)
+-                    );
++                if (p.ourD > speed * boostScale * horizon +
++                    pickupR + 10) continue;
++
++                const ax = nx - p.x;
++                const ay = ny - p.y;
++
++                if (ax * ax + ay * ay <
++                    (pickupR - 1) * (pickupR - 1)) {
++                    collected = max(collected,
++                        p.value * (0.9 - 0.23 * end / horizon) +
++                        (M.item === p.key ? 69 : 0));
+                 }
+             }
+ 
+-            if (koth &&
+-                dist(nx, ny, H.x, H.y) < H.radius - 2) {
+-                enteredHill += h * 104;
++            if (hill && dist(nx, ny, H.x, H.y) < H.radius - 1) {
++                hillTime += h;
+             }
+ 
+             for (let j = 0; j < enemies.length; j++) {
+-                const e = enemies[j].e;
+-                const dxE = nx - e.x;
+-                const dyE = ny - e.y;
+-                const rr = rad + e.radius + 9;
++                const q = enemies[j];
++                const e = q.e;
++                const ex = e.x + q.tr.vx * min(0.32, end);
++                const ey = e.y + q.tr.vy * min(0.32, end);
++                const dxE = nx - ex;
++                const dyE = ny - ey;
++                const rr = rad + q.r + 6;
+ 
+                 if (dxE * dxE + dyE * dyE < rr * rr) {
+-                    score -= h * 145;
++                    score -= h * 245;
+                 }
+             }
+ 
+             travel += dist(x, y, nx, ny);
+-
+             x = nx;
+             y = ny;
+ 
+-            if (t < 0.24 && end >= 0.24) {
++            if (t < 0.23 && end >= 0.23) {
+                 earlyD = dist(x, y, wx, wy);
++
++                firstSide = abs(
++                    (x - sx) * sin(bearing) -
++                    (y - sy) * cos(bearing)
++                );
+             }
+ 
+-            if (t < 0.57 && end >= 0.57) {
++            if (t < 0.55 && end >= 0.55) {
+                 middleD = dist(x, y, wx, wy);
+             }
+ 
+@@ -1757,132 +2161,149 @@
+             steps++;
+         }
+ 
+-        for (let i = 0; i < hazardCount; i++) {
+-            score -= risks[i];
+-        }
++        for (let i = 0; i < hazards; i++) score -= risks[i];
+ 
++        score -= riskNear * 0.08;
++        score -= zoneCost;
++        score -= wallLoss * (jammed ? 4.4 : 1.65);
++        score += collected;
++        score += hillTime * 196;
++
+         const endD = dist(x, y, wx, wy);
+-        const displacement = dist(x, y, sx, sy);
++        const displacement = dist(sx, sy, x, y);
+ 
+-        const pathMatters = !!M.goalItem ||
+-            routeIndex < route.length - 1 ||
+-            goalD > 70 || !focus || !focus.los ||
+-            outsideNow > -45 || koth || jammed;
++        let pathWeight = navigating ? 1.11 : 0.37;
+ 
+-        const pathWeight = pathMatters ? 1.05 : 0.42;
++        if (M.mode === "item") pathWeight = 1.55;
++        if (M.mode === "safe") pathWeight = 1.57;
++        if (M.mode === "hill") pathWeight = 1.42;
++        if (urgentZone) pathWeight = max(pathWeight, 1.49);
+ 
+         score += pathWeight * (
+-            (goalD - endD) * 0.78 +
+-            (goalD - middleD) * 0.54 +
+-            (goalD - earlyD) * 0.42
++            (goalD - endD) * 0.76 +
++            (goalD - middleD) * 0.60 +
++            (goalD - earlyD) * 0.65
+         );
+ 
+-        score -= wallLoss * (jammed ? 3.7 : 1.28);
+-        score -= zoneCost;
+-        score += pickupBonus;
+-        score += enteredHill;
++        if (navigating && goalD > 30 &&
++            endD > 24 && !clear(
++                x, y, wx, wy, rad - 0.15, 0
++            )) score -= 39;
+ 
+         if (zoneOn) {
+-            const endOut = outside(x, y, horizon + 1.1);
++            const z = margin(x, y, horizon + 2.6);
++            const buffer = reserve(horizon + 2.6);
+ 
+-            score -= max(0, endOut + 19) * 2.6;
++            score -= max(0, buffer - z) * 5.2;
++            score -= max(0, -z) * 8.5;
+ 
+-            if (outsideNow > 0) {
+-                score += (outsideNow - endOut) * 2.4;
++            if (urgentZone) {
++                score += clamp(
++                    z - currentMargin, -100, 100
++                ) * 2.7;
+             }
+-        }
+-
+-        if (pathMatters && goalD > 45 &&
+-            endD > 25 &&
+-            !clear(x, y, wx, wy, navPad, 0)) {
+-            score -= 41;
+         }
+ 
+         if (focus) {
+             const e = focus.e;
+-            const tx = e.x + focus.tr.vx * 0.28;
+-            const ty = e.y + focus.tr.vy * 0.28;
++            const tx = e.x + focus.tr.vx * 0.3;
++            const ty = e.y + focus.tr.vy * 0.3;
+             const d = dist(x, y, tx, ty);
+             const initialD = dist(sx, sy, tx, ty);
++            const weight = navigating ? 0.23 : 0.88;
+ 
+-            const oldError = abs(initialD - ideal);
+-            const newError = abs(d - ideal);
++            score += (abs(initialD - ideal) -
++                abs(d - ideal)) * weight;
+ 
+-            score += (oldError - newError) *
+-                (pathMatters ? 0.21 : 0.54);
++            let safeD = advantage || reloadWindow ? 69 :
++                wounded ? 131 : 99;
+ 
+-            const safeDistance = advantage || desperate
+-                ? 77 : wounded ? 159 : 123;
++            if (focus.kill || desperate) safeD = 63;
++            if (preserve) safeD = 175;
+ 
+-            score -= max(0, safeDistance - d) *
+-                (desperate ? 0.7 : 1.48);
++            score -= max(0, safeD - d) *
++                (desperate ? 0.92 : 1.62);
+ 
+             if (focus.los) {
+                 const transverse = abs(
+-                    (x - sx) * sin(focusBearing) -
+-                    (y - sy) * cos(focusBearing)
++                    (x - sx) * sin(bearing) -
++                    (y - sy) * cos(bearing)
+                 );
+ 
+-                score += min(105, transverse) *
+-                    (pathMatters ? 0.17 : 0.49);
++                const needsDodge = e.cooldown < 0.33 &&
++                    !me.shield;
+ 
+-                if (travel < 24 && e.cooldown < 0.65) {
+-                    score -= 23;
++                score += min(100, transverse) *
++                    (navigating ? 0.14 : needsDodge ? 0.61 : 0.34);
++
++                if (needsDodge) {
++                    score += min(24, firstSide) * 0.92;
++                    score += abs(sin(angle - bearing)) * 14;
++
++                    if (travel < 20) score -= 32;
+                 }
+ 
+-                const sideFacing = abs(sin(angle - focusBearing));
+-                score += sideFacing * 11;
++                if (reloadWindow && !navigating && initialD > 116) {
++                    score += clamp(initialD - d, -75, 75) * 0.6;
++                }
+             }
+ 
+-            if (d < 520) {
+-                const line = clear(
+-                    x, y, e.x, e.y, br, e.radius * 0.55
+-                );
++            if (d < 535) {
++                const line = clear(x, y, e.x, e.y,
++                    br, focus.r * 0.6);
+ 
+                 if (line) {
+-                    if (preserve) score -= 39;
+-                    else if (focus.kill) score += 43;
+-                    else if (me.cooldown < 0.3) score += 21;
+-                    else if (wounded) score -= 18;
+-                } else if (focus.los &&
+-                    me.cooldown > 0.34) {
+-                    score += 27;
++                    if (preserve) {
++                        score -= 72;
++                    } else if (focus.kill) {
++                        score += 70;
++                    } else if (me.cooldown < 0.28) {
++                        score += 33;
++                    } else if (wounded && !advantage) {
++                        score -= 24;
++                    }
++
++                    if (!preserve && d < 155 &&
++                        me.cooldown < 0.27) score += 25;
++                } else if (focus.los && me.cooldown > 0.3) {
++                    score += 25;
+                 }
+             }
+ 
+             for (let i = 0; i < enemies.length; i++) {
+                 const q = enemies[i];
+-
+                 if (q === focus) continue;
+ 
+-                const other = q.e;
+-                const d2 = dist(x, y, other.x, other.y);
+-                score -= max(0, 155 - d2) * 0.67;
++                const e2 = q.e;
++                const d2 = dist(x, y, e2.x, e2.y);
+ 
+-                if (d2 < 330 &&
+-                    clear(x, y, other.x, other.y,
+-                        br, other.radius * 0.5)) {
+-                    score -= 23 + (330 - d2) * 0.075;
++                score -= max(0, 147 - d2) * 0.85;
++
++                if (d2 < 345 &&
++                    clear(x, y, e2.x, e2.y, br, q.r * 0.55)) {
++                    score -= 28 + (345 - d2) * 0.10;
+                 }
+             }
+         }
+ 
+         if (jammed) {
+-            score += min(80, displacement) * 0.74;
+-            if (displacement < 13) score -= 67;
++            score += min(85, displacement) * 1.08;
++            if (displacement < 12) score -= 94;
+         }
+ 
+-        if (valueAt(x, y) === mud) score -= 13;
+-        if (valueAt(x, y) === boost) score += 7;
++        if (terrain(x, y) === mud) score -= 15;
++        if (terrain(x, y) === boost) score += 10;
+ 
+-        if (firstMove * M.lastMove < -0.1) score -= 3.3;
+-        if (firstTurn * M.lastTurn < -0.15) score -= 1.6;
++        if (firstMove * M.lastMove < -0.1) score -= 3.5;
++        if (firstTurn * M.lastTurn < -0.15) score -= 1.8;
+ 
+-        score += cos(norm(direction - M.lastDir)) * 3.1;
++        score += cos(norm(direction - M.lastDir)) * 3.7;
+ 
+-        if (precise && goalD < 65 &&
+-            pathMatters && endD < 8) {
+-            score += 19;
++        if (precise && navigating && endD < 7) score += 23;
++
++        if (navigating && goalD > 30 &&
++            displacement < 9 && !breach && !jammed) {
++            score -= 36;
+         }
+ 
+         if (score > bestActionScore) {
+@@ -1895,7 +2316,6 @@
+         }
+     }
+ 
+-    // 精确寻路、直接转向、惯性运动、全向规避。
+     simulate(desired, 1, 0);
+     simulate(desired, 2, 0);
+     simulate(desired, 0, 0);
+@@ -1904,18 +2324,20 @@
+     simulate(me.angle, 3, 1);
+ 
+     const directions = segments.length ? 16 : 12;
+-    const offset = goalD > 8 ? desired : focusBearing;
++    const offset = goalD > 9 ? desired : bearing;
+ 
+     for (let i = 0; i < directions; i++) {
+         simulate(offset + TAU * i / directions, 0, 0);
+     }
+ 
+     if (focus) {
+-        simulate(focusBearing + PI * 0.5, 0, 0);
+-        simulate(focusBearing - PI * 0.5, 0, 0);
++        simulate(bearing, 0, 0);
++        simulate(bearing + PI * 0.5, 0, 0);
++        simulate(bearing - PI * 0.5, 0, 0);
+ 
+-        if (focus.kill || desperate) {
+-            simulate(focusBearing, 0, 0);
++        if (focus.d < 235 && focus.los) {
++            simulate(bearing + 0.62, 0, 0);
++            simulate(bearing - 0.62, 0, 0);
+         }
+     }
+ 
+@@ -1924,6 +2346,8 @@
+         simulate(me.angle, 6, 1);
+         simulate(me.angle + PI, 5, -1);
+         simulate(me.angle + PI, 6, -1);
++        simulate(me.angle, 7, 1);
++        simulate(me.angle + PI, 7, -1);
+     }
+ 
+     if (closeThreat) {
+@@ -1932,14 +2356,13 @@
+         simulate(a - PI * 0.5, 0, 0);
+     }
+ 
+-    if (zoneOn && outsideNow > -40) {
++    if (urgentZone) {
+         simulate(atan2(Z.y - sy, Z.x - sx), 0, 0);
+     }
+ 
+     if (!bestAction) {
+         bestAction = {
+-            move: 0,
+-            turn: 0,
++            move: 0, turn: 0,
+             direction: me.angle
+         };
+     }
+@@ -1955,22 +2378,27 @@
+         fire: !!fire
+     };
+ 
+-    // 无线电。
+     let say = "";
+ 
+     if (tick === 0) {
+-        say = "夜隼上线，借钢墙一用。";
+-    } else if (tick - M.lastSay > 420) {
+-        if (fire && shot && shot.type === "bank") {
+-            say = "这发炮弹，拐个弯。";
++        say = "夜隼二型，截击航线已定。";
++    } else if ((tick - M.lastSay) * dt > 6.5) {
++        if (myKills > M.lastKills) {
++            say = "击毁确认，转移阵位。";
++        } else if ((me.rapid || 0) > M.lastRapid + 0.3) {
++            say = "急速到手，压缩交战距离。";
++        } else if (me.shield && !M.lastShield) {
++            say = "护盾就绪，准备穿越火线。";
+         } else if (fire && shot && shot.q && shot.q.kill) {
+-            say = "目标进入收割窗口。";
+-        } else if (closeThreatTime < 0.24) {
+-            say = "来弹已读，航线变更。";
+-        } else if (desperate && timeLeft < 10) {
+-            say = "最后十秒，主动出击！";
+-        } else if (me.rapid > 5) {
+-            say = "弹药链提速，保持压制。";
++            say = "最后一发，封住退路。";
++        } else if (fire && shot && shot.type === "bank") {
++            say = "借一面钢墙，送一发回礼。";
++        } else if (closeTime < 0.23) {
++            say = "弹道已读，换线。";
++        } else if (urgentZone && currentMargin < 25) {
++            say = "不交过路费，提前进圈。";
++        } else if (desperate && left < 9) {
++            say = "倒计时，开始截击。";
+         }
+     }
+ 
+@@ -1978,6 +2406,11 @@
+         result.say = say.slice(0, 24);
+         M.lastSay = tick;
+     }
++
++    M.lastHP = me.hp;
++    M.lastShield = me.shield;
++    M.lastRapid = me.rapid || 0;
++    M.lastKills = myKills;
+ 
+     return result;
+ }

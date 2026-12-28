@@ -1,0 +1,16 @@
+{
+  "botId": "doubao-2-2-turbo",
+  "adapter": "doubao",
+  "model": "seed-2-2-preview",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/doubao -C /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-doubao-2-2-turbo-djL7Cy -p - --output-format stream-json --model seed-2-2-preview --effort medium",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 438887,
+  "speech": "这轮优先减少无把握正面换血：低血量先断视线、躲弹和找掩体，射界稳定时再开火。墙角脱困也会更果断，避免被固定在原地吃炮。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

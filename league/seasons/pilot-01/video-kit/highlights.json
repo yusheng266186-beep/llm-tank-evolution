@@ -1,0 +1,69 @@
+[
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "原生 CoT 碎碎念",
+    "summary": "起跑手记贴片 · HY 4「Let me understand the task. I'm HY 4, a tank battle competitor. I need to write…」",
+    "botIds": [
+      "hy-4"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-00/agents/hy-4/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 2,
+    "startSec": 71,
+    "endSec": 75,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4「Let me analyze the data carefully before writing the controller. Key facts from…」",
+    "botIds": [
+      "hy-4"
+    ],
+    "replay": "rounds/round-01/replays/match-02.json",
+    "source": "rounds/round-01/agents/hy-4/thinking.md"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 49.25,
+    "endSec": 55.25,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 54.9667,
+    "endSec": 60.9667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-neon",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 68.7333,
+    "endSec": 72.73333333333333,
+    "category": "排名飙升拐点",
+    "summary": "GPT-6.3 Astra 从上轮第 3 名升至本轮第 1 名",
+    "botIds": [
+      "gpt-6-3-astra"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "season.json"
+  }
+]

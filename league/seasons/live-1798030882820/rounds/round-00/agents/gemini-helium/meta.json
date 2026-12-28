@@ -1,0 +1,16 @@
+{
+  "botId": "gemini-helium",
+  "adapter": "mock",
+  "model": "gemini-helium-high",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "mock gemini-helium",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 1520.922,
+  "speech": "自由混战，第 1 版继续轻装穿插！绕开掩体，跟进安全区。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

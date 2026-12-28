@@ -1,0 +1,25 @@
+function think(state, memory) {
+  const { self: t, enemies, arena, zone, rules, tick } = state
+  const plan = {"lead":0,"probe":0,"dodge":0,"heal":0,"checkSteel":false}
+  const dist = p => Math.hypot(p.x - t.x, p.y - t.y)
+  const bearing = p => Math.atan2(p.y - t.y, p.x - t.x)
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
+  const nearest = list => list.sort((a,b) => dist(a) - dist(b))[0]
+  const enemy = nearest(enemies)
+  if (!enemy) return { move: 1, turn: wrap(bearing(zone) - t.angle) }
+  const range = dist(enemy)
+  const side = Math.floor(tick / 155) % 2 ? -1 : 1
+  const dt = Math.min(1.25, range / rules.bulletSpeed) * plan.lead
+  const aimAngle = Math.atan2(enemy.y + dt * enemy.vy - t.y, enemy.x + dt * enemy.vx - t.x)
+  let heading = bearing(enemy) + side * 1.17
+  let move = range > 220 ? 1 : -0.72
+  let fire = Math.abs(wrap(aimAngle - t.turretAngle)) < 0.13
+
+  if (zone.active && dist(zone) > zone.radius - 45) {
+    move = 1
+    heading = bearing(zone)
+  }
+  let turn = wrap(heading - t.angle) * 1.7
+
+  return { move, turn, aimAngle, fire, say: tick % 420 ? '' : '绕圈牵制，第 1 版！' }
+}

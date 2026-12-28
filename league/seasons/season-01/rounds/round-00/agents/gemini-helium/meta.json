@@ -1,0 +1,24 @@
+{
+  "botId": "gemini-helium",
+  "adapter": "agy",
+  "model": "gemini-helium-high",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/agy --output-format stream-json --disable-slash-commands --sandbox --model gemini-helium-high --print <prompt.md>",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 15504,
+    "output_tokens": 41517,
+    "thinking_tokens": 17581,
+    "cache_read_tokens": 0,
+    "total_tokens": 57021
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 17581,
+  "durationMs": 167710,
+  "speech": "热车完毕。先收侧翼护盾和极速，钢墙后面藏着的朋友，小心反弹弹找上门。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

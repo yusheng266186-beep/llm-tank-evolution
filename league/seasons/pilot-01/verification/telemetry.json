@@ -1,0 +1,2316 @@
+{
+  "mode": "ffa",
+  "rules": {
+    "maxHp": 100,
+    "tankSpeed": 105,
+    "bulletSpeed": 360,
+    "cooldown": 0.82,
+    "damage": 14,
+    "bounces": 1,
+    "shrinking": true,
+    "vision": 0,
+    "autoPickups": true,
+    "friendlyFire": false,
+    "timeout": 16
+  },
+  "modeConfig": {
+    "bossHpMultiplier": 6.5,
+    "bossDamageMultiplier": 1.35,
+    "bossRadius": 24,
+    "bossShieldRegenSec": 8,
+    "hillRadius": 92,
+    "hillShiftSec": 18,
+    "targetScore": 100,
+    "kothPointsPerSec": 10,
+    "ricochetDamageBonus": 0,
+    "zoneShrinkRate": 6,
+    "zoneDamagePerSec": 8,
+    "mudSpeedScale": 0.55
+  },
+  "mapIndices": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "maxTicks": 4500,
+  "totalMatches": 2,
+  "environmentDelta": [],
+  "rulesVersion": 1,
+  "round": 2,
+  "matches": [
+    {
+      "matchIndex": 1,
+      "mapIndex": 0,
+      "mapName": "十字要塞",
+      "durationTicks": 4500,
+      "winnerBotIds": [
+        "gpt-6-3-astra"
+      ],
+      "winnerBotId": "gpt-6-3-astra",
+      "standings": [
+        {
+          "botId": "gpt-6-3-astra",
+          "rank": 1,
+          "points": 5,
+          "role": "normal",
+          "team": "gpt-6-3-astra",
+          "hillScore": 0,
+          "kills": 1,
+          "hp": 100,
+          "survivalTicks": 4500
+        },
+        {
+          "botId": "gemini-neon",
+          "rank": 2,
+          "points": 3,
+          "role": "normal",
+          "team": "gemini-neon",
+          "hillScore": 0,
+          "kills": 1,
+          "hp": 72,
+          "survivalTicks": 4500
+        },
+        {
+          "botId": "doubao-2-2-turbo",
+          "rank": 3,
+          "points": 1,
+          "role": "normal",
+          "team": "doubao-2-2-turbo",
+          "hillScore": 0,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 3195
+        },
+        {
+          "botId": "hy-4",
+          "rank": 4,
+          "points": 0,
+          "role": "normal",
+          "team": "hy-4",
+          "hillScore": 0,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 1225
+        }
+      ]
+    },
+    {
+      "matchIndex": 2,
+      "mapIndex": 1,
+      "mapName": "砖墙迷宫",
+      "durationTicks": 4364,
+      "winnerBotIds": [
+        "gpt-6-3-astra"
+      ],
+      "winnerBotId": "gpt-6-3-astra",
+      "standings": [
+        {
+          "botId": "gpt-6-3-astra",
+          "rank": 1,
+          "points": 5,
+          "role": "normal",
+          "team": "gpt-6-3-astra",
+          "hillScore": 0,
+          "kills": 1,
+          "hp": 70,
+          "survivalTicks": 4364
+        },
+        {
+          "botId": "gemini-neon",
+          "rank": 2,
+          "points": 4,
+          "role": "normal",
+          "team": "gemini-neon",
+          "hillScore": 0,
+          "kills": 2,
+          "hp": 0,
+          "survivalTicks": 4364
+        },
+        {
+          "botId": "doubao-2-2-turbo",
+          "rank": 3,
+          "points": 1,
+          "role": "normal",
+          "team": "doubao-2-2-turbo",
+          "hillScore": 0,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 3538
+        },
+        {
+          "botId": "hy-4",
+          "rank": 4,
+          "points": 0,
+          "role": "normal",
+          "team": "hy-4",
+          "hillScore": 0,
+          "kills": 0,
+          "hp": 0,
+          "survivalTicks": 3417
+        }
+      ]
+    }
+  ],
+  "lounge": [],
+  "metrics": [
+    {
+      "honors": [
+        "首杀",
+        "零阵亡完赛"
+      ],
+      "perMap": {
+        "十字要塞": {
+          "matches": 1,
+          "wins": 1,
+          "avgPoints": 5,
+          "kills": 1,
+          "hitRate": 0.1408,
+          "stuckRatio": 0.0007
+        },
+        "砖墙迷宫": {
+          "matches": 1,
+          "wins": 1,
+          "avgPoints": 5,
+          "kills": 1,
+          "hitRate": 0.1948,
+          "stuckRatio": 0
+        }
+      },
+      "headToHead": {
+        "gemini-neon": {
+          "kills": 1,
+          "deaths": 0,
+          "damageDealt": 128,
+          "damageTaken": 84
+        },
+        "doubao-2-2-turbo": {
+          "kills": 0,
+          "deaths": 0,
+          "damageDealt": 42,
+          "damageTaken": 28
+        },
+        "hy-4": {
+          "kills": 1,
+          "deaths": 0,
+          "damageDealt": 156,
+          "damageTaken": 14
+        }
+      },
+      "roleStats": {
+        "bossMatches": 0,
+        "bossWins": 0,
+        "bossKills": 0,
+        "hunterMatches": 0,
+        "hunterWins": 0,
+        "hunterKills": 0
+      },
+      "hillScore": 0,
+      "hillSec": 0,
+      "ricochetHits": 1,
+      "ricochetDamage": 14,
+      "botId": "gpt-6-3-astra",
+      "rank": 1,
+      "wins": 2,
+      "points": 10,
+      "kills": 2,
+      "deaths": 0,
+      "avgSurvivalSec": 73.87,
+      "shotsFired": 148,
+      "shotsHit": 25,
+      "hitRate": 0.1689,
+      "damageDealt": 326,
+      "damageTaken": 126,
+      "bricksBroken": 12,
+      "pickups": {
+        "heal": 5,
+        "rapid": 1,
+        "shield": 0
+      },
+      "stuckRatio": 0.0003,
+      "blockedShotRatio": 0.0203,
+      "mudRatio": 0.0017,
+      "zoneDamageTaken": 0,
+      "avgSpeed": 86.75,
+      "avgEngagementDistance": 177.64,
+      "avgMs": 0.24538,
+      "maxMs": 8.6939,
+      "timeouts": 0,
+      "errors": [],
+      "say": [
+        "夜隼二型，截击航线已定。",
+        "弹道已读，换线。",
+        "借一面钢墙，送一发回礼。"
+      ]
+    },
+    {
+      "honors": [
+        "首杀"
+      ],
+      "perMap": {
+        "十字要塞": {
+          "matches": 1,
+          "wins": 0,
+          "avgPoints": 3,
+          "kills": 1,
+          "hitRate": 0.1351,
+          "stuckRatio": 0.0013
+        },
+        "砖墙迷宫": {
+          "matches": 1,
+          "wins": 0,
+          "avgPoints": 4,
+          "kills": 2,
+          "hitRate": 0.1,
+          "stuckRatio": 0.0014
+        }
+      },
+      "headToHead": {
+        "gpt-6-3-astra": {
+          "kills": 0,
+          "deaths": 1,
+          "damageDealt": 84,
+          "damageTaken": 128
+        },
+        "doubao-2-2-turbo": {
+          "kills": 2,
+          "deaths": 0,
+          "damageDealt": 102,
+          "damageTaken": 0
+        },
+        "hy-4": {
+          "kills": 1,
+          "deaths": 0,
+          "damageDealt": 16,
+          "damageTaken": 0
+        }
+      },
+      "roleStats": {
+        "bossMatches": 0,
+        "bossWins": 0,
+        "bossKills": 0,
+        "hunterMatches": 0,
+        "hunterWins": 0,
+        "hunterKills": 0
+      },
+      "hillScore": 0,
+      "hillSec": 0,
+      "ricochetHits": 3,
+      "ricochetDamage": 42,
+      "botId": "gemini-neon",
+      "rank": 2,
+      "wins": 0,
+      "points": 7,
+      "kills": 3,
+      "deaths": 1,
+      "avgSurvivalSec": 73.87,
+      "shotsFired": 154,
+      "shotsHit": 18,
+      "hitRate": 0.1169,
+      "damageDealt": 202,
+      "damageTaken": 128,
+      "bricksBroken": 17,
+      "pickups": {
+        "heal": 0,
+        "rapid": 0,
+        "shield": 1
+      },
+      "stuckRatio": 0.0014,
+      "blockedShotRatio": 0.013,
+      "mudRatio": 0.0504,
+      "zoneDamageTaken": 0,
+      "avgSpeed": 81.18,
+      "avgEngagementDistance": 196.66,
+      "avgMs": 0.29735,
+      "maxMs": 5.3794,
+      "timeouts": 0,
+      "errors": [],
+      "say": [
+        "Neon v2就位，镜像弹道校准完毕",
+        "护盾上线，准备压进换血",
+        "镜像反射角锁定，接炮！",
+        "击毁确认，锁定下一个目标",
+        "残局收网，全速压制！",
+        "装甲告急，转入拉扯寻医"
+      ]
+    },
+    {
+      "honors": [],
+      "perMap": {
+        "十字要塞": {
+          "matches": 1,
+          "wins": 0,
+          "avgPoints": 1,
+          "kills": 0,
+          "hitRate": 0.0303,
+          "stuckRatio": 0
+        },
+        "砖墙迷宫": {
+          "matches": 1,
+          "wins": 0,
+          "avgPoints": 1,
+          "kills": 0,
+          "hitRate": 0.3636,
+          "stuckRatio": 0
+        }
+      },
+      "headToHead": {
+        "gpt-6-3-astra": {
+          "kills": 0,
+          "deaths": 0,
+          "damageDealt": 28,
+          "damageTaken": 42
+        },
+        "gemini-neon": {
+          "kills": 0,
+          "deaths": 2,
+          "damageDealt": 0,
+          "damageTaken": 102
+        },
+        "hy-4": {
+          "kills": 0,
+          "deaths": 0,
+          "damageDealt": 28,
+          "damageTaken": 56
+        }
+      },
+      "roleStats": {
+        "bossMatches": 0,
+        "bossWins": 0,
+        "bossKills": 0,
+        "hunterMatches": 0,
+        "hunterWins": 0,
+        "hunterKills": 0
+      },
+      "hillScore": 0,
+      "hillSec": 0,
+      "ricochetHits": 1,
+      "ricochetDamage": 0,
+      "botId": "doubao-2-2-turbo",
+      "rank": 3,
+      "wins": 0,
+      "points": 2,
+      "kills": 0,
+      "deaths": 2,
+      "avgSurvivalSec": 56.11,
+      "shotsFired": 44,
+      "shotsHit": 5,
+      "hitRate": 0.1136,
+      "damageDealt": 56,
+      "damageTaken": 200,
+      "bricksBroken": 3,
+      "pickups": {
+        "heal": 0,
+        "rapid": 0,
+        "shield": 0
+      },
+      "stuckRatio": 0,
+      "blockedShotRatio": 0,
+      "mudRatio": 0.0285,
+      "zoneDamageTaken": 0,
+      "avgSpeed": 23.03,
+      "avgEngagementDistance": 338.96,
+      "avgMs": 0.16358,
+      "maxMs": 7.2278,
+      "timeouts": 0,
+      "errors": [],
+      "say": []
+    },
+    {
+      "honors": [],
+      "perMap": {
+        "十字要塞": {
+          "matches": 1,
+          "wins": 0,
+          "avgPoints": 0,
+          "kills": 0,
+          "hitRate": 0.0476,
+          "stuckRatio": 0
+        },
+        "砖墙迷宫": {
+          "matches": 1,
+          "wins": 0,
+          "avgPoints": 0,
+          "kills": 0,
+          "hitRate": 0.16,
+          "stuckRatio": 0.0009
+        }
+      },
+      "headToHead": {
+        "gpt-6-3-astra": {
+          "kills": 0,
+          "deaths": 1,
+          "damageDealt": 14,
+          "damageTaken": 156
+        },
+        "gemini-neon": {
+          "kills": 0,
+          "deaths": 1,
+          "damageDealt": 0,
+          "damageTaken": 16
+        },
+        "doubao-2-2-turbo": {
+          "kills": 0,
+          "deaths": 0,
+          "damageDealt": 56,
+          "damageTaken": 28
+        }
+      },
+      "roleStats": {
+        "bossMatches": 0,
+        "bossWins": 0,
+        "bossKills": 0,
+        "hunterMatches": 0,
+        "hunterWins": 0,
+        "hunterKills": 0
+      },
+      "hillScore": 0,
+      "hillSec": 0,
+      "ricochetHits": 2,
+      "ricochetDamage": 28,
+      "botId": "hy-4",
+      "rank": 4,
+      "wins": 0,
+      "points": 0,
+      "kills": 0,
+      "deaths": 2,
+      "avgSurvivalSec": 38.68,
+      "shotsFired": 46,
+      "shotsHit": 5,
+      "hitRate": 0.1087,
+      "damageDealt": 70,
+      "damageTaken": 200,
+      "bricksBroken": 4,
+      "pickups": {
+        "heal": 0,
+        "rapid": 0,
+        "shield": 1
+      },
+      "stuckRatio": 0.0006,
+      "blockedShotRatio": 0.0652,
+      "mudRatio": 0,
+      "zoneDamageTaken": 0,
+      "avgSpeed": 95.12,
+      "avgEngagementDistance": 215.38,
+      "avgMs": 0.49576,
+      "maxMs": 4.3686,
+      "timeouts": 0,
+      "errors": [],
+      "say": [
+        "全图视野，先算提前量再开炮",
+        "残血，拉距离找维修",
+        "缩圈逼近，回中心借钢墙"
+      ]
+    }
+  ],
+  "deathMoments": {
+    "gpt-6-3-astra": [],
+    "gemini-neon": [
+      {
+        "killerId": "gpt-6-3-astra",
+        "killerHp": 70,
+        "bounces": 0,
+        "firstKill": false,
+        "matchIndex": 2,
+        "tick": 4364,
+        "cause": "被 gpt-6-3-astra 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 4215,
+            "x": 508.36,
+            "y": 307.52,
+            "hp": 44,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 92.46,
+              "angle": 0.793,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 521.51,
+                "y": 325.18,
+                "vx": -275.14,
+                "vy": -232.16
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 0.841176600876665,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 4230,
+            "x": 528.33,
+            "y": 317.67,
+            "hp": 30,
+            "speed": 68.25,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 73.48,
+              "angle": 0.987,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 0.65,
+              "turn": 1,
+              "aimAngle": 0.8362286612503047,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 4245,
+            "x": 537.55,
+            "y": 338.85,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 65.72,
+              "angle": 0.555,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 0,
+              "aimAngle": 0.5146424550415698,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 4260,
+            "x": 539.23,
+            "y": 351.99,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 67.06,
+              "angle": 0.162,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 564.42,
+                "y": 362.76,
+                "vx": -359.98,
+                "vy": -4.23
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 0,
+              "aimAngle": 0.20200870928740178,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 4275,
+            "x": 538.1,
+            "y": 371.2,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 71.9,
+              "angle": 0.067,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 0.14651389045478438,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 4290,
+            "x": 533.45,
+            "y": 389.82,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 80.44,
+              "angle": -0.098,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -0.09728064419568114,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 4305,
+            "x": 518.85,
+            "y": 407.02,
+            "hp": 16,
+            "speed": 99.04,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 87.44,
+              "angle": -0.433,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 0.9432392244751573,
+              "turn": 0.32250733655397945,
+              "aimAngle": -0.3882695590849693,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 4320,
+            "x": 514.9,
+            "y": 418.39,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 96.2,
+              "angle": -0.467,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -0.36387330770680937,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 4335,
+            "x": 512.66,
+            "y": 419.98,
+            "hp": 2,
+            "speed": 68.25,
+            "nearWall": true,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 97.18,
+              "angle": -0.293,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 0.65,
+              "turn": 1,
+              "aimAngle": -0.38258849169205145,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 4350,
+            "x": 491.51,
+            "y": 421.86,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": true,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 101.75,
+              "angle": -0.213,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -0.20141020713812632,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 4364,
+            "x": 494.94,
+            "y": 418.86,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 81.47,
+              "angle": -0.248,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 515.36,
+                "y": 414.63,
+                "vx": -351.5,
+                "vy": 77.76
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": -1,
+              "aimAngle": -0.19086160335963032,
+              "turretTurn": 0,
+              "fire": false
+            }
+          }
+        ]
+      }
+    ],
+    "doubao-2-2-turbo": [
+      {
+        "killerId": "gemini-neon",
+        "killerHp": 100,
+        "bounces": 0,
+        "firstKill": false,
+        "matchIndex": 1,
+        "tick": 3195,
+        "cause": "被 gemini-neon 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 3045,
+            "x": 690.45,
+            "y": 96.01,
+            "hp": 44,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 276.92,
+              "angle": 3.026,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 660.11,
+                "y": 226.18,
+                "vx": 228.61,
+                "vy": -278.09
+              },
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 542.81,
+                "y": 115.16,
+                "vx": 356.97,
+                "vy": -46.57
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": 3.1085368184308897,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3060,
+            "x": 689.69,
+            "y": 95.42,
+            "hp": 44,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 261.13,
+              "angle": 3.008,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 717.26,
+                "y": 156.66,
+                "vx": 228.61,
+                "vy": -278.09
+              },
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 632.05,
+                "y": 103.52,
+                "vx": 356.97,
+                "vy": -46.57
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": -1,
+              "aimAngle": 2.963116360320699,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3075,
+            "x": 687.49,
+            "y": 98.57,
+            "hp": 30,
+            "speed": 57.75,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 237.69,
+              "angle": 3.039,
+              "speed": 68.25
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 1,
+                "x": 745.84,
+                "y": 89.45,
+                "vx": -228.61,
+                "vy": -278.09
+              }
+            ],
+            "command": {
+              "move": 0.55,
+              "turn": -1,
+              "aimAngle": -3.1407586468387967,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3090,
+            "x": 683.74,
+            "y": 104.1,
+            "hp": 30,
+            "speed": 57.75,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 224.42,
+              "angle": 3.103,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 558.81,
+                "y": 121.99,
+                "vx": 360,
+                "vy": -0.57
+              }
+            ],
+            "command": {
+              "move": 0.55,
+              "turn": -1,
+              "aimAngle": 2.847013162802336,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3105,
+            "x": 680.67,
+            "y": 115.49,
+            "hp": 30,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 216.12,
+              "angle": -3.118,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 648.81,
+                "y": 121.85,
+                "vx": 360,
+                "vy": -0.57
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": -2.952295424193153,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3120,
+            "x": 680.21,
+            "y": 117.18,
+            "hp": 16,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 190.32,
+              "angle": -3.097,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 0,
+              "turn": -1,
+              "aimAngle": 3.1331021273362714,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3135,
+            "x": 679.9,
+            "y": 118.09,
+            "hp": 16,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 165.18,
+              "angle": -3.139,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 576.86,
+                "y": 114.71,
+                "vx": 359.84,
+                "vy": 10.6
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": 3.0559231237857776,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3150,
+            "x": 679.9,
+            "y": 118.09,
+            "hp": 2,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 139.67,
+              "angle": 3.104,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": 3.051921042709931,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3165,
+            "x": 679.22,
+            "y": 117.41,
+            "hp": 2,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 154.04,
+              "angle": -3.105,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 0,
+              "turn": -1,
+              "aimAngle": -2.889395853712728,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3180,
+            "x": 677.3,
+            "y": 117.54,
+            "hp": 2,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 157.78,
+              "angle": -2.944,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 567.46,
+                "y": 100.14,
+                "vx": 356.24,
+                "vy": 51.92
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": -2.660227668785067,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3195,
+            "x": 676.71,
+            "y": 116.78,
+            "hp": 0,
+            "speed": 57.75,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 153.55,
+              "angle": -2.869,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 656.52,
+                "y": 113.12,
+                "vx": 356.24,
+                "vy": 51.92
+              }
+            ],
+            "command": {
+              "move": 0.55,
+              "turn": 1,
+              "aimAngle": -3.1302193626482686,
+              "turretTurn": 0,
+              "fire": false
+            }
+          }
+        ]
+      },
+      {
+        "killerId": "gemini-neon",
+        "killerHp": 72,
+        "bounces": 0,
+        "firstKill": false,
+        "matchIndex": 2,
+        "tick": 3538,
+        "cause": "被 gemini-neon 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 3390,
+            "x": 824.81,
+            "y": 444.66,
+            "hp": 58,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "hy-4",
+              "distance": 139.94,
+              "angle": -1.741,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "hy-4",
+                "damage": 14,
+                "bounces": 0,
+                "x": 772.62,
+                "y": 328.57,
+                "vx": -290.06,
+                "vy": 213.22
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": 0,
+              "aimAngle": -2.008650266783147,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3405,
+            "x": 824.32,
+            "y": 443.84,
+            "hp": 58,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "hy-4",
+              "distance": 140.24,
+              "angle": -1.726,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "hy-4",
+                "damage": 14,
+                "bounces": 1,
+                "x": 741.19,
+                "y": 380.1,
+                "vx": 290.06,
+                "vy": 213.22
+              },
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 1,
+                "x": 741.83,
+                "y": 409.29,
+                "vx": 338.9,
+                "vy": 121.43
+              },
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 720.66,
+                "y": 282.25,
+                "vx": 309.06,
+                "vy": 184.61
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": -1.444783712860479,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3420,
+            "x": 824.81,
+            "y": 443.01,
+            "hp": 30,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 160.33,
+              "angle": -2.998,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": -2.9582544510447333,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3435,
+            "x": 824.81,
+            "y": 443.01,
+            "hp": 30,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 134.41,
+              "angle": -2.97,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 1,
+                "x": 873.55,
+                "y": 257.72,
+                "vx": 130.62,
+                "vy": 335.47
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": -1,
+              "aimAngle": -2.922761429001028,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3450,
+            "x": 828.07,
+            "y": 436.48,
+            "hp": 30,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 134.95,
+              "angle": -3.02,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 763.15,
+                "y": 427.46,
+                "vx": 357.16,
+                "vy": 45.17
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 0.5797015162501432,
+              "aimAngle": -3.0463073414567265,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3465,
+            "x": 829.21,
+            "y": 435.15,
+            "hp": 16,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 151.59,
+              "angle": -3.042,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": -3.014176113020297,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3480,
+            "x": 829.21,
+            "y": 435.15,
+            "hp": 16,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 127.64,
+              "angle": -3.06,
+              "speed": 0
+            },
+            "incoming": [],
+            "command": {
+              "move": 0,
+              "turn": -1,
+              "aimAngle": 3.12066700140536,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3495,
+            "x": 829.35,
+            "y": 433.41,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 108.78,
+              "angle": -3.062,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 748.18,
+                "y": 427.83,
+                "vx": 358.79,
+                "vy": 29.48
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 0.012365018897346959,
+              "aimAngle": -2.940191624275584,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 3510,
+            "x": 829.1,
+            "y": 435.84,
+            "hp": 2,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 124.18,
+              "angle": 3.124,
+              "speed": 0
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 707.4,
+                "y": 290.79,
+                "vx": 233.68,
+                "vy": 273.85
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": 3.124173584904084,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3525,
+            "x": 829.91,
+            "y": 434.1,
+            "hp": 2,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 102.06,
+              "angle": -3.061,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 765.82,
+                "y": 359.26,
+                "vx": 233.68,
+                "vy": 273.85
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": -2.92086324835876,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3538,
+            "x": 829.91,
+            "y": 434.1,
+            "hp": 0,
+            "speed": 0,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 91.74,
+              "angle": -2.992,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 816.45,
+                "y": 418.59,
+                "vx": 233.68,
+                "vy": 273.85
+              }
+            ],
+            "command": {
+              "move": 0,
+              "turn": 1,
+              "aimAngle": -2.8324892650683404,
+              "turretTurn": 0,
+              "fire": false
+            }
+          }
+        ]
+      }
+    ],
+    "hy-4": [
+      {
+        "killerId": "gpt-6-3-astra",
+        "killerHp": 86,
+        "bounces": 0,
+        "firstKill": true,
+        "matchIndex": 1,
+        "tick": 1225,
+        "cause": "被 gpt-6-3-astra 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 1080,
+            "x": 395.35,
+            "y": 641.26,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 148.8,
+              "angle": -1.895,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "doubao-2-2-turbo",
+                "damage": 14,
+                "bounces": 0,
+                "x": 282.74,
+                "y": 561.58,
+                "vx": -115.65,
+                "vy": 340.92
+              },
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 379.26,
+                "y": 586.75,
+                "vx": 139.31,
+                "vy": 331.95
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.1615142679341837,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1095,
+            "x": 377.41,
+            "y": 650.39,
+            "hp": 16,
+            "speed": 11.85,
+            "nearWall": true,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 154.78,
+              "angle": -0.095,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": -0.11283012500537981,
+              "turn": -1,
+              "aimAngle": 0.0013159633912692126,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1110,
+            "x": 376.5,
+            "y": 651.81,
+            "hp": 16,
+            "speed": 5.26,
+            "nearWall": true,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 142.75,
+              "angle": -0.045,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "doubao-2-2-turbo",
+                "damage": 14,
+                "bounces": 0,
+                "x": 355.82,
+                "y": 453.92,
+                "vx": -87.28,
+                "vy": 349.26
+              },
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 1,
+                "x": 447.75,
+                "y": 689.1,
+                "vx": 139.31,
+                "vy": -331.95
+              },
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 479.29,
+                "y": 642.69,
+                "vx": -359.79,
+                "vy": -12.19
+              }
+            ],
+            "command": {
+              "move": 0.05013817090862586,
+              "turn": -1,
+              "aimAngle": 0.12535164381237376,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1125,
+            "x": 361.92,
+            "y": 667.49,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 158.94,
+              "angle": -0.152,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "doubao-2-2-turbo",
+                "damage": 14,
+                "bounces": 0,
+                "x": 334,
+                "y": 541.23,
+                "vx": -87.28,
+                "vy": 349.26
+              },
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 389.35,
+                "y": 639.64,
+                "vx": -359.79,
+                "vy": -12.19
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -0.45523940410340263,
+              "turretTurn": 0,
+              "fire": true
+            }
+          },
+          {
+            "tick": 1140,
+            "x": 336.75,
+            "y": 674.84,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 179.33,
+              "angle": -1.601,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 1,
+                "x": 238.03,
+                "y": 624.11,
+                "vx": 359.51,
+                "vy": -18.8
+              },
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 388.84,
+                "y": 520.54,
+                "vx": 314.9,
+                "vy": 174.47
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -0.24026753065359208,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1155,
+            "x": 310.52,
+            "y": 674.7,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 165.35,
+              "angle": -1.402,
+              "speed": 68.25
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -0.08009602328239811,
+              "aimAngle": -0.17554248530556046,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1170,
+            "x": 308.29,
+            "y": 671.59,
+            "hp": 16,
+            "speed": 101.71,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 158.91,
+              "angle": -1.357,
+              "speed": 0
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 412.64,
+                "y": 652.15,
+                "vx": -353.45,
+                "vy": 68.36
+              }
+            ],
+            "command": {
+              "move": -0.9686333367062644,
+              "turn": -1,
+              "aimAngle": -0.0920190407020326,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1185,
+            "x": 317.39,
+            "y": 662.46,
+            "hp": 2,
+            "speed": 13.03,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 148.22,
+              "angle": -1.404,
+              "speed": 0
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 378.26,
+                "y": 535.42,
+                "vx": 318.42,
+                "vy": 167.96
+              }
+            ],
+            "command": {
+              "move": 0.1240860138841755,
+              "turn": -1,
+              "aimAngle": -0.15593249101964157,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1200,
+            "x": 324.29,
+            "y": 677.78,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 166.94,
+              "angle": -1.484,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.22799204880488513,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1215,
+            "x": 338.34,
+            "y": 685.33,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 132.11,
+              "angle": -0.284,
+              "speed": 152.25
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 410.52,
+                "y": 653.32,
+                "vx": -352.04,
+                "vy": 75.28
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": -0.18486937932245284,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 1225,
+            "x": 355.07,
+            "y": 685.99,
+            "hp": 0,
+            "speed": 86.52,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 96.86,
+              "angle": -0.178,
+              "speed": 152.25
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 354.78,
+                "y": 665.24,
+                "vx": -352.04,
+                "vy": 75.28
+              }
+            ],
+            "command": {
+              "move": 0.8240243058512691,
+              "turn": -1,
+              "aimAngle": -0.05481221064646511,
+              "turretTurn": 0,
+              "fire": false
+            }
+          }
+        ]
+      },
+      {
+        "killerId": "gemini-neon",
+        "killerHp": 72,
+        "bounces": 0,
+        "firstKill": true,
+        "matchIndex": 2,
+        "tick": 3417,
+        "cause": "被 gemini-neon 的炮弹击毁（反弹 0 次）",
+        "samples": [
+          {
+            "tick": 3270,
+            "x": 821.99,
+            "y": 249.42,
+            "hp": 16,
+            "speed": 87.03,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 200.79,
+              "angle": 2.123,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 730.89,
+                "y": 396.19,
+                "vx": 198.77,
+                "vy": -300.15
+              }
+            ],
+            "command": {
+              "move": -0.8288921503160374,
+              "turn": 1,
+              "aimAngle": 1.9277583031436194,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3285,
+            "x": 823.13,
+            "y": 243.77,
+            "hp": 16,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gpt-6-3-astra",
+              "distance": 207.08,
+              "angle": 2.099,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 1,
+                "x": 749.61,
+                "y": 80.85,
+                "vx": 250.75,
+                "vy": 258.31
+              },
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 0,
+                "x": 780.59,
+                "y": 321.16,
+                "vx": 198.77,
+                "vy": -300.15
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -1,
+              "aimAngle": 1.5212642569820425,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3300,
+            "x": 821.67,
+            "y": 246.18,
+            "hp": 2,
+            "speed": 76.08,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao-2-2-turbo",
+              "distance": 207,
+              "angle": 1.525,
+              "speed": 0
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 1,
+                "x": 812.29,
+                "y": 145.43,
+                "vx": 250.75,
+                "vy": 258.31
+              }
+            ],
+            "command": {
+              "move": -0.7245678028409845,
+              "turn": 1,
+              "aimAngle": 2.107078750927917,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3315,
+            "x": 822.5,
+            "y": 244.36,
+            "hp": 2,
+            "speed": 103.94,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 193.1,
+              "angle": -3.082,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 0.9899070518369657,
+              "turn": -1,
+              "aimAngle": 1.5292472840801623,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3330,
+            "x": 825.68,
+            "y": 245.4,
+            "hp": 2,
+            "speed": 63.12,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 177.88,
+              "angle": 3.106,
+              "speed": 105
+            },
+            "incoming": [],
+            "command": {
+              "move": 0.6011411930945957,
+              "turn": 1,
+              "aimAngle": 1.5496678332986769,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3345,
+            "x": 837.99,
+            "y": 250.93,
+            "hp": 2,
+            "speed": 65.81,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 168.24,
+              "angle": 3.057,
+              "speed": 105
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 678.7,
+                "y": 243.74,
+                "vx": 130.62,
+                "vy": -335.47
+              }
+            ],
+            "command": {
+              "move": 0.6267519243776996,
+              "turn": 1,
+              "aimAngle": 1.618264409424614,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3360,
+            "x": 840.48,
+            "y": 273.57,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "gemini-neon",
+              "distance": 166.39,
+              "angle": -3.093,
+              "speed": 0
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": 1.6512379721830146,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3375,
+            "x": 822.93,
+            "y": 292.35,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao-2-2-turbo",
+              "distance": 153.78,
+              "angle": 1.552,
+              "speed": 0
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 0.3324650373239665,
+              "aimAngle": 1.5614886419077352,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3390,
+            "x": 801.05,
+            "y": 306.75,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao-2-2-turbo",
+              "distance": 139.94,
+              "angle": 1.4,
+              "speed": 0
+            },
+            "incoming": [],
+            "command": {
+              "move": 1,
+              "turn": 1,
+              "aimAngle": -2.5881949527534633,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3405,
+            "x": 802.7,
+            "y": 305.27,
+            "hp": 2,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao-2-2-turbo",
+              "distance": 140.24,
+              "angle": 1.416,
+              "speed": 0
+            },
+            "incoming": [
+              {
+                "botId": "gpt-6-3-astra",
+                "damage": 14,
+                "bounces": 1,
+                "x": 741.83,
+                "y": 409.29,
+                "vx": 338.9,
+                "vy": 121.43
+              },
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 720.66,
+                "y": 282.25,
+                "vx": 309.06,
+                "vy": 184.61
+              }
+            ],
+            "command": {
+              "move": -1,
+              "turn": 1,
+              "aimAngle": -2.870697900176291,
+              "turretTurn": 0,
+              "fire": false
+            }
+          },
+          {
+            "tick": 3417,
+            "x": 795.61,
+            "y": 305.49,
+            "hp": 0,
+            "speed": 105,
+            "nearWall": false,
+            "nearest": {
+              "botId": "doubao-2-2-turbo",
+              "distance": 141.29,
+              "angle": 1.366,
+              "speed": 0
+            },
+            "incoming": [
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 1,
+                "x": 834.36,
+                "y": 157.08,
+                "vx": 130.62,
+                "vy": 335.47
+              },
+              {
+                "botId": "gemini-neon",
+                "damage": 14,
+                "bounces": 0,
+                "x": 779.89,
+                "y": 317.63,
+                "vx": 309.06,
+                "vy": 184.61
+              }
+            ],
+            "command": {
+              "move": 1,
+              "turn": -0.1830475739818501,
+              "aimAngle": 1.3782432207297497,
+              "turretTurn": 0,
+              "fire": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "battleChatter": [
+    {
+      "matchIndex": 1,
+      "tick": 1,
+      "botId": "gpt-6-3-astra",
+      "name": "GPT-6.3 Astra",
+      "color": "#22D3EE",
+      "text": "夜隼二型，截击航线已定。"
+    },
+    {
+      "matchIndex": 1,
+      "tick": 1,
+      "botId": "hy-4",
+      "name": "HY 4",
+      "color": "#38BDF8",
+      "text": "全图视野，先算提前量再开炮"
+    },
+    {
+      "matchIndex": 1,
+      "tick": 16,
+      "botId": "gemini-neon",
+      "name": "Gemini Neon",
+      "color": "#3B82F6",
+      "text": "Neon v2就位，镜像弹道校准完毕"
+    },
+    {
+      "matchIndex": 1,
+      "tick": 488,
+      "botId": "gemini-neon",
+      "name": "Gemini Neon",
+      "color": "#3B82F6",
+      "text": "护盾上线，准备压进换血"
+    },
+    {
+      "matchIndex": 1,
+      "tick": 489,
+      "botId": "gpt-6-3-astra",
+      "name": "GPT-6.3 Astra",
+      "color": "#22D3EE",
+      "text": "弹道已读，换线。"
+    },
+    {
+      "matchIndex": 1,
+      "tick": 917,
+      "botId": "gemini-neon",
+      "name": "Gemini Neon",
+      "color": "#3B82F6",
+      "text": "镜像反射角锁定，接炮！"
+    },
+    {
+      "matchIndex": 1,
+      "tick": 980,
+      "botId": "hy-4",
+      "name": "HY 4",
+      "color": "#38BDF8",
+      "text": "残血，拉距离找维修"
+    },
+    {
+      "matchIndex": 1,
+      "tick": 3196,
+      "botId": "gemini-neon",
+      "name": "Gemini Neon",
+      "color": "#3B82F6",
+      "text": "击毁确认，锁定下一个目标"
+    },
+    {
+      "matchIndex": 1,
+      "tick": 3496,
+      "botId": "gemini-neon",
+      "name": "Gemini Neon",
+      "color": "#3B82F6",
+      "text": "残局收网，全速压制！"
+    },
+    {
+      "matchIndex": 2,
+      "tick": 392,
+      "botId": "gpt-6-3-astra",
+      "name": "GPT-6.3 Astra",
+      "color": "#22D3EE",
+      "text": "借一面钢墙，送一发回礼。"
+    },
+    {
+      "matchIndex": 2,
+      "tick": 3366,
+      "botId": "hy-4",
+      "name": "HY 4",
+      "color": "#38BDF8",
+      "text": "缩圈逼近，回中心借钢墙"
+    },
+    {
+      "matchIndex": 2,
+      "tick": 4217,
+      "botId": "gemini-neon",
+      "name": "Gemini Neon",
+      "color": "#3B82F6",
+      "text": "装甲告急，转入拉扯寻医"
+    }
+  ]
+}

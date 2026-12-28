@@ -1,0 +1,25 @@
+{
+  "botId": "hy-4",
+  "adapter": "codebuddy",
+  "model": "hy4std",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model hy4std",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 8457,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": null,
+    "output_tokens": 27702,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 270979,
+  "speech": "首轮先稳圈，不急换血。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

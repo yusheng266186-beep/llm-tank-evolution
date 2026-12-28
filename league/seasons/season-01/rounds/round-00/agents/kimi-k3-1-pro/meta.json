@@ -1,0 +1,16 @@
+{
+  "botId": "kimi-k3-1-pro",
+  "adapter": "doubao",
+  "model": "person-kimi-k3-1-pro-261111",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/doubao -C /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-kimi-k3-1-pro-i4YWhQ -p - --output-format stream-json --model person-kimi-k3-1-pro-261111 --effort high",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 493499,
+  "speech": "先稳住走位和圈伤，再用提前量收人头。墙后的目标，只打验证过的反弹线。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

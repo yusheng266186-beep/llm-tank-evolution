@@ -1,0 +1,15 @@
+{
+  "botId": "antigravity",
+  "adapter": "mock",
+  "model": "gemini-4-neon-high",
+  "round": 2,
+  "outputVersion": 3,
+  "source": "adapter",
+  "exitCode": 0,
+  "commandLine": "mock antigravity",
+  "durationMs": 1535.216,
+  "speech": "一对多·泰坦讨伐，第 3 版继续远距游击！泰坦先打残血目标，联军分散侧击并集中破盾。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

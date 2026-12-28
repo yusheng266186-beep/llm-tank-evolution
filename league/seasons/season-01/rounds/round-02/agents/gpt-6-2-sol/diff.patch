@@ -1,0 +1,1658 @@
+--- a/bot.js
++++ b/bot.js
+@@ -1,9 +1,9 @@
+-const TAU = 2 * Math.PI;
+-const TARGET_STEP = 0.06;
+-const TARGET_STEPS = 28;
+-const NEIGHBORS = [
++const SOL_TAU = 2 * Math.PI;
++const SOL_PATH_STEP = 0.07;
++const SOL_PATH_STEPS = 33;
++const SOL_NEIGHBORS = [
+   [1, 0], [-1, 0], [0, 1], [0, -1],
+-  [1, 1], [-1, 1], [1, -1], [-1, -1]
++  [1, 1], [1, -1], [-1, 1], [-1, -1]
+ ];
+ 
+ function think(state, memory) {
+@@ -15,15 +15,15 @@
+ 
+   if (!memory.config || memory.version !== s.rulesVersion ||
+       memory.map !== map || memory.match !== match || s.tick < memory.tick) {
+-    memory.config = configure(s);
++    memory.config = solConfig(s);
+     memory.version = s.rulesVersion;
+     memory.map = map;
+     memory.match = match;
+     memory.tracks = new Map();
+     memory.route = null;
+-    memory.planAt = s.tick;
+-    memory.bank = null;
+-    memory.bankAt = s.tick;
++    memory.nextRoute = s.tick;
++    memory.banks = [];
++    memory.nextBank = s.tick + 1;
+     memory.lock = null;
+     memory.lastDrive = null;
+     memory.anchor = { x: me.x, y: me.y, tick: s.tick };
+@@ -34,164 +34,172 @@
+ 
+   memory.tick = s.tick;
+   const c = memory.config;
+-  memory.driftX += 0.18 * ((me.vx || 0) - memory.driftX);
+-  memory.driftY += 0.18 * ((me.vy || 0) - memory.driftY);
+-  updateTracks(s, c, memory, dt);
++  memory.driftX += 0.24 * ((me.vx || 0) - memory.driftX);
++  memory.driftY += 0.24 * ((me.vy || 0) - memory.driftY);
++  solTrack(s, c, memory, dt);
+ 
+-  if (s.tick - memory.anchor.tick >= 22) {
++  if (s.tick - memory.anchor.tick >= 20) {
+     const moved = Math.hypot(me.x - memory.anchor.x, me.y - memory.anchor.y);
+-    if (moved < 5 && Math.abs(memory.lastDrive?.move || 0) >= 0.7) {
+-      memory.escapeUntil = s.tick + 20;
++    if (moved < 5 && Math.abs(memory.lastDrive?.move || 0) > 0.7) {
++      memory.escapeUntil = s.tick + 19;
+       memory.escapeBearing = memory.lastDrive.bearing;
+-      memory.planAt = s.tick;
++      memory.nextRoute = s.tick;
+     }
+     memory.anchor = { x: me.x, y: me.y, tick: s.tick };
+   }
+ 
+-  const planning = s.tick >= memory.planAt;
++  const item = memory.route?.goal.item;
++  if (item && !(s.pickups || []).some(p => p.type === item.type &&
++      p.x === item.x && p.y === item.y)) memory.nextRoute = s.tick;
++
++  const planning = s.tick >= memory.nextRoute;
+   if (planning) {
+-    memory.route = planRoute(s, c, memory.route);
+-    memory.planAt = s.tick + 14;
++    memory.route = solPlan(s, c, memory.route);
++    memory.nextRoute = s.tick + 17;
+   }
+ 
+-  const goal = waypoint(s, c, memory.route);
+-  const close = nearbyEnemies(s, c);
+   const times = [0, dt];
+-  for (let i = 0; i < 10; i++) times.push(times[times.length - 1] + 0.055);
+-  const threats = forecast(s, c, memory, close, times);
+-  const drive = chooseDrive(s, c, memory, goal, close, times, threats);
+-  const gun = chooseShot(s, c, memory, dt, planning);
+-  memory.lastDrive = drive;
++  for (let i = 0; i < 13; i++) times.push(times[times.length - 1] + 0.06);
++  const nearby = solNearby(s, c);
++  const threats = solThreats(s, c, memory, nearby, times);
++  const drive = solDrive(s, c, memory, solWaypoint(s, c, memory.route), nearby, times, threats);
++  const gun = solGun(s, c, memory, dt, planning);
+ 
+-  return { move: drive.move, turn: drive.turn, aimAngle: gun.angle, fire: gun.fire };
++  memory.lastDrive = drive;
++  const result = { move: drive.move, turn: drive.turn, aimAngle: gun.angle, fire: gun.fire };
++  if (s.tick === 0 && match === 1) result.say = "炮线交给钢墙，车先开起来";
++  return result;
+ }
+ 
+-function clamp(value, low, high) {
+-  return Math.max(low, Math.min(high, value));
++function solClamp(x, lo, hi) {
++  return Math.max(lo, Math.min(hi, x));
+ }
+ 
+-function delta(target, current) {
+-  let d = (target - current) % TAU;
+-  if (d > Math.PI) d -= TAU;
+-  if (d < -Math.PI) d += TAU;
++function solAngle(a, b) {
++  const d = (a - b) % SOL_TAU;
++  if (d > Math.PI) return d - SOL_TAU;
++  if (d < -Math.PI) return d + SOL_TAU;
+   return d;
+ }
+ 
+-function configure(s) {
++function solConfig(s) {
+   const a = s.arena;
+   const t = a.tiles || {};
+   const r = s.rules || {};
+   const k = s.constants || {};
+   const m = s.modeConfig || {};
+   const c = {
+-    size: a.tileSize, cols: a.cols, rows: a.rows, width: a.width, height: a.height,
++    size: a.tileSize, rows: a.rows, cols: a.cols, width: a.width, height: a.height,
+     empty: t.empty ?? 0, steel: t.steel ?? 1, brick: t.brick ?? 2,
+     mud: t.mud ?? 3, boost: t.boost ?? 4,
+     mudScale: m.mudSpeedScale ?? k.mudSpeedScale ?? t.mudSpeedScale ?? 0.55,
+     boostScale: t.boostSpeedScale ?? 1.45,
+-    speed: r.tankSpeed ?? 105, bulletSpeed: r.bulletSpeed ?? 360,
+-    bulletLife: k.bulletLifeSec ?? 5, bulletRadius: k.bulletRadius ?? 3,
+-    radius: k.tankRadius ?? 18, muzzleInset: k.muzzleInset ?? 1,
+-    chassisRate: k.chassisTurnRate ?? 3.8, turretRate: k.turretTurnRate ?? 6.5,
+-    damage: r.damage ?? 14, cooldown: r.cooldown ?? 0.82, bounces: r.bounces ?? 1,
++    speed: r.tankSpeed ?? 105, shotSpeed: r.bulletSpeed ?? 360,
++    damage: r.damage ?? 14, bounces: r.bounces ?? 1,
++    bonus: s.mode === "ricochet" ? m.ricochetDamageBonus ?? k.ricochetDamageBonus ?? 0 : 0,
++    life: k.bulletLifeSec ?? 5, shotRadius: k.bulletRadius ?? 3,
++    radius: k.tankRadius ?? 18, muzzle: k.muzzleInset ?? 1,
++    turnRate: k.chassisTurnRate ?? 3.8, turretRate: k.turretTurnRate ?? 6.5,
++    pickupRadius: k.pickupRadius ?? 12, heal: k.healRatio ?? 0.4,
++    cooldown: r.cooldown ?? 0.82,
+     friendlyFire: r.friendlyFire ?? false, shrinking: r.shrinking ?? true,
+     zoneRate: m.zoneShrinkRate ?? k.zoneShrinkRate ?? 10,
+     zoneDps: m.zoneDamagePerSec ?? k.zoneDamagePerSec ?? 14,
+-    zoneMin: k.zoneMinRadius ?? 55, healRatio: k.healRatio ?? 0.4,
+-    pickupRadius: k.pickupRadius ?? 12,
+-    ricochetBonus: m.ricochetDamageBonus ?? k.ricochetDamageBonus ?? 0
++    zoneMin: k.zoneMinRadius ?? 55
+   };
+-  c.faces = c.bounces > 0 ? steelFaces(s, c) : [];
++  c.topSpeed = c.speed * Math.max(1, c.mudScale, c.boostScale);
++  c.faces = c.bounces ? solFaces(s, c) : [];
+   return c;
+ }
+ 
+-function tile(s, c, col, row) {
++function solTile(s, c, col, row) {
+   if (col < 0 || row < 0 || col >= c.cols || row >= c.rows) return c.steel;
+   const kind = s.arena.grid[row][col];
+-  if (kind === c.brick && s.arena.durability?.[row]?.[col] === 0) return c.empty;
+-  return kind;
++  return kind === c.brick && s.arena.durability?.[row]?.[col] === 0 ? c.empty : kind;
+ }
+ 
+-function solid(kind, c) {
++function solSolid(kind, c) {
+   return kind === c.steel || kind === c.brick;
+ }
+ 
+-function ground(s, c, x, y) {
+-  const kind = tile(s, c, Math.floor(x / c.size), Math.floor(y / c.size));
++function solGround(s, c, x, y) {
++  const kind = solTile(s, c, Math.floor(x / c.size), Math.floor(y / c.size));
+   if (kind === c.mud) return c.mudScale;
+   return kind === c.boost ? c.boostScale : 1;
+ }
+ 
+-function fits(s, c, x, y, r) {
++function solFits(s, c, x, y, r) {
+   if (x < r || y < r || x > c.width - r || y > c.height - r) return false;
+   const size = c.size;
+-  const right = Math.floor((x + r) / size);
+-  const bottom = Math.floor((y + r) / size);
++  const lastCol = Math.floor((x + r) / size);
++  const lastRow = Math.floor((y + r) / size);
+   const rr = r * r - 0.001;
+-  for (let row = Math.floor((y - r) / size); row <= bottom; row++) {
+-    for (let col = Math.floor((x - r) / size); col <= right; col++) {
+-      if (!solid(tile(s, c, col, row), c)) continue;
+-      const dx = x - clamp(x, col * size, (col + 1) * size);
+-      const dy = y - clamp(y, row * size, (row + 1) * size);
++  for (let row = Math.floor((y - r) / size); row <= lastRow; row++) {
++    for (let col = Math.floor((x - r) / size); col <= lastCol; col++) {
++      if (!solSolid(solTile(s, c, col, row), c)) continue;
++      const dx = x - solClamp(x, col * size, (col + 1) * size);
++      const dy = y - solClamp(y, row * size, (row + 1) * size);
+       if (dx * dx + dy * dy < rr) return false;
+     }
+   }
+   return true;
+ }
+ 
+-function corridor(s, c, x, y, tx, ty, radius) {
+-  const n = Math.max(1, Math.ceil(Math.hypot(tx - x, ty - y) / 7));
++function solCorridor(s, c, x, y, tx, ty, radius) {
++  const n = Math.max(1, Math.ceil(Math.hypot(tx - x, ty - y) / 6));
+   for (let i = 1; i <= n; i++) {
+-    const u = i / n;
+-    if (!fits(s, c, x + (tx - x) * u, y + (ty - y) * u, radius)) return false;
++    const f = i / n;
++    if (!solFits(s, c, x + (tx - x) * f, y + (ty - y) * f, radius)) return false;
+   }
+   return true;
+ }
+ 
+-function zoneRadius(s, c, t) {
++function solZoneRadius(s, c, t) {
+   return Math.max(c.zoneMin, s.zone.radius - (c.shrinking ? c.zoneRate * t : 0));
+ }
+ 
+-function edge(s, c, x, y, t) {
++function solEdge(s, c, x, y, t) {
+   if (!s.zone?.active) return -Infinity;
+-  return Math.hypot(x - s.zone.x, y - s.zone.y) - zoneRadius(s, c, t);
++  return Math.hypot(x - s.zone.x, y - s.zone.y) - solZoneRadius(s, c, t);
+ }
+ 
+-function cast(s, c, x, y, dx, dy, limit) {
++function solCast(s, c, x, y, dx, dy, maxDist) {
+   const size = c.size;
+   let col = Math.floor(x / size), row = Math.floor(y / size);
+   const sx = Math.sign(dx), sy = Math.sign(dy);
+-  const gapX = sx ? size / Math.abs(dx) : Infinity;
+-  const gapY = sy ? size / Math.abs(dy) : Infinity;
++  const stepX = sx ? size / Math.abs(dx) : Infinity;
++  const stepY = sy ? size / Math.abs(dy) : Infinity;
+   let nextX = sx ? ((col + (sx > 0 ? 1 : 0)) * size - x) / dx : Infinity;
+   let nextY = sy ? ((row + (sy > 0 ? 1 : 0)) * size - y) / dy : Infinity;
+   let distance = 0, axis = -1;
+-  for (let i = 0; i <= c.cols + c.rows + 4; i++) {
+-    const kind = tile(s, c, col, row);
+-    if (solid(kind, c)) return { distance, axis, kind, col, row };
++
++  for (let i = 0; i <= c.cols + c.rows + 3; i++) {
++    const kind = solTile(s, c, col, row);
++    if (solSolid(kind, c)) return { distance, axis, kind, col, row };
+     if (nextX <= nextY) {
+       distance = nextX;
+-      nextX += gapX;
++      if (distance > maxDist) break;
++      nextX += stepX;
+       col += sx;
+       axis = 0;
+     } else {
+       distance = nextY;
+-      nextY += gapY;
++      if (distance > maxDist) break;
++      nextY += stepY;
+       row += sy;
+       axis = 1;
+     }
+-    if (distance > limit) break;
+   }
+   return null;
+ }
+ 
+-function clearLine(s, c, x, y, tx, ty, inset = 0) {
++function solClear(s, c, x, y, tx, ty) {
+   const dx = tx - x, dy = ty - y;
+-  const d = Math.hypot(dx, dy);
+-  return d <= inset || !cast(s, c, x, y, dx / d, dy / d, d - inset);
++  const length = Math.hypot(dx, dy);
++  return length < 1 || !solCast(s, c, x, y, dx / length, dy / length, length);
+ }
+ 
+-function steelFaces(s, c) {
++function solFaces(s, c) {
+   const faces = [
+     { axis: 0, at: 0, lo: 0, hi: c.height, sign: 1 },
+     { axis: 0, at: c.width, lo: 0, hi: c.height, sign: -1 },
+@@ -202,29 +210,32 @@
+     const lines = axis === 0 ? c.cols : c.rows;
+     const span = axis === 0 ? c.rows : c.cols;
+     for (let line = 1; line < lines; line++) {
+-      let last = 0, start = 0;
++      let start = 0, previous = 0;
+       for (let i = 0; i <= span; i++) {
+         let sign = 0;
+         if (i < span) {
+-          const a = axis === 0 ? tile(s, c, line - 1, i) : tile(s, c, i, line - 1);
+-          const b = axis === 0 ? tile(s, c, line, i) : tile(s, c, i, line);
++          const a = axis === 0 ? solTile(s, c, line - 1, i) : solTile(s, c, i, line - 1);
++          const b = axis === 0 ? solTile(s, c, line, i) : solTile(s, c, i, line);
+           sign = Number(a === c.steel) - Number(b === c.steel);
+         }
+-        if (sign === last) continue;
+-        if (last) faces.push({
+-          axis, at: line * c.size, lo: start * c.size, hi: i * c.size, sign: last
+-        });
+-        last = sign;
++        if (sign === previous) continue;
++        if (previous) {
++          faces.push({
++            axis, at: line * c.size, lo: start * c.size,
++            hi: i * c.size, sign: previous
++          });
++        }
+         start = i;
++        previous = sign;
+       }
+     }
+   }
+   return faces;
+ }
+ 
+-function pushHeap(heap, id, cost) {
+-  let i = heap.length;
++function solPush(heap, id, cost) {
+   const entry = { id, cost };
++  let i = heap.length;
+   heap.push(entry);
+   while (i > 0) {
+     const p = (i - 1) >> 1;
+@@ -235,7 +246,7 @@
+   heap[i] = entry;
+ }
+ 
+-function popHeap(heap) {
++function solPop(heap) {
+   const first = heap[0], last = heap.pop();
+   if (!heap.length) return first;
+   let i = 0;
+@@ -250,140 +261,138 @@
+   return first;
+ }
+ 
+-function planRoute(s, c, previous) {
++function solPlan(s, c, previous) {
+   const me = s.self;
+   const enemies = s.enemies || [];
+-  const r = me.radius ?? c.radius;
+-  const n = c.cols * c.rows;
+-  const nodes = new Array(n);
+-  const cost = new Float64Array(n).fill(Infinity);
+-  const arrival = new Float64Array(n);
+-  const parent = new Int32Array(n).fill(-1);
++  const radius = me.radius ?? c.radius;
++  const count = c.cols * c.rows;
++  const nodes = new Array(count);
++  const costs = new Float64Array(count).fill(Infinity);
++  const arrivals = new Float64Array(count);
++  const parents = new Int32Array(count).fill(-1);
+   const heap = [];
+-  const strong = me.hp >= 4 * c.damage || me.shield;
+-  const tight = s.zone?.active && s.zone.radius < 135;
+-  const left = s.scenario?.timeLeftSec;
+-  const chasing = Number.isFinite(left) && left < 15 && enemies.some(e => e.kills > me.kills);
+-  const preferred = tight ? 88 : chasing && strong ? 137 : strong ? 176 : 215;
+-  const beginScale = ground(s, c, me.x, me.y);
++  const low = me.hp <= 2 * c.damage * (1 + c.bonus) && !me.shield;
++  const tight = s.zone?.active && s.zone.radius < 145;
++  const terrain = solGround(s, c, me.x, me.y);
+ 
+   for (let row = 0; row < c.rows; row++) {
+     for (let col = 0; col < c.cols; col++) {
+-      if (solid(tile(s, c, col, row), c)) continue;
++      if (solSolid(solTile(s, c, col, row), c)) continue;
+       const x = (col + 0.5) * c.size, y = (row + 0.5) * c.size;
+-      if (!fits(s, c, x, y, r)) continue;
++      if (radius > c.size / 2 && !solFits(s, c, x, y, radius)) continue;
+       const id = row * c.cols + col;
+-      let near = Infinity, crowd = 0;
++      let nearest = Infinity, crowd = 0;
+       for (const e of enemies) {
+-        const ex = x - e.x, ey = y - e.y;
+-        const d2 = ex * ex + ey * ey;
+-        if (d2 >= 265 * 265) continue;
++        const d2 = (x - e.x) ** 2 + (y - e.y) ** 2;
++        if (d2 > 260 ** 2) continue;
+         const d = Math.sqrt(d2);
+-        near = Math.min(near, d);
+-        crowd += (265 - d) / 210;
++        nearest = Math.min(nearest, d);
++        crowd += Math.max(0, (220 - d) / 185);
+       }
+-      nodes[id] = { id, col, row, x, y, near, crowd, scale: ground(s, c, x, y) };
+-      if (Math.abs(x - me.x) > c.size * 1.3 || Math.abs(y - me.y) > c.size * 1.3) continue;
+-      if (!corridor(s, c, me.x, me.y, x, y, r)) continue;
+-      const t = Math.hypot(x - me.x, y - me.y) / (c.speed * beginScale);
+-      arrival[id] = t;
+-      cost[id] = t * (edge(s, c, x, y, t) > 0 ? 2 : 1);
+-      pushHeap(heap, id, cost[id]);
++      nodes[id] = { id, col, row, x, y, nearest, crowd, scale: solGround(s, c, x, y) };
++      if (Math.abs(x - me.x) > 1.42 * c.size || Math.abs(y - me.y) > 1.42 * c.size ||
++          !solCorridor(s, c, me.x, me.y, x, y, radius)) continue;
++      const time = Math.hypot(x - me.x, y - me.y) / (c.speed * terrain);
++      arrivals[id] = time;
++      costs[id] = time * (solEdge(s, c, x, y, time) > 0 ? 2 : 1);
++      solPush(heap, id, costs[id]);
+     }
+   }
+ 
+   while (heap.length) {
+-    const { id, cost: entryCost } = popHeap(heap);
+-    if (entryCost !== cost[id]) continue;
++    const { id, cost } = solPop(heap);
++    if (cost !== costs[id]) continue;
+     const a = nodes[id];
+-    for (const [dc, dr] of NEIGHBORS) {
++    for (const [dc, dr] of SOL_NEIGHBORS) {
+       const col = a.col + dc, row = a.row + dr;
+       if (col < 0 || row < 0 || col >= c.cols || row >= c.rows) continue;
+       const b = nodes[row * c.cols + col];
+       if (!b) continue;
+       const diagonal = dc !== 0 && dr !== 0;
+       if (diagonal && (!nodes[id + dc] || !nodes[id + dr * c.cols])) continue;
+-      if (r > c.size / 2 && !corridor(s, c, a.x, a.y, b.x, b.y, r)) continue;
++      if (radius > c.size / 2 && !solCorridor(s, c, a.x, a.y, b.x, b.y, radius)) continue;
+       const length = c.size * (diagonal ? Math.SQRT2 : 1);
+-      const step = length * (1 / a.scale + 1 / b.scale) / (2 * c.speed);
+-      const at = arrival[id] + step;
+-      const exposed = Math.max(0, (115 - b.near) / 115);
+-      const beyond = edge(s, c, b.x, b.y, at) > 0;
+-      const next = entryCost + step * (1 + (beyond ? 1.4 : 0) + (strong ? 0.55 : 1.15) * exposed);
+-      if (next >= cost[b.id]) continue;
+-      cost[b.id] = next;
+-      arrival[b.id] = at;
+-      parent[b.id] = id;
+-      pushHeap(heap, b.id, next);
++      const duration = length * (1 / a.scale + 1 / b.scale) / (2 * c.speed);
++      const time = arrivals[id] + duration;
++      const outside = solEdge(s, c, b.x, b.y, time) > 0;
++      const close = Math.max(0, (105 - b.nearest) / 105);
++      const next = cost + duration * (1 + (outside ? 2.1 : 0) + (low ? 1.4 : 0.65) * close);
++      if (next >= costs[b.id]) continue;
++      costs[b.id] = next;
++      arrivals[b.id] = time;
++      parents[b.id] = id;
++      solPush(heap, b.id, next);
+     }
+   }
+ 
+-  const old = previous?.goal;
+   const choices = [];
++  const old = previous?.goal;
+   for (const p of nodes) {
+-    if (!p || !Number.isFinite(cost[p.id])) continue;
+-    const at = arrival[p.id];
+-    const moved = Math.hypot(p.x - me.x, p.y - me.y);
+-    let score = -1.9 * cost[p.id] - Math.max(0, preferred - p.near) * (tight ? 0.04 : 0.075);
+-    score -= p.crowd * (tight ? 1.6 : strong ? 2.8 : 3.8);
+-    score -= Math.max(0, (tight ? 27 : 48) - moved) * 0.065;
+-    if (p.scale < 1) score -= 2.4;
++    if (!p || !Number.isFinite(costs[p.id])) continue;
++    const time = arrivals[p.id];
++    const distance = Math.hypot(p.x - me.x, p.y - me.y);
++    let score = -2.35 * costs[p.id] - (tight ? 1.4 : low ? 4.1 : 2.7) * p.crowd;
++    score -= 0.081 * Math.max(0, (tight ? 24 : 47) - distance);
++    if (p.scale < 1) score -= 2.7;
+     if (s.zone?.active) {
+-      const ring = clamp((zoneRadius(s, c, at + 4) - 30) * 0.63, 16, 180);
+-      const d = Math.hypot(p.x - s.zone.x, p.y - s.zone.y);
+-      const excess = edge(s, c, p.x, p.y, at + 4);
+-      score -= Math.abs(d - ring) * (tight ? 0.035 : 0.03);
+-      score -= Math.max(0, excess + (tight ? 12 : 43)) * 0.14 +
+-        Math.max(0, excess) * 0.39;
++      const future = solZoneRadius(s, c, time + 4);
++      const central = Math.hypot(p.x - s.zone.x, p.y - s.zone.y);
++      const ring = solClamp((future - 30) * 0.66, 17, 225);
++      const beyond = central - future;
++      score -= 0.037 * Math.abs(central - ring) +
++        0.18 * Math.max(0, beyond + (tight ? 16 : 43)) + 0.63 * Math.max(0, beyond);
+     }
+     if (s.hill?.active) {
+-      const d = Math.hypot(p.x - s.hill.x, p.y - s.hill.y);
+-      score += Math.max(0, 10 - 0.09 * Math.max(0, d - s.hill.radius + 10));
++      score += Math.max(0, 10 - 0.09 *
++        Math.max(0, Math.hypot(p.x - s.hill.x, p.y - s.hill.y) - s.hill.radius + 10));
+     }
+-    if (old?.id === p.id && !old.type && moved > 24) score += 1.6;
++    if (old?.id === p.id && !old.item && distance > 24) score += 1.35;
+     choices.push({ id: p.id, x: p.x, y: p.y, score });
+   }
+ 
+   choices.sort((a, b) => b.score - a.score);
+-  choices.length = Math.min(choices.length, 12);
++  if (choices.length > 14) choices.length = 14;
++
+   const maxHp = me.maxHp ?? s.rules?.maxHp ?? 100;
+-  const reach = Math.max(0, r + c.pickupRadius - 2);
++  const reach = Math.max(0, radius + c.pickupRadius - 3);
+   for (const item of s.pickups || []) {
+     let value = 0;
+-    if (item.type === "heal") value = 0.91 * Math.min(maxHp - me.hp, maxHp * c.healRatio);
+-    if (item.type === "shield" && !me.shield) value = 17;
+-    if (item.type === "rapid" && !me.rapid) value = tight ? 13 : 10;
+-    if (value < 3) continue;
++    if (item.type === "heal") value = 0.78 * Math.min(maxHp - me.hp, maxHp * c.heal);
++    if (item.type === "shield" && !me.shield) value = 20 + 6 * c.bonus + (low ? 4 : 0);
++    if (item.type === "rapid" && !me.rapid) value = tight ? 13 : 7;
++    if (value < 4) continue;
+     const col = Math.floor(item.x / c.size), row = Math.floor(item.y / c.size);
+     let best = null;
+     for (let dr = -1; dr <= 1; dr++) {
+       for (let dc = -1; dc <= 1; dc++) {
+         const cc = col + dc, rr = row + dr;
+-        if (cc < 0 || cc >= c.cols || rr < 0 || rr >= c.rows) continue;
++        if (cc < 0 || rr < 0 || cc >= c.cols || rr >= c.rows) continue;
+         const id = rr * c.cols + cc;
+         const p = nodes[id];
+-        if (!p || !Number.isFinite(cost[id])) continue;
++        if (!p || !Number.isFinite(costs[id])) continue;
+         const d = Math.hypot(item.x - p.x, item.y - p.y);
+-        const fraction = d > reach ? (d - reach) / d : 0;
+-        const x = p.x + (item.x - p.x) * fraction, y = p.y + (item.y - p.y) * fraction;
+-        if (!corridor(s, c, p.x, p.y, x, y, r)) continue;
+-        const step = Math.max(0, d - reach) / (c.speed * p.scale);
+-        const at = arrival[id] + step;
+-        const excess = edge(s, c, x, y, at + 1.4);
+-        let score = value - 2.8 * (cost[id] + step) - 2.4 * p.crowd -
+-          0.22 * Math.max(0, excess + 22) - 0.58 * Math.max(0, excess);
++        const approach = Math.max(0, d - reach);
++        const f = d > 0 ? approach / d : 0;
++        const x = p.x + (item.x - p.x) * f;
++        const y = p.y + (item.y - p.y) * f;
++        if (!solCorridor(s, c, p.x, p.y, x, y, radius)) continue;
++        const extra = approach / (c.speed * p.scale);
++        const time = arrivals[id] + extra;
++        const edge = solEdge(s, c, x, y, time + 1.7);
++        let score = value - 3.45 * (costs[id] + extra) - 2.5 * p.crowd -
++          0.20 * Math.max(0, edge + 20) - 0.75 * Math.max(0, edge);
+         for (const e of enemies) {
+-          const rival = Math.hypot(e.x - item.x, e.y - item.y);
+-          if (rival > 135 || Math.max(0, rival - reach) / c.speed + 0.28 >= at) continue;
+-          if (clearLine(s, c, e.x, e.y, item.x, item.y)) {
+-            score -= 7;
++          const d = Math.hypot(e.x - item.x, e.y - item.y);
++          if (d < 165 && Math.max(0, d - reach) / c.topSpeed + 0.38 < time &&
++              solClear(s, c, e.x, e.y, x, y)) {
++            score -= 9;
+             break;
+           }
+         }
+-        if (old?.type === item.type && old.itemX === item.x && old.itemY === item.y) score += 2;
+-        if (!best || score > best.score) {
+-          best = { id, x, y, type: item.type, itemX: item.x, itemY: item.y, score };
++        if (old?.item?.type === item.type && old.item.x === item.x && old.item.y === item.y) {
++          score += 2.2;
+         }
++        if (!best || score > best.score) best = { id, x, y, item, score };
+       }
+     }
+     if (best) choices.push(best);
+@@ -391,29 +400,30 @@
+ 
+   let goal = null;
+   for (const p of choices) {
+-    let exposure = 0, opportunity = 0;
++    let exposed = 0, opportunity = 0;
+     for (const e of enemies) {
+       const d = Math.hypot(e.x - p.x, e.y - p.y);
+-      if (d >= 360 || !clearLine(s, c, p.x, p.y, e.x, e.y, 8)) continue;
+-      exposure += Math.max(0, (325 - d) / 225);
+-      if (d > 48 && d < (tight ? 175 : 300)) {
+-        opportunity = Math.max(opportunity, !e.shield && e.hp <= 2 * c.damage ? 3.9 : 1.7);
++      if (d > 325 || !solClear(s, c, p.x, p.y, e.x, e.y)) continue;
++      exposed += (325 - d) / 220;
++      if (d >= 50 && d <= 235 && !e.shield) {
++        opportunity = Math.max(opportunity, e.hp <= c.damage ? 3.2 : 1.1);
+       }
+     }
+-    const score = p.score + opportunity * (chasing || strong || tight ? 1 : 0.52) -
+-      exposure * (strong ? 1.65 : 2.65);
++    let score = p.score - exposed * (low ? 4.0 : tight ? 1.45 : 2.4);
++    score -= Math.max(0, exposed - 1.1) * (low ? 3.1 : 1.9);
++    score += opportunity * (low ? 0.35 : 1);
+     if (!goal || score > goal.score) goal = { ...p, score };
+   }
+-  if (!goal) return null;
+ 
++  if (!goal) return null;
+   const points = [];
+-  for (let id = goal.id; id !== -1; id = parent[id]) points.push(nodes[id]);
++  for (let id = goal.id; id !== -1; id = parents[id]) points.push(nodes[id]);
+   points.reverse();
+-  if (goal.type) points.push(goal);
++  if (goal.item) points.push(goal);
+   return { points, cursor: 0, goal };
+ }
+ 
+-function waypoint(s, c, route) {
++function solWaypoint(s, c, route) {
+   if (!route) return null;
+   const me = s.self;
+   const radius = me.radius ?? c.radius;
+@@ -422,160 +432,185 @@
+       Math.hypot(points[route.cursor].x - me.x, points[route.cursor].y - me.y) < 11) {
+     route.cursor++;
+   }
+-  let chosen = null;
+-  for (let i = route.cursor; i < Math.min(points.length, route.cursor + 5); i++) {
++  let best = null;
++  for (let i = route.cursor; i < Math.min(route.cursor + 5, points.length); i++) {
+     const p = points[i];
+-    if (i > route.cursor && Math.hypot(p.x - me.x, p.y - me.y) > 118) break;
+-    if (corridor(s, c, me.x, me.y, p.x, p.y, radius)) chosen = p;
++    if (i > route.cursor && Math.hypot(p.x - me.x, p.y - me.y) > 125) break;
++    if (solCorridor(s, c, me.x, me.y, p.x, p.y, radius)) best = p;
+   }
+-  return chosen;
++  return best;
+ }
+ 
+-function nearbyEnemies(s, c) {
++function solNearby(s, c) {
+   const me = s.self;
+-  const close = [];
++  const nearby = [];
+   for (const e of s.enemies || []) {
+     const d = Math.hypot(e.x - me.x, e.y - me.y);
+-    if (d > 250) continue;
+-    const visible = clearLine(s, c, e.x, e.y, me.x, me.y, 8);
+-    if (!visible && d > 90) continue;
+-    close.push({ e, d, visible });
++    if (d > 320) continue;
++    const clear = solClear(s, c, e.x, e.y, me.x, me.y);
++    nearby.push({ e, d, clear });
+   }
+-  close.sort((a, b) => a.d - b.d);
+-  return close;
++  nearby.sort((a, b) => a.d - b.d);
++  return nearby;
+ }
+ 
+-function forecast(s, c, memory, close, times) {
++function solContact(rx, ry, vx, vy, duration, radius) {
++  const gap = rx * rx + ry * ry - radius * radius;
++  if (gap <= 0) return 0;
++  const v2 = vx * vx + vy * vy;
++  const dot = rx * vx + ry * vy;
++  if (v2 < 1e-9 || dot >= 0) return Infinity;
++  const discriminant = dot * dot - v2 * gap;
++  if (discriminant < 0) return Infinity;
++  const t = gap / (-dot + Math.sqrt(discriminant));
++  return t <= duration ? t : Infinity;
++}
++
++function solThreats(s, c, memory, nearby, times) {
+   const me = s.self;
+-  const end = times[times.length - 1];
++  const radius = (me.radius ?? c.radius) + c.shotRadius;
++  const horizon = times[times.length - 1];
+   const buckets = times.slice(1).map(() => []);
+   const allies = new Set((s.allies || []).map(a => a.id));
+   const real = [];
+-  const shieldable = [];
+ 
+   function addLeg(id, start, stop, x, y, vx, vy, damage) {
++    const v2 = vx * vx + vy * vy;
+     for (let i = 0; i < buckets.length; i++) {
+       const from = Math.max(start, times[i]), to = Math.min(stop, times[i + 1]);
+       if (to <= from) continue;
+-      buckets[i].push({
+-        id, from, to, vx, vy, damage,
+-        x: x + vx * (from - start), y: y + vy * (from - start)
+-      });
++      const px = x + vx * (from - start), py = y + vy * (from - start);
++      const rx = px - me.x, ry = py - me.y;
++      const t = solClamp(-(rx * vx + ry * vy) / v2, 0, to - from);
++      const reach = c.topSpeed * to + radius + 29;
++      if ((rx + vx * t) ** 2 + (ry + vy * t) ** 2 > reach * reach) continue;
++      buckets[i].push({ id, from, to, x: px, y: py, vx, vy, damage });
+     }
+   }
+ 
++  const shots = [];
+   for (const b of s.bullets || []) {
+     if (b.owner === me.id || (!c.friendlyFire && allies.has(b.owner))) continue;
+     const speed = Math.hypot(b.vx, b.vy);
+-    const life = Math.min(end, b.life ?? c.bulletLife);
++    const life = Math.min(horizon, b.life ?? c.life);
+     if (speed < 1 || life <= 0) continue;
+-    const reach = (speed + c.speed * Math.max(1, c.boostScale)) * life +
+-      (me.radius ?? c.radius) + c.bulletRadius + 24;
+-    const rx = b.x - me.x, ry = b.y - me.y;
+-    if (rx * rx + ry * ry > reach * reach) continue;
++    const distance = Math.hypot(b.x - me.x, b.y - me.y);
++    const earliest = Math.max(0, distance - radius - 27) / (speed + c.topSpeed);
++    if (earliest < life) shots.push({ b, speed, life, earliest });
++  }
++  shots.sort((a, b) => a.earliest - b.earliest);
+ 
++  for (const { b, speed, life } of shots.slice(0, 42)) {
+     let x = b.x, y = b.y, vx = b.vx, vy = b.vy, start = 0;
+-    let remaining = Math.max(0, (b.maxBounces ?? c.bounces) - (b.bounces ?? 0));
+-    let damage = b.damage ?? c.damage;
++    const bounced = b.bounces ?? 0;
++    let left = Math.max(0, (b.maxBounces ?? c.bounces) - bounced);
++    let damage = b.damage ?? c.damage * (1 + bounced * c.bonus);
++    const increment = c.bonus * damage / (1 + bounced * c.bonus);
+     const id = real.length;
+     real.push(true);
+-    shieldable.push(true);
++
+     for (let leg = 0; leg < 8 && start < life; leg++) {
+-      const hit = cast(s, c, x, y, vx / speed, vy / speed, (life - start) * speed);
+-      if (hit?.axis === -1) break;
++      const hit = solCast(s, c, x, y, vx / speed, vy / speed, (life - start) * speed);
++      if (hit?.axis === -1) {
++        if (leg === 0) addLeg(id, 0, Math.min(life, times[1]), x, y, vx, vy, damage);
++        break;
++      }
+       const stop = hit ? start + hit.distance / speed : life;
+       addLeg(id, start, stop, x, y, vx, vy, damage);
+-      if (!hit || hit.kind !== c.steel || remaining <= 0 || stop >= life) break;
++      if (!hit || hit.kind !== c.steel || !left || stop >= life) break;
+       x += vx * (stop - start);
+       y += vy * (stop - start);
+       if (hit.axis === 0) vx = -vx;
+       else vy = -vy;
+-      x += 0.04 * vx / speed;
+-      y += 0.04 * vy / speed;
+-      start = stop + 0.04 / speed;
+-      damage += c.ricochetBonus;
+-      remaining--;
++      const epsilon = 0.045 / speed;
++      x += vx * epsilon;
++      y += vy * epsilon;
++      start = stop + epsilon;
++      damage += increment;
++      left--;
+     }
+   }
+ 
+   let predicted = 0;
+-  for (const { e, d, visible } of close) {
+-    if (predicted >= 3) break;
+-    if (!visible || d > 222 || (e.cooldown ?? 0) > 0.31) continue;
++  for (const { e, d, clear } of nearby) {
++    if (predicted >= 4) break;
++    if (!clear || d > 265 || (e.cooldown ?? 0) > 0.33) continue;
+     const turret = e.turretAngle ?? e.angle;
+     const toward = Math.atan2(me.y - e.y, me.x - e.x);
+-    const wait = Math.max(0.025, e.cooldown ?? 0,
+-      (Math.abs(delta(toward, turret)) - 0.13) / c.turretRate);
+-    if (wait > 0.31) continue;
+-
+-    const radius = e.radius ?? c.radius;
++    const wait = Math.max(0.03, e.cooldown ?? 0,
++      (Math.abs(solAngle(toward, turret)) - 0.12) / c.turretRate);
++    if (wait > 0.33) continue;
++    const er = e.radius ?? c.radius;
+     let ex = e.x + (e.vx || 0) * wait, ey = e.y + (e.vy || 0) * wait;
+-    if (!fits(s, c, ex, ey, radius)) {
++    if (!solFits(s, c, ex, ey, er)) {
+       ex = e.x;
+       ey = e.y;
+     }
+-    const muzzle = radius + c.muzzleInset;
+-    let t = wait, tx = me.x, ty = me.y;
++    const muzzle = er + c.muzzle;
++    let time = wait + Math.max(0, d - muzzle) / c.shotSpeed;
++    let tx = me.x, ty = me.y;
+     for (let i = 0; i < 3; i++) {
+-      tx = me.x + memory.driftX * t;
+-      ty = me.y + memory.driftY * t;
+-      t = Math.min(end, wait + Math.max(0, Math.hypot(tx - ex, ty - ey) - muzzle) / c.bulletSpeed);
++      tx = me.x + memory.driftX * Math.min(time, 0.42);
++      ty = me.y + memory.driftY * Math.min(time, 0.42);
++      time = wait + Math.max(0, Math.hypot(tx - ex, ty - ey) - muzzle) / c.shotSpeed;
+     }
+-    if (!fits(s, c, tx, ty, me.radius ?? c.radius)) {
++    if (!solFits(s, c, tx, ty, me.radius ?? c.radius)) {
+       tx = me.x;
+       ty = me.y;
+     }
+     const angle = Math.atan2(ty - ey, tx - ex);
+-    if (Math.abs(delta(angle, turret)) > c.turretRate * (wait + 0.075) + 0.20) continue;
++    if (Math.abs(solAngle(angle, turret)) > c.turretRate * (wait + 0.065) + 0.23) continue;
+     const dx = Math.cos(angle), dy = Math.sin(angle);
+     const x = ex + dx * muzzle, y = ey + dy * muzzle;
+-    const hit = cast(s, c, x, y, dx, dy, (end - wait) * c.bulletSpeed);
+-    const stop = hit ? wait + hit.distance / c.bulletSpeed : end;
+-    if (stop <= wait || hit && hit.distance + 12 < Math.hypot(tx - x, ty - y)) continue;
++    const hit = solCast(s, c, x, y, dx, dy, (horizon - wait) * c.shotSpeed);
++    if (hit && hit.distance + radius < Math.hypot(tx - x, ty - y)) continue;
++    const stop = hit ? wait + hit.distance / c.shotSpeed : horizon;
++    if (stop <= wait) continue;
+     const id = real.length;
+     real.push(false);
+-    shieldable.push(false);
+-    addLeg(id, wait, stop, x, y, dx * c.bulletSpeed, dy * c.bulletSpeed, c.damage);
++    addLeg(id, wait, stop, x, y, dx * c.shotSpeed, dy * c.shotSpeed, c.damage);
+     predicted++;
+   }
+-  return { buckets, real, shieldable };
++
++  return { buckets, real };
+ }
+ 
+-function chooseDrive(s, c, memory, goal, close, times, threats) {
++function solDrive(s, c, memory, waypoint, nearby, times, threats) {
+   const me = s.self;
+   const radius = me.radius ?? c.radius;
+   const horizon = times[times.length - 1];
+-  const tight = s.zone?.active && s.zone.radius < 135;
+-  const foe = close.find(p => p.visible && p.d < 186);
+-  const catchCircle = s.zone?.active && edge(s, c, me.x, me.y, 2.1) > -15;
+-  const target = goal || (catchCircle ? s.zone : null) || {
+-    x: me.x + 45 * Math.cos(me.angle), y: me.y + 45 * Math.sin(me.angle)
+-  };
+-  const distance = Math.hypot(target.x - me.x, target.y - me.y);
+-  const base = distance > 1 ? Math.atan2(target.y - me.y, target.x - me.x) : me.angle;
++  const tight = s.zone?.active && s.zone.radius < 140;
++  const catchRing = solEdge(s, c, me.x, me.y, 2.4) > -18;
++  const visible = nearby.filter(p => p.clear && p.d < 280);
++  const foe = visible[0];
++  const target = waypoint || (catchRing ? s.zone : null);
++  const distance = target ? Math.hypot(target.x - me.x, target.y - me.y) : 0;
++  const base = distance > 1 ? Math.atan2(target.y - me.y, target.x - me.x) :
++    memory.lastDrive?.bearing ?? me.angle;
+   const candidates = [];
+ 
+-  function add(heading, move) {
+-    const h = delta(heading, me.angle);
+-    if (candidates.some(p => p.move === move && Math.abs(delta(p.heading, h)) < 0.10)) return;
+-    candidates.push({ heading: h, move, bearing: me.angle + h + (move < 0 ? Math.PI : 0) });
++  function add(angle, move) {
++    const heading = solAngle(angle, me.angle);
++    if (candidates.some(p => p.move === move && Math.abs(solAngle(p.heading, heading)) < 0.105)) {
++      return;
++    }
++    candidates.push({ heading, move, bearing: me.angle + heading + (move < 0 ? Math.PI : 0) });
+   }
+ 
+-  function bearing(angle, speed) {
+-    const useReverse = Math.abs(delta(angle, me.angle)) > Math.PI / 2;
+-    add(angle + (useReverse ? Math.PI : 0), useReverse ? -speed : speed);
++  function direction(angle, speed) {
++    const reverse = Math.abs(solAngle(angle, me.angle)) > Math.PI / 2;
++    add(angle + (reverse ? Math.PI : 0), reverse ? -speed : speed);
+   }
+ 
+-  for (const offset of [0, 0.38, -0.38, 0.79, -0.79, 1.50, -1.50]) {
++  for (const offset of [0, 0.42, -0.42, 0.91, -0.91, 1.57, -1.57]) {
+     add(me.angle + offset, 1);
+     add(me.angle + offset, -1);
+   }
+-  bearing(base, 1);
+-  bearing(base + 0.45, 1);
+-  bearing(base - 0.45, 1);
+-  bearing(base, 0.58);
+-  add(me.angle, 0.58);
+-  add(me.angle, -0.58);
++  direction(base, 1);
++  direction(base + 0.45, 1);
++  direction(base - 0.45, 1);
++  direction(base, 0.62);
++  if (memory.lastDrive?.move) direction(memory.lastDrive.bearing, 1);
+   add(me.angle, 0);
+   add(base, 0);
+   add(base + Math.PI, 0);
+@@ -585,101 +620,141 @@
+     lateralX = -(foe.e.y - me.y) / foe.d;
+     lateralY = (foe.e.x - me.x) / foe.d;
+     const tangent = Math.atan2(lateralY, lateralX);
+-    bearing(tangent, 1);
+-    bearing(tangent + Math.PI, 1);
+-    bearing(tangent + 0.36, 1);
+-    bearing(tangent + Math.PI - 0.36, 1);
++    direction(tangent, 1);
++    direction(tangent + Math.PI, 1);
+   }
+ 
+-  const evasiveBias = ((Math.floor(s.tick / 27) + (s.scenario?.matchIndex || 0)) & 1) ? 1 : -1;
+-  const hitR = radius + c.bulletRadius;
+-  const hitR2 = hitR * hitR;
+-  const bufferR = hitR + 23;
+-  const bufferR2 = bufferR * bufferR;
+-  const risk = new Float64Array(threats.real.length);
+-  const vulnerable = me.hp <= 2 * c.damage ? 1.40 : 1;
+-  const routeWeight = target.type ? 0.198 : tight && foe ? 0.072 : 0.155;
++  const hitRadius = radius + c.shotRadius;
++  const buffer = hitRadius + 23;
++  const soft = new Float64Array(threats.real.length);
++  const impact = new Float64Array(threats.real.length);
++  const damages = new Float64Array(threats.real.length);
++  const low = me.hp <= 2 * c.damage * (1 + c.bonus) && !me.shield;
++  const urgency = low ? 1.22 : 1;
++  const routeWeight = memory.route?.goal.item ? 0.19 : tight ? 0.115 : 0.144;
++  const crowdCount = Math.min(4, nearby.length);
+   let best = null, bestScore = -Infinity;
+ 
+   for (const p of candidates) {
+-    risk.fill(0);
++    soft.fill(0);
++    impact.fill(Infinity);
++    damages.fill(0);
+     let x = me.x, y = me.y, a = me.angle;
+-    let wall = 0, crowd = 0, zone = 0, early = 0;
++    let wall = 0, crowd = 0, zone = 0, early = 0, traveled = 0;
++    let nearestGoal = distance;
++
+     for (let i = 0; i + 1 < times.length; i++) {
+-      const before = times[i], after = times[i + 1], h = after - before;
+-      const change = clamp(delta(me.angle + p.heading, a), -c.chassisRate * h, c.chassisRate * h);
+-      const mid = a + change * (i === 0 ? 1 : 0.5);
++      const from = times[i], to = times[i + 1], h = to - from;
++      const change = solClamp(solAngle(me.angle + p.heading, a), -c.turnRate * h, c.turnRate * h);
++      const bearing = a + change * (i === 0 ? 1 : 0.5);
+       a += change;
+-      const travel = p.move * c.speed * ground(s, c, x, y) * h;
+-      const dx = Math.cos(mid) * travel, dy = Math.sin(mid) * travel;
++      const step = p.move * c.speed * solGround(s, c, x, y) * h;
++      const dx = Math.cos(bearing) * step, dy = Math.sin(bearing) * step;
+       let nx = x + dx, ny = y + dy;
+-      if (travel !== 0 && !fits(s, c, nx, ny, radius)) {
+-        nx = fits(s, c, x + dx, y, radius) ? x + dx : x;
+-        ny = fits(s, c, nx, y + dy, radius) ? y + dy : y;
+-        wall += 0.37 * (Math.abs(travel) - Math.hypot(nx - x, ny - y)) + 0.22;
++      if (step && !solFits(s, c, nx, ny, radius)) {
++        nx = solFits(s, c, x + dx, y, radius) ? x + dx : x;
++        ny = solFits(s, c, nx, y + dy, radius) ? y + dy : y;
++        wall += 0.49 * (Math.abs(step) - Math.hypot(nx - x, ny - y)) + 0.16;
+       }
+ 
+       const vx = (nx - x) / h, vy = (ny - y) / h;
+-      for (const part of threats.buckets[i]) {
+-        const offset = part.from - before;
+-        const rx = x + vx * offset - part.x, ry = y + vy * offset - part.y;
+-        const rvx = vx - part.vx, rvy = vy - part.vy;
+-        const speed2 = rvx * rvx + rvy * rvy;
+-        const t = speed2 ? clamp(-(rx * rvx + ry * rvy) / speed2, 0, part.to - part.from) : 0;
+-        const ex = rx + rvx * t, ey = ry + rvy * t;
+-        const d2 = ex * ex + ey * ey;
+-        if (d2 >= bufferR2) continue;
+-        const d = Math.sqrt(d2);
+-        const weight = 1 - 0.39 * (part.from + t) / horizon;
+-        let cost;
+-        if (threats.real[part.id] && d2 <= hitR2) {
+-          cost = (21 + 1.63 * part.damage + 0.42 * (hitR - d)) * vulnerable;
+-        } else {
+-          const scale = threats.real[part.id] ? 7 : (me.shield ? 7 : 12) * vulnerable;
+-          cost = scale * ((bufferR - d) / bufferR) ** 2 * 2.7;
++      for (const leg of threats.buckets[i]) {
++        const offset = leg.from - from;
++        const rx = x + vx * offset - leg.x, ry = y + vy * offset - leg.y;
++        const rvx = vx - leg.vx, rvy = vy - leg.vy;
++        const duration = leg.to - leg.from;
++        const v2 = rvx * rvx + rvy * rvy;
++        const at = v2 ? solClamp(-(rx * rvx + ry * rvy) / v2, 0, duration) : 0;
++        const d2 = (rx + rvx * at) ** 2 + (ry + rvy * at) ** 2;
++        if (d2 >= buffer * buffer) continue;
++
++        const weight = 1 - 0.52 * (leg.from + at) / horizon;
++        const gap = (buffer - Math.sqrt(d2)) / buffer;
++        const penalty = threats.real[leg.id] ? 13 : me.shield ? 12 : 19;
++        soft[leg.id] = Math.max(soft[leg.id], penalty * gap * gap * weight);
++        if (!threats.real[leg.id] || d2 > hitRadius * hitRadius) continue;
++        const time = leg.from + solContact(rx, ry, rvx, rvy, duration, hitRadius);
++        if (time < impact[leg.id]) {
++          impact[leg.id] = time;
++          damages[leg.id] = leg.damage;
+         }
+-        risk[part.id] = Math.max(risk[part.id], cost * weight);
+       }
+ 
+-      const outside = edge(s, c, nx, ny, after);
+-      if (outside > 0) zone += c.zoneDps * h;
+-      for (let j = 0; j < Math.min(close.length, 4); j++) {
+-        const e = close[j].e;
+-        const t = Math.min(after, 0.29);
++      if (solEdge(s, c, nx, ny, to) > 0) zone += c.zoneDps * h;
++      for (let j = 0; j < crowdCount; j++) {
++        const e = nearby[j].e;
++        const t = Math.min(to, 0.30);
+         const d = Math.hypot(nx - e.x - (e.vx || 0) * t, ny - e.y - (e.vy || 0) * t);
+         const combined = radius + (e.radius ?? c.radius);
+-        crowd += h * (0.94 * Math.max(0, combined + 4 - d) +
+-          0.25 * Math.max(0, combined + 18 - d));
++        crowd += h * (1.55 * Math.max(0, combined + 3 - d) +
++          0.43 * Math.max(0, combined + 23 - d));
+       }
++      traveled += Math.hypot(nx - x, ny - y);
+       x = nx;
+       y = ny;
+-      if (i === 4) early = distance - Math.hypot(target.x - x, target.y - y);
++      if (target) {
++        const d = Math.hypot(target.x - x, target.y - y);
++        nearestGoal = Math.min(nearestGoal, d);
++        if (i === 4) early = distance - d;
++      }
+     }
+ 
+-    const progress = distance - Math.hypot(target.x - x, target.y - y);
+-    const endEdge = edge(s, c, x, y, horizon);
++    const progress = target ? distance - Math.hypot(target.x - x, target.y - y) : 0;
+     let score = routeWeight * progress + 0.075 * early - wall - crowd;
+-    score -= vulnerable * (1.35 * zone + 0.46 * Math.max(0, endEdge) +
+-      (tight ? 0.21 : 0.15) * Math.max(0, endEdge + 9));
+-    let blocked = 0;
+-    for (let i = 0; i < risk.length; i++) {
+-      score -= risk[i];
+-      if (me.shield && threats.shieldable[i]) blocked = Math.max(blocked, risk[i]);
++    if (waypoint?.item) score += 0.13 * (distance - nearestGoal);
++    const endEdge = solEdge(s, c, x, y, horizon);
++    score -= urgency * (1.85 * zone + 0.63 * Math.max(0, endEdge) +
++      0.18 * Math.max(0, endEdge + (tight ? 12 : 16)));
++
++    let first = -1;
++    if (me.shield) {
++      for (let i = 0; i < impact.length; i++) {
++        if (Number.isFinite(impact[i]) && (first < 0 || impact[i] < impact[first])) first = i;
++      }
+     }
+-    score += 0.68 * blocked;
++    let expectedDamage = zone;
++    let latestHit = 0;
++    for (let i = 0; i < impact.length; i++) {
++      score -= urgency * soft[i];
++      if (!Number.isFinite(impact[i])) continue;
++      const weight = 1 - 0.56 * impact[i] / horizon;
++      if (i === first) {
++        score -= (9 + 0.13 * damages[i]) * weight;
++        continue;
++      }
++      score -= urgency * (24 + 1.82 * damages[i]) * weight;
++      expectedDamage += damages[i];
++      latestHit = Math.max(latestHit, impact[i]);
++    }
++    if (expectedDamage >= me.hp) score -= 42 * (1 - 0.63 * latestHit / horizon);
++
+     if (foe) {
+       const lateral = (x - me.x) * lateralX + (y - me.y) * lateralY;
+-      score += Math.min(43, Math.abs(lateral)) * (tight ? 0.19 : 0.115);
+-      score += evasiveBias * clamp(lateral, -34, 34) * 0.024;
+-      if (p.move === 0) score -= tight ? 2.8 : 1.4;
++      score += Math.min(49, Math.abs(lateral)) * (tight ? 0.16 : 0.13);
++      const traffic = Math.min(3, visible.length);
++      const minTravel = tight ? 23 : 35;
++      score -= Math.max(0, minTravel - traveled) * (0.10 + 0.065 * traffic);
++      for (let j = 0; j < traffic; j++) {
++        const { e, d } = visible[j];
++        const endDistance = Math.hypot(x - e.x, y - e.y);
++        if (endDistance < 245 && !solClear(s, c, x, y, e.x, e.y)) {
++          score += low ? 2.8 : 1.55;
++        }
++        if (!tight && d < 145 && (low || visible.length > 1)) {
++          score += 0.044 * solClamp(endDistance - d, -50, 50);
++        }
++      }
++    } else if (!target && !catchRing) {
++      score += 0.035 * traveled;
+     }
++
+     score -= 0.36 * Math.abs(p.heading);
+-    if (memory.lastDrive && p.move && memory.lastDrive.move) {
+-      if (Math.sign(p.move) !== Math.sign(memory.lastDrive.move)) score -= 0.88;
+-      score -= 0.24 * Math.abs(delta(p.bearing, memory.lastDrive.bearing));
++    if (memory.lastDrive?.move && p.move) {
++      if (Math.sign(p.move) !== Math.sign(memory.lastDrive.move)) score -= 0.52;
++      score -= 0.22 * Math.abs(solAngle(p.bearing, memory.lastDrive.bearing));
+     }
+     if (p.move && s.tick < memory.escapeUntil) {
+-      score -= 5 * Math.max(0, Math.cos(p.bearing - memory.escapeBearing));
++      score -= 5.8 * Math.max(0, Math.cos(p.bearing - memory.escapeBearing));
+     }
+     if (score > bestScore) {
+       bestScore = score;
+@@ -689,316 +764,367 @@
+ 
+   return {
+     move: best.move,
+-    turn: clamp(best.heading / (c.chassisRate * times[1]), -1, 1),
++    turn: solClamp(best.heading / (c.turnRate * times[1]), -1, 1),
+     bearing: best.bearing
+   };
+ }
+ 
+-function updateTracks(s, c, memory, dt) {
+-  const tracks = new Map();
++function solTrack(s, c, memory, dt) {
++  const next = new Map();
+   for (const e of s.enemies || []) {
+     const old = memory.tracks.get(e.id);
+     const vx = e.vx || 0, vy = e.vy || 0;
+     const speed = Math.hypot(vx, vy);
+     const heading = Math.atan2(vy, vx);
+-    const change = old ? Math.hypot(vx - old.vx, vy - old.vy) : 0;
++    const variation = old ? 0.82 * old.variation +
++      0.18 * Math.hypot(vx - old.vx, vy - old.vy) : 0;
+     let omega = 0;
+-    if (old && speed > 0.19 * c.speed && old.speed > 0.19 * c.speed) {
+-      const turned = delta(heading, old.heading);
+-      if (Math.abs(turned) < 0.36) {
+-        const rate = clamp(turned / dt, -c.chassisRate, c.chassisRate);
+-        omega = 0.62 * rate + 0.38 * old.omega;
++    if (old && speed > 0.2 * c.speed && old.speed > 0.2 * c.speed) {
++      const turn = solAngle(heading, old.heading);
++      if (Math.abs(turn) < 0.37) {
++        omega = 0.65 * solClamp(turn / dt, -c.turnRate, c.turnRate) + 0.35 * old.omega;
+       }
+     }
+-    tracks.set(e.id, {
+-      vx, vy, speed, heading, omega,
+-      variation: old ? 0.82 * old.variation + 0.18 * change : 0
+-    });
++    next.set(e.id, { vx, vy, speed, heading, variation, omega });
+   }
+-  memory.tracks = tracks;
++  memory.tracks = next;
+ }
+ 
+-function targetPath(s, c, e, track) {
+-  const path = [{ x: e.x, y: e.y }];
++function solPath(s, c, e, track) {
++  const points = [{ x: e.x, y: e.y }];
+   const radius = e.radius ?? c.radius;
+-  const baseScale = ground(s, c, e.x, e.y);
++  const scale = solGround(s, c, e.x, e.y);
+   let x = e.x, y = e.y, heading = track.heading, omega = track.omega;
+-  for (let i = 0; i < TARGET_STEPS; i++) {
+-    const step = TARGET_STEP * track.speed * ground(s, c, x, y) / baseScale;
+-    const mid = heading + omega * TARGET_STEP / 2;
+-    heading += omega * TARGET_STEP;
+-    omega *= 0.77;
++  for (let i = 0; i < SOL_PATH_STEPS; i++) {
++    const step = SOL_PATH_STEP * track.speed * solGround(s, c, x, y) / scale;
++    const mid = heading + omega * SOL_PATH_STEP / 2;
++    heading += omega * SOL_PATH_STEP;
++    omega *= 0.76;
+     const tx = x + step * Math.cos(mid), ty = y + step * Math.sin(mid);
+-    if (step !== 0) {
+-      if (fits(s, c, tx, ty, radius)) {
+-        x = tx;
+-        y = ty;
+-      } else {
+-        if (fits(s, c, tx, y, radius)) x = tx;
+-        if (fits(s, c, x, ty, radius)) y = ty;
+-      }
++    if (step && solFits(s, c, tx, ty, radius)) {
++      x = tx;
++      y = ty;
++    } else if (step) {
++      if (solFits(s, c, tx, y, radius)) x = tx;
++      if (solFits(s, c, x, ty, radius)) y = ty;
+     }
+-    path.push({ x, y });
++    points.push({ x, y });
+   }
+-  return path;
++  return points;
+ }
+ 
+-function targetAt(path, t) {
+-  const frame = clamp(t / TARGET_STEP, 0, path.length - 1);
++function solPoint(path, t) {
++  const frame = solClamp(t / SOL_PATH_STEP, 0, path.length - 1);
+   const i = Math.min(Math.floor(frame), path.length - 2);
+-  const u = frame - i;
++  const fraction = frame - i;
+   const a = path[i], b = path[i + 1];
+-  return { x: a.x + u * (b.x - a.x), y: a.y + u * (b.y - a.y) };
+-}
+-
+-function movingContact(rx, ry, vx, vy, duration, radius) {
+-  const rr = rx * rx + ry * ry - radius * radius;
+-  if (rr <= 0) return 0;
+-  const v2 = vx * vx + vy * vy;
+-  const dot = rx * vx + ry * vy;
+-  if (v2 <= 0 || dot >= 0) return Infinity;
+-  const discriminant = dot * dot - v2 * rr;
+-  if (discriminant < 0) return Infinity;
+-  const t = rr / (-dot + Math.sqrt(discriminant));
+-  return t <= duration ? t : Infinity;
++  return { x: a.x + fraction * (b.x - a.x), y: a.y + fraction * (b.y - a.y) };
+ }
+ 
+-function pathContact(path, delay, x, y, vx, vy, start, stop, radius) {
+-  const first = Math.max(0, Math.floor((start + delay) / TARGET_STEP));
++function solPathHit(path, delay, x, y, vx, vy, start, stop, radius) {
++  const first = Math.max(0, Math.floor((start + delay) / SOL_PATH_STEP));
+   for (let i = first; i < path.length - 1; i++) {
+-    const begin = i * TARGET_STEP - delay;
+-    if (begin >= stop) break;
+-    const from = Math.max(begin, start), to = Math.min(begin + TARGET_STEP, stop);
++    const beginning = i * SOL_PATH_STEP - delay;
++    if (beginning >= stop) break;
++    const from = Math.max(beginning, start), to = Math.min(beginning + SOL_PATH_STEP, stop);
+     if (to <= from) continue;
+     const a = path[i], b = path[i + 1];
+-    const evx = (b.x - a.x) / TARGET_STEP, evy = (b.y - a.y) / TARGET_STEP;
+-    const rx = x + vx * (from - start) - a.x - evx * (from - begin);
+-    const ry = y + vy * (from - start) - a.y - evy * (from - begin);
+-    const t = movingContact(rx, ry, vx - evx, vy - evy, to - from, radius);
+-    if (Number.isFinite(t)) return from + t;
++    const evx = (b.x - a.x) / SOL_PATH_STEP, evy = (b.y - a.y) / SOL_PATH_STEP;
++    const rx = x + vx * (from - start) - a.x - evx * (from - beginning);
++    const ry = y + vy * (from - start) - a.y - evy * (from - beginning);
++    const time = solContact(rx, ry, vx - evx, vy - evy, to - from, radius);
++    if (Number.isFinite(time)) return from + time;
+   }
+   return Infinity;
+ }
+ 
+-function allyOnLeg(s, c, x, y, vx, vy, start, stop, delay) {
++function solAllyHit(s, c, x, y, vx, vy, start, stop, delay) {
+   if (!c.friendlyFire) return false;
+   for (const a of s.allies || []) {
+-    const avx = a.vx || 0, avy = a.vy || 0;
+-    const rx = x - a.x - avx * (start + delay);
+-    const ry = y - a.y - avy * (start + delay);
+-    if (Number.isFinite(movingContact(rx, ry, vx - avx, vy - avy,
+-        stop - start, (a.radius ?? c.radius) + c.bulletRadius))) return true;
++    const ax = a.vx || 0, ay = a.vy || 0;
++    const rx = x - a.x - ax * (start + delay), ry = y - a.y - ay * (start + delay);
++    if (Number.isFinite(solContact(rx, ry, vx - ax, vy - ay, stop - start,
++        (a.radius ?? c.radius) + c.shotRadius))) return true;
+   }
+   return false;
+ }
+ 
+-function faceDistance(face, x, y, dx, dy) {
+-  const alongNormal = face.axis === 0 ? dx : dy;
+-  if (alongNormal * face.sign > -0.21) return Infinity;
+-  const d = (face.at - (face.axis === 0 ? x : y)) / alongNormal;
+-  const alongFace = face.axis === 0 ? y + dy * d : x + dx * d;
+-  return d > 0 && alongFace >= face.lo + 7 && alongFace <= face.hi - 7 ? d : Infinity;
++function solFaceDist(face, x, y, dx, dy, inset) {
++  const normal = face.axis === 0 ? dx : dy;
++  if (normal * face.sign >= -0.17) return Infinity;
++  const d = (face.at - (face.axis === 0 ? x : y)) / normal;
++  const along = face.axis === 0 ? y + dy * d : x + dx * d;
++  return d > 0 && along >= face.lo + inset && along <= face.hi - inset ? d : Infinity;
+ }
+ 
+-function rayCanHit(s, c, shot, angle, delay, muzzle, margin) {
+-  const me = s.self;
+-  let dx = Math.cos(angle), dy = Math.sin(angle);
+-  let x = me.x + dx * muzzle, y = me.y + dy * muzzle;
+-  const speed = c.bulletSpeed;
+-  const limit = Math.min(c.bulletLife, shot.time + 0.17);
+-  const first = cast(s, c, x, y, dx, dy, speed * limit);
+-  if (first?.axis === -1) return false;
+-  const hitRadius = Math.max(2, (shot.e.radius ?? c.radius) + c.bulletRadius - margin);
+-  let start = 0;
+-  let stop = first ? Math.max(0, (first.distance - 0.4) / speed) : limit;
++function solMirror(sequence, face) {
++  const { sx, sy, tx, ty } = sequence;
++  const vertical = face.axis === 0;
++  return {
++    faces: sequence.faces.concat(face),
++    sx: vertical ? -sx : sx, sy: vertical ? sy : -sy,
++    tx: vertical ? tx + 2 * sx * face.at : tx,
++    ty: vertical ? ty : ty + 2 * sy * face.at
++  };
++}
+ 
+-  if (shot.face) {
+-    const bounce = faceDistance(shot.face, x, y, dx, dy);
+-    if (!first || first.kind !== c.steel || first.axis !== shot.face.axis ||
+-        !Number.isFinite(bounce) || Math.abs(first.distance - bounce) > 0.65) return false;
+-    start = first.distance / speed;
+-    if (allyOnLeg(s, c, x, y, dx * speed, dy * speed, 0, start, delay)) return false;
+-    x += dx * first.distance;
+-    y += dy * first.distance;
+-    if (shot.face.axis === 0) dx = -dx;
++function solFaceGap(a, b) {
++  const aloX = a.axis === 0 ? a.at : a.lo, ahiX = a.axis === 0 ? a.at : a.hi;
++  const aloY = a.axis === 0 ? a.lo : a.at, ahiY = a.axis === 0 ? a.hi : a.at;
++  const bloX = b.axis === 0 ? b.at : b.lo, bhiX = b.axis === 0 ? b.at : b.hi;
++  const bloY = b.axis === 0 ? b.lo : b.at, bhiY = b.axis === 0 ? b.hi : b.at;
++  return Math.hypot(
++    Math.max(0, aloX - bhiX, bloX - ahiX),
++    Math.max(0, aloY - bhiY, bloY - ahiY)
++  );
++}
++
++function solSequences(c, me, muzzle) {
++  const limit = Math.min(c.life, 1.72) * c.shotSpeed + muzzle;
++  const local = [];
++  for (const face of c.faces) {
++    const normal = (face.axis === 0 ? me.x : me.y) - face.at;
++    const along = face.axis === 0 ? me.y : me.x;
++    const distance = Math.hypot(normal, along - solClamp(along, face.lo, face.hi));
++    if (distance < limit) local.push({ face, normal, distance });
++  }
++  local.sort((a, b) => a.distance - b.distance);
++  const first = local.filter(p => p.normal * p.face.sign > 1).slice(0, 14);
++  const next = local.slice(0, 14);
++  const identity = { faces: [], sx: 1, sy: 1, tx: 0, ty: 0 };
++  const sequences = [];
++  for (let i = 0; i < first.length; i++) {
++    const a = first[i].face;
++    const single = solMirror(identity, a);
++    sequences.push(single);
++    if (c.bounces < 2) continue;
++    for (let j = 0; j < next.length; j++) {
++      const b = next[j].face;
++      if (a === b || (a.axis === b.axis && a.sign === b.sign)) continue;
++      const traveled = first[i].distance + solFaceGap(a, b);
++      if (traveled >= limit) continue;
++      const pair = solMirror(single, b);
++      sequences.push(pair);
++      if (c.bounces < 3 || i >= 8 || j >= 9) continue;
++      for (let k = 0; k < Math.min(next.length, 9); k++) {
++        const d = next[k].face;
++        if (b === d || (b.axis === d.axis && b.sign === d.sign)) continue;
++        if (traveled + solFaceGap(b, d) < limit) sequences.push(solMirror(pair, d));
++      }
++    }
++  }
++  return sequences;
++}
++
++function solGeometry(faces, x, y, dx, dy, length, muzzle, inset) {
++  for (let i = 0; i < faces.length; i++) {
++    const face = faces[i];
++    const d = solFaceDist(face, x, y, dx, dy, inset);
++    if (d <= (i === 0 ? muzzle + 1 : 1) || d >= length - 7) return false;
++    x += dx * d;
++    y += dy * d;
++    length -= d;
++    if (face.axis === 0) dx = -dx;
+     else dy = -dy;
+-    x += dx * 0.05;
+-    y += dy * 0.05;
+-    start += 0.05 / speed;
+-    if (start >= limit) return false;
+-    const next = cast(s, c, x, y, dx, dy, speed * (limit - start));
+-    if (next?.axis === -1) return false;
+-    stop = next ? start + Math.max(0, next.distance - 0.4) / speed : limit;
+   }
++  return true;
++}
+ 
+-  const impact = pathContact(shot.path, delay, x, y, dx * speed, dy * speed, start, stop, hitRadius);
+-  return Number.isFinite(impact) &&
+-    !allyOnLeg(s, c, x, y, dx * speed, dy * speed, start, impact, delay);
++function solFlightLimit(c, target, n) {
++  if (n) return Math.min(c.life, target.track.speed < 0.22 * c.speed ? 1.70 : 1.48);
++  return Math.min(c.life, target.track.speed < 0.22 * c.speed ? 1.47 : 1.22);
+ }
+ 
+-function aimSolution(s, c, target, muzzle, dt, face, locked) {
++function solSolution(s, c, target, sequence, muzzle, dt, locked) {
+   const me = s.self, turret = me.turretAngle ?? me.angle;
+-  const directLimit = target.track.speed < 0.22 * c.speed ? 1.30 : 1.13;
+-  const limit = Math.min(c.bulletLife, face ? 1.36 : directLimit);
++  const count = sequence?.faces.length ?? 0;
++  const limit = solFlightLimit(c, target, count);
+   let point = target.path[0], angle = 0, length = 0, time = 0, settle = 0;
+-
++  let dx = 0, dy = 0;
+   for (let i = 0; i < 5; i++) {
+-    const x = face?.axis === 0 ? 2 * face.at - point.x : point.x;
+-    const y = face?.axis === 1 ? 2 * face.at - point.y : point.y;
+-    length = Math.hypot(x - me.x, y - me.y);
+-    if (length < 0.1) return null;
+-    time = Math.max(0, length - muzzle) / c.bulletSpeed;
+-    if (time > limit + 0.18) return null;
+-    angle = Math.atan2(y - me.y, x - me.x);
+-    settle = clamp(Math.abs(delta(angle, turret)) / c.turretRate - dt, 0, 0.21);
+-    if (i < 4) point = targetAt(target.path, time + settle);
+-  }
+-
+-  if (time > limit) return null;
+-  if (face) {
+-    const normal = face.axis === 0 ? point.x : point.y;
+-    if ((normal - face.at) * face.sign < 7) return null;
+-    const bounce = faceDistance(face, me.x, me.y, Math.cos(angle), Math.sin(angle));
+-    if (bounce <= muzzle + 2 || bounce >= length - 8) return null;
++    dx = (sequence ? point.x * sequence.sx + sequence.tx : point.x) - me.x;
++    dy = (sequence ? point.y * sequence.sy + sequence.ty : point.y) - me.y;
++    length = Math.hypot(dx, dy);
++    if (length < 1) return null;
++    time = Math.max(0, length - muzzle) / c.shotSpeed;
++    if (time > limit + 0.34) return null;
++    angle = Math.atan2(dy, dx);
++    settle = Math.max(0, Math.abs(solAngle(angle, turret)) / c.turretRate - dt);
++    if (i < 4) point = solPoint(target.path, time + settle);
+   }
++  if (time > limit || time + settle >= SOL_PATH_STEP * SOL_PATH_STEPS - 0.04) return null;
++  if (count && !solGeometry(sequence.faces, me.x, me.y, dx / length, dy / length,
++      length, muzzle, 7)) return null;
+ 
+   const e = target.e;
+-  const damage = c.damage + (face ? c.ricochetBonus : 0);
+-  let score = 33 - 20 * time - Math.abs(delta(angle, turret)) * 3.4 -
+-    time * (0.075 * target.track.variation + 4.2 * target.track.speed / c.speed);
+-  if (face) score -= 7;
+-  if (e.shield) score -= 6;
+-  else if (e.hp <= damage) score += 22;
+-  else if (e.hp <= 2 * damage) score += 7;
+-  if (!face && target.distance < 125) score += 4;
+-  if (e.id === locked) score += 2.6;
+-  return { e, path: target.path, face, angle, time, settle, score };
++  const damage = c.damage * (1 + count * c.bonus);
++  let score = 36 - 22 * time - 4.1 * Math.abs(solAngle(angle, turret));
++  score -= time * (0.080 * target.track.variation + 4.6 * target.track.speed / c.speed);
++  score += count * (13 * c.bonus - 1.65);
++  if (e.shield) score -= 8 + count * 2.1;
++  else if (e.hp <= damage + 1e-6) score += 24;
++  else if (e.hp <= 2 * damage + 1e-6) score += 7;
++  if (!count && target.distance < 128) score += 4;
++  if (e.id === locked) score += 2.65;
++  return { e, path: target.path, faces: sequence?.faces || [], angle, time, settle, score };
+ }
+ 
+-function bankOptions(s, c, targets, muzzle) {
++function solRayHits(s, c, shot, angle, delay, muzzle, margin) {
++  const me = s.self, speed = c.shotSpeed;
++  let dx = Math.cos(angle), dy = Math.sin(angle);
++  let x = me.x + dx * muzzle, y = me.y + dy * muzzle;
++  let start = 0;
++  const limit = Math.min(c.life, shot.time + 0.20, SOL_PATH_STEP * SOL_PATH_STEPS - delay);
++  const radius = Math.max(2, (shot.e.radius ?? c.radius) + c.shotRadius - margin);
++
++  for (let i = 0; i <= shot.faces.length; i++) {
++    if (start >= limit) return false;
++    const hit = solCast(s, c, x, y, dx, dy, (limit - start) * speed);
++    if (hit?.axis === -1) return false;
++    if (i === shot.faces.length) {
++      const stop = hit ? start + Math.max(0, hit.distance - 0.55) / speed : limit;
++      const impact = solPathHit(shot.path, delay, x, y, dx * speed, dy * speed, start, stop, radius);
++      return Number.isFinite(impact) &&
++        !solAllyHit(s, c, x, y, dx * speed, dy * speed, start, impact, delay);
++    }
++
++    const face = shot.faces[i];
++    const distance = solFaceDist(face, x, y, dx, dy, 6);
++    if (!hit || hit.kind !== c.steel || hit.axis !== face.axis ||
++        !Number.isFinite(distance) || Math.abs(distance - hit.distance) > 0.45) return false;
++    const stop = start + distance / speed;
++    if (solAllyHit(s, c, x, y, dx * speed, dy * speed, start, stop, delay)) return false;
++    if (Number.isFinite(solPathHit(shot.path, delay, x, y, dx * speed, dy * speed,
++        start, stop, radius))) return false;
++    x += dx * distance;
++    y += dy * distance;
++    if (face.axis === 0) dx = -dx;
++    else dy = -dy;
++    x += dx * 0.045;
++    y += dy * 0.045;
++    start = stop + 0.045 / speed;
++  }
++  return false;
++}
++
++function solScanBanks(s, c, targets, muzzle, dt, locked) {
+   const me = s.self;
++  const sequences = solSequences(c, me, muzzle);
+   const options = [];
+-  const limit = Math.min(c.bulletLife, 1.36) * c.bulletSpeed + muzzle;
+   for (const target of targets.slice(0, 4)) {
++    const limit = solFlightLimit(c, target, 1);
++    const range = limit * c.shotSpeed + muzzle;
++    const rough = [];
+     const e = target.e;
+-    for (const face of c.faces) {
+-      const own = (face.axis === 0 ? me.x : me.y) - face.at;
+-      const other = (face.axis === 0 ? e.x : e.y) - face.at;
+-      if (own * face.sign < 4 || other * face.sign < 7 ||
+-          Math.abs(own) + Math.abs(other) > limit + 45) continue;
+-      const dx = (face.axis === 0 ? 2 * face.at - e.x : e.x) - me.x;
+-      const dy = (face.axis === 1 ? 2 * face.at - e.y : e.y) - me.y;
+-      const length = Math.hypot(dx, dy);
+-      if (length > limit + 52 || length < 1) continue;
+-      const normal = face.axis === 0 ? dx : dy;
+-      if (Math.abs(normal) < 0.19 * length) continue;
+-      const fraction = -own / normal;
+-      const along = face.axis === 0 ? me.y + dy * fraction : me.x + dx * fraction;
+-      if (along < face.lo - 22 || along > face.hi + 22) continue;
+-      const priority = length - (!e.shield && e.hp <= c.damage + c.ricochetBonus ? 145 : 0);
+-      options.push({ target, face, priority });
++    for (const sequence of sequences) {
++      let dx = e.x * sequence.sx + sequence.tx - me.x;
++      let dy = e.y * sequence.sy + sequence.ty - me.y;
++      let length = Math.sqrt(dx * dx + dy * dy);
++      if (length < 1 || length > range + 1.45 * target.track.speed + 45) continue;
++      const point = solPoint(target.path, Math.max(0, length - muzzle) / c.shotSpeed + 0.10);
++      dx = point.x * sequence.sx + sequence.tx - me.x;
++      dy = point.y * sequence.sy + sequence.ty - me.y;
++      length = Math.sqrt(dx * dx + dy * dy);
++      if (length < 1 || length > range + 50 || !solGeometry(sequence.faces, me.x, me.y,
++          dx / length, dy / length, length, muzzle, -12)) continue;
++      const n = sequence.faces.length;
++      const damage = c.damage * (1 + n * c.bonus);
++      const priority = length - n * (150 * c.bonus - 19) -
++        (!e.shield && e.hp <= damage ? 100 : 0);
++      rough.push({ sequence, priority });
+     }
++
++    rough.sort((a, b) => a.priority - b.priority);
++    const checked = [];
++    for (const { sequence } of rough.slice(0, 16)) {
++      const shot = solSolution(s, c, target, sequence, muzzle, dt, locked);
++      if (shot) checked.push({ sequence, shot });
++    }
++    checked.sort((a, b) => b.shot.score - a.shot.score);
++    let kept = 0;
++    for (const { sequence, shot } of checked) {
++      if (!solRayHits(s, c, shot, shot.angle, shot.settle, muzzle, 4.7)) continue;
++      options.push({ id: e.id, sequence, score: shot.score });
++      if (++kept >= 2) break;
++    }
+   }
+-  options.sort((a, b) => a.priority - b.priority);
+-  return options.slice(0, 12);
++  options.sort((a, b) => b.score - a.score);
++  return options.slice(0, 6);
+ }
+ 
+-function chooseShot(s, c, memory, dt, planning) {
++function solGun(s, c, memory, dt, planning) {
+   const me = s.self;
+   const turret = me.turretAngle ?? me.angle;
+-  const muzzle = (me.radius ?? c.radius) + c.muzzleInset;
++  const muzzle = (me.radius ?? c.radius) + c.muzzle;
+   const cooldown = me.cooldown ?? 0;
+   const ranked = [];
+-
+   for (const e of s.enemies || []) {
+     const distance = Math.hypot(e.x - me.x, e.y - me.y);
+-    const priority = distance - (!e.shield && e.hp <= c.damage ? 90 :
+-      !e.shield && e.hp <= 2 * c.damage ? 45 : 0) - (memory.lock === e.id ? 15 : 0);
++    let priority = distance;
++    if (!e.shield && e.hp <= c.damage) priority -= 107;
++    else if (!e.shield && e.hp <= c.damage * (1 + c.bonus * Math.min(c.bounces, 3))) priority -= 65;
++    else if (!e.shield && e.hp <= 2 * c.damage) priority -= 34;
++    if (e.id === memory.lock) priority -= 20;
+     ranked.push({ e, distance, priority });
+   }
+   ranked.sort((a, b) => a.priority - b.priority);
++  const targets = [], shots = [];
++  let closeFinish = false;
+ 
+-  const targets = [];
+-  const shots = [];
+-  for (const candidate of ranked.slice(0, 8)) {
+-    if (candidate.distance > Math.min(c.bulletLife, 1.49) *
+-        (c.bulletSpeed + c.speed * Math.max(1, c.boostScale)) + muzzle) continue;
+-    const track = memory.tracks.get(candidate.e.id);
+-    const target = { ...candidate, track, path: targetPath(s, c, candidate.e, track) };
++  for (const entry of ranked.slice(0, 7)) {
++    if (entry.distance > Math.min(c.life, 1.85) * (c.shotSpeed + c.topSpeed) + muzzle) continue;
++    const track = memory.tracks.get(entry.e.id);
++    const target = { ...entry, track, path: solPath(s, c, entry.e, track) };
+     targets.push(target);
+-    const shot = aimSolution(s, c, target, muzzle, dt, null, memory.lock);
+-    if (shot && rayCanHit(s, c, shot, shot.angle, shot.settle, muzzle, 3)) shots.push(shot);
++    const direct = solSolution(s, c, target, null, muzzle, dt, memory.lock);
++    if (!direct || !solRayHits(s, c, direct, direct.angle, direct.settle, muzzle, 2.25)) continue;
++    shots.push(direct);
++    if (!target.e.shield && target.e.hp <= c.damage &&
++        direct.time < 0.21 && direct.settle < 0.12) closeFinish = true;
+   }
+ 
+-  const directScore = shots.reduce((best, shot) => Math.max(best, shot.score), -Infinity);
+-  if (c.bounces > 0 && cooldown <= Math.min(0.36, 0.58 * c.cooldown) && directScore < 30) {
+-    let bank = null;
+-    if (memory.bank) {
+-      const target = targets.find(t => t.e.id === memory.bank.id);
+-      if (target) {
+-        const trial = aimSolution(s, c, target, muzzle, dt, memory.bank.face, memory.lock);
+-        if (trial && rayCanHit(s, c, trial, trial.angle, trial.settle, muzzle, 5.5)) bank = trial;
+-      }
++  if (c.bounces > 0 && cooldown <= Math.min(0.48, 0.69 * c.cooldown) && !closeFinish) {
++    if (!planning && s.tick >= memory.nextBank) {
++      memory.banks = solScanBanks(s, c, targets, muzzle, dt, memory.lock);
++      memory.nextBank = s.tick + 9;
+     }
+-
+-    if (!planning && s.tick >= memory.bankAt) {
+-      memory.bankAt = s.tick + 7;
+-      for (const option of bankOptions(s, c, targets, muzzle)) {
+-        const trial = aimSolution(s, c, option.target, muzzle, dt, option.face, memory.lock);
+-        if (!trial || trial.score < directScore - 3 || bank && trial.score <= bank.score) continue;
+-        if (rayCanHit(s, c, trial, trial.angle, trial.settle, muzzle, 5.5)) bank = trial;
+-      }
++    for (const { id, sequence } of memory.banks) {
++      const target = targets.find(p => p.e.id === id);
++      if (!target) continue;
++      const bank = solSolution(s, c, target, sequence, muzzle, dt, memory.lock);
++      if (bank && solRayHits(s, c, bank, bank.angle, bank.settle, muzzle, 4.7)) shots.push(bank);
+     }
+-    memory.bank = bank ? { id: bank.e.id, face: bank.face } : null;
+-    if (bank) shots.push(bank);
+   }
+ 
+   shots.sort((a, b) => b.score - a.score);
+-  const best = shots[0];
+-  if (best && cooldown <= dt + 1e-6) {
++  if (cooldown <= dt + 1e-6) {
+     for (const shot of shots) {
+-      if (shot.score < best.score - 9 && Math.abs(delta(best.angle, turret)) < 0.28) break;
+-      const error = delta(shot.angle, turret);
+-      const step = clamp(error, -c.turretRate * dt, c.turretRate * dt);
+-      const next = turret + step;
+-      const width = (shot.e.radius ?? c.radius) + c.bulletRadius;
+-      const roughWindow = clamp(1.25 * width / (muzzle + shot.time * c.bulletSpeed), 0.032, 0.72);
+-      if (Math.abs(error) > roughWindow) continue;
+-      const margin = shot.face ? 5.5 : 2.6;
+-      if (!rayCanHit(s, c, shot, turret, 0, muzzle, margin)) continue;
+-      if (Math.abs(step) > 1e-5 && !rayCanHit(s, c, shot, next, 0, muzzle, margin)) continue;
++      const error = solAngle(shot.angle, turret);
++      const step = solClamp(error, -c.turretRate * dt, c.turretRate * dt);
++      const margin = shot.faces.length ? 4.7 : 2.25;
++      const spread = ((shot.e.radius ?? c.radius) + c.shotRadius) /
++        Math.max(1, muzzle + shot.time * c.shotSpeed);
++      if (Math.abs(error) > 1.5 * spread + 0.035) continue;
++      if (!solRayHits(s, c, shot, turret, 0, muzzle, margin)) continue;
++      if (Math.abs(step) > 1e-5 &&
++          !solRayHits(s, c, shot, turret + step, 0, muzzle, margin)) {
++        memory.lock = shot.e.id;
++        return { angle: turret, fire: true };
++      }
+       memory.lock = shot.e.id;
+       return { angle: shot.angle, fire: true };
+     }
+   }
+ 
+-  if (best) {
+-    memory.lock = best.e.id;
+-    return { angle: best.angle, fire: false };
++  if (shots.length) {
++    memory.lock = shots[0].e.id;
++    return { angle: shots[0].angle, fire: false };
+   }
+   memory.lock = null;
+-
+-  const weak = ranked.find(t => !t.e.shield && t.e.hp <= 2 * c.damage &&
+-    t.distance > 65 && t.distance < 290);
+-  if (weak && me.hp >= 3 * c.damage && edge(s, c, me.x, me.y, 1.5) < -18) {
+-    const angle = Math.atan2(weak.e.y - me.y, weak.e.x - me.x);
+-    const dx = Math.cos(angle), dy = Math.sin(angle);
+-    const wall = cast(s, c, me.x + dx * muzzle, me.y + dy * muzzle, dx, dy, weak.distance - muzzle);
+-    if (wall?.kind === c.brick && s.arena.durability?.[wall.row]?.[wall.col] === 1) {
+-      const x = (wall.col + 0.5) * c.size, y = (wall.row + 0.5) * c.size;
+-      const brickAngle = Math.atan2(y - me.y, x - me.x);
+-      const bx = Math.cos(brickAngle), by = Math.sin(brickAngle);
+-      const length = Math.hypot(x - me.x, y - me.y);
+-      const test = cast(s, c, me.x + bx * muzzle, me.y + by * muzzle, bx, by, length);
+-      if (test?.col === wall.col && test?.row === wall.row &&
+-          !allyOnLeg(s, c, me.x + bx * muzzle, me.y + by * muzzle,
+-            bx * c.bulletSpeed, by * c.bulletSpeed, 0, test.distance / c.bulletSpeed, 0)) {
+-        return { angle: brickAngle, fire: cooldown <= dt + 1e-6 &&
+-          Math.abs(delta(brickAngle, turret)) < 0.031 };
+-      }
+-    }
+-  }
+ 
+-  const next = ranked[0]?.e;
+-  return { angle: next ? Math.atan2(next.y - me.y, next.x - me.x) : turret, fire: false };
++  const enemy = ranked[0]?.e;
++  return {
++    angle: enemy ? Math.atan2(enemy.y - me.y, enemy.x - me.x) : turret,
++    fire: false
++  };
+ }

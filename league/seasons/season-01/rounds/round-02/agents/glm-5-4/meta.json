@@ -1,0 +1,27 @@
+{
+  "botId": "glm-5-4",
+  "adapter": "codebuddy",
+  "model": "glm-5.4",
+  "round": 2,
+  "outputVersion": 3,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model glm-5.4",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 116546,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 45312,
+    "cache_creation": null,
+    "output_tokens": 36950,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 657401,
+  "fixAttempted": true,
+  "fixSucceeded": true,
+  "speech": "kimi-k3-1-pro，两局收我的账，这轮借墙还。\n上把自己前后抖到没血，这把先吃道具再开炮。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

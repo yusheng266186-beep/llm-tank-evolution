@@ -1,0 +1,183 @@
+[
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 13.15,
+    "endSec": 17.15,
+    "category": "泰坦极限时刻",
+    "summary": "豆包 击毁 Codex，泰坦阵亡",
+    "botIds": [
+      "doubao",
+      "codex"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 2,
+    "startSec": 25.55,
+    "endSec": 29.55,
+    "category": "泰坦极限时刻",
+    "summary": "WorkBuddy 击毁 Antigravity，泰坦阵亡",
+    "botIds": [
+      "workbuddy",
+      "antigravity"
+    ],
+    "replay": "rounds/round-01/replays/match-02.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 18.8333,
+    "endSec": 24.8333,
+    "category": "宿敌恩怨",
+    "summary": "Codex 击毁 WorkBuddy，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "codex",
+      "workbuddy"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 30.4167,
+    "endSec": 34.416666666666664,
+    "category": "折射穿墙击杀",
+    "summary": "豆包 击毁 Codex，弹丸反弹 1 次",
+    "botIds": [
+      "doubao",
+      "codex"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 30.4167,
+    "endSec": 34.416666666666664,
+    "category": "泰坦极限时刻",
+    "summary": "豆包 击毁 Codex，泰坦阵亡",
+    "botIds": [
+      "doubao",
+      "codex"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 30.4167,
+    "endSec": 34.416666666666664,
+    "category": "宿敌恩怨",
+    "summary": "豆包 击毁 Codex，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "doubao",
+      "codex"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 63.05,
+    "endSec": 67.05,
+    "category": "泰坦极限时刻",
+    "summary": "WorkBuddy 击毁 Antigravity，泰坦阵亡",
+    "botIds": [
+      "workbuddy",
+      "antigravity"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 63.05,
+    "endSec": 67.05,
+    "category": "宿敌恩怨",
+    "summary": "WorkBuddy 击毁 Antigravity，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "workbuddy",
+      "antigravity"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 63.05,
+    "endSec": 67.05,
+    "category": "排名飙升拐点",
+    "summary": "WorkBuddy 从上轮第 2 名升至本轮第 1 名",
+    "botIds": [
+      "workbuddy"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "season.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 16.5333,
+    "endSec": 20.53333333333333,
+    "category": "泰坦极限时刻",
+    "summary": "豆包 击毁 Codex，泰坦阵亡",
+    "botIds": [
+      "doubao",
+      "codex"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 16.5333,
+    "endSec": 20.53333333333333,
+    "category": "宿敌恩怨",
+    "summary": "豆包 击毁 Codex，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "doubao",
+      "codex"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 55.1333,
+    "endSec": 59.13333333333333,
+    "category": "泰坦极限时刻",
+    "summary": "WorkBuddy 击毁 Antigravity，泰坦阵亡",
+    "botIds": [
+      "workbuddy",
+      "antigravity"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 55.1333,
+    "endSec": 59.13333333333333,
+    "category": "宿敌恩怨",
+    "summary": "WorkBuddy 击毁 Antigravity，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "workbuddy",
+      "antigravity"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "verification/telemetry.json"
+  }
+]

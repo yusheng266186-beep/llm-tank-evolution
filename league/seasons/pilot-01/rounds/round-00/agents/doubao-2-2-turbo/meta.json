@@ -1,0 +1,16 @@
+{
+  "botId": "doubao-2-2-turbo",
+  "adapter": "doubao",
+  "model": "seed-2-2-preview",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/doubao -C /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-doubao-2-2-turbo-WFrXfF -p - --output-format stream-json --model seed-2-2-preview --effort medium",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 442084,
+  "speech": "这版先把“少撞墙、少站圈外、少接无把握的正面枪”做好，击杀交给稳定先手和残血收割。下一轮会按实际阵亡原因继续收紧避险和转点时机。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

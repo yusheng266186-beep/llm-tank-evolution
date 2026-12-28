@@ -1,0 +1,16 @@
+{
+  "botId": "kimi-k3-2-flash",
+  "adapter": "doubao",
+  "model": "person-kimi-k3-2-flash",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/doubao -C /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-kimi-k3-2-flash-bmx7ZP -p - --output-format stream-json --model person-kimi-k3-2-flash --effort high",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 556591,
+  "speech": "第一把先拿圈和掩体说话，墙后蹲着的也别急，我的炮弹会拐弯串门。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

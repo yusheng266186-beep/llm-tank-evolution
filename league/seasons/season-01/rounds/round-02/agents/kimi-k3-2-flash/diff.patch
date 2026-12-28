@@ -1,0 +1,1140 @@
+--- a/bot.js
++++ b/bot.js
+@@ -7,7 +7,7 @@
+   return arena.grid[Math.floor(y / arena.tileSize)][Math.floor(x / arena.tileSize)];
+ }
+ 
+-function kCircleFree(arena, x, y, r, brickBlocks) {
++function kCircleFree(arena, x, y, r) {
+   if (x < r || y < r || x > arena.width - r || y > arena.height - r) return false;
+   const ts = arena.tileSize;
+   const c0 = Math.max(0, Math.floor((x - r) / ts));
+@@ -18,7 +18,7 @@
+   for (let rr = r0; rr <= r1; rr++) {
+     for (let cc = c0; cc <= c1; cc++) {
+       const t = arena.grid[rr][cc];
+-      if (t !== 1 && !(brickBlocks && t === 2)) continue;
++      if (t !== 1 && t !== 2) continue;
+       const left = cc * ts, top = rr * ts;
+       const qx = kc(x, left, left + ts), qy = kc(y, top, top + ts);
+       const dx = x - qx, dy = y - qy;
+@@ -28,125 +28,56 @@
+   return true;
+ }
+ 
+-function kSegClear(arena, x0, y0, x1, y1, rad) {
++function kCorridorClear(arena, x0, y0, x1, y1, r) {
+   const d = kh(x1 - x0, y1 - y0);
+-  const steps = Math.max(1, Math.ceil(d / 9));
++  const steps = Math.max(1, Math.ceil(d / 18));
+   for (let i = 1; i <= steps; i++) {
+     const k = i / steps;
+-    if (!kCircleFree(arena, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, rad, true)) return false;
++    if (!kCircleFree(arena, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, r)) return false;
+   }
+   return true;
+ }
+ 
++function kLosClear(arena, x0, y0, x1, y1) {
++  const d = kh(x1 - x0, y1 - y0);
++  const steps = Math.max(1, Math.ceil(d / 11));
++  for (let i = 1; i < steps; i++) {
++    const k = i / steps;
++    const t = kTile(arena, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
++    if (t === 1 || t === 2) return false;
++  }
++  return true;
++}
++
+ function kNearestFree(arena, x, y, r) {
+-  if (kCircleFree(arena, x, y, r, true)) return { x: x, y: y };
+-  for (let rad = 20; rad <= 160; rad += 20) {
++  if (kCircleFree(arena, x, y, r)) return { x: x, y: y };
++  for (let rad = 20; rad <= 180; rad += 20) {
+     for (let i = 0; i < 16; i++) {
+       const a = i * Math.PI / 8;
+       const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+-      if (kCircleFree(arena, px, py, r, true)) return { x: px, y: py };
++      if (kCircleFree(arena, px, py, r)) return { x: px, y: py };
+     }
+   }
+   return { x: kc(x, r + 2, arena.width - r - 2), y: kc(y, r + 2, arena.height - r - 2) };
+-}
+-
+-function kInterceptAngle(sx, sy, tx, ty, vx, vy, speed) {
+-  let t = kh(tx - sx, ty - sy) / speed;
+-  for (let i = 0; i < 3; i++) {
+-    const px = tx + vx * t, py = ty + vy * t;
+-    t = kh(px - sx, py - sy) / speed;
+-  }
+-  t = kc(t, 0, 1.7);
+-  return Math.atan2(ty + vy * t - sy, tx + vx * t - sx);
+-}
+-
+-// Simulate a shell from the muzzle. Only scores proximity while bounces >= minBounces.
+-function kTrace(state, sx, sy, angle, maxDist, maxBounces, foes, bSpeed, minBounces) {
+-  const arena = state.arena;
+-  let dx = Math.cos(angle), dy = Math.sin(angle);
+-  let px = sx + dx * 20, py = sy + dy * 20;
+-  let traveled = 0, bounces = 0, iter = 0;
+-  let bestD = 99999, bestBounces = 0, bestTime = 0, bestId = -1;
+-  let firstWallDist = maxDist, wallSeen = false;
+-
+-  if (kTile(arena, px, py) === 1 || kTile(arena, px, py) === 2) {
+-    return { bestD: bestD, bestBounces: 0, bestTime: 0, bestId: -1, firstWallDist: 1 };
+-  }
+-
+-  const step = 5;
+-  while (traveled < maxDist && iter < 700) {
+-    iter++;
+-    const nx = px + dx * step, ny = py + dy * step;
+-    let bounced = false;
+-    if (nx < 3 || nx > arena.width - 3) { dx = -dx; bounced = true; }
+-    if (ny < 3 || ny > arena.height - 3) { dy = -dy; bounced = true; }
+-
+-    if (!bounced) {
+-      const t = kTile(arena, nx, ny);
+-      if (t === 2) {
+-        if (!wallSeen) { firstWallDist = traveled + step; wallSeen = true; }
+-        break;
+-      }
+-      if (t === 1) {
+-        const xb = kTile(arena, nx, py) === 1;
+-        const yb = kTile(arena, px, ny) === 1;
+-        if (xb && !yb) dx = -dx;
+-        else if (yb && !xb) dy = -dy;
+-        else {
+-          const ts = arena.tileSize;
+-          const cx = Math.floor(nx / ts) * ts + ts * 0.5;
+-          const cy = Math.floor(ny / ts) * ts + ts * 0.5;
+-          if (Math.abs(nx - cx) > Math.abs(ny - cy)) dx = -dx; else dy = -dy;
+-        }
+-        bounced = true;
+-      }
+-    }
+-
+-    if (bounced) {
+-      if (!wallSeen) { firstWallDist = traveled; wallSeen = true; }
+-      bounces++;
+-      if (bounces > maxBounces) break;
+-      px += dx * 2; py += dy * 2; traveled += 2;
+-      continue;
+-    }
+-
+-    px = nx; py = ny; traveled += step;
+-    if (bounces >= minBounces) {
+-      const tSec = traveled / bSpeed;
+-      for (let i = 0; i < foes.length; i++) {
+-        const f = foes[i];
+-        const ex = f.x + f.vx * tSec, ey = f.y + f.vy * tSec;
+-        const ddx = px - ex, ddy = py - ey;
+-        const d2 = ddx * ddx + ddy * ddy;
+-        if (d2 < bestD * bestD) {
+-          bestD = Math.sqrt(d2);
+-          bestBounces = bounces;
+-          bestTime = tSec;
+-          bestId = f.id;
+-        }
+-      }
+-    }
+-  }
+-  return { bestD: bestD, bestBounces: bestBounces, bestTime: bestTime, bestId: bestId, firstWallDist: firstWallDist };
+ }
+ 
+-function kNearestCell(arena, x, y, allowBrick, clearR) {
+-  const ts = arena.tileSize, grid = arena.grid;
+-  const bc = kc(Math.floor(x / ts), 0, arena.cols - 1);
+-  const br = kc(Math.floor(y / ts), 0, arena.rows - 1);
+-  for (let rad = 0; rad <= 6; rad++) {
+-    let best = null, bestScore = Infinity;
++function kNearestCell(arena, x, y, clearR) {
++  const ts = arena.tileSize, cols = arena.cols, rows = arena.rows;
++  const bc = kc(Math.floor(x / ts), 0, cols - 1);
++  const br = kc(Math.floor(y / ts), 0, rows - 1);
++  for (let rad = 0; rad <= 7; rad++) {
++    let best = null, bestD2 = Infinity;
+     for (let dr = -rad; dr <= rad; dr++) {
+       for (let dc = -rad; dc <= rad; dc++) {
+         if (rad > 0 && Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;
+         const c = bc + dc, r = br + dr;
+-        if (c < 0 || r < 0 || r >= arena.rows || c >= arena.cols) continue;
+-        const t = grid[r][c];
+-        if (t === 1 || (!allowBrick && t === 2)) continue;
++        if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
++        const t = arena.grid[r][c];
++        if (t === 1 || t === 2) continue;
+         const cx = c * ts + ts * 0.5, cy = r * ts + ts * 0.5;
+-        if (!kCircleFree(arena, cx, cy, clearR, true)) continue;
+-        const sc = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+-        if (sc < bestScore) { bestScore = sc; best = { c: c, r: r }; }
++        if (!kCircleFree(arena, cx, cy, clearR)) continue;
++        const d2 = (cx - x) * (cx - x) + (cy - y) * (cy - y);
++        if (d2 < bestD2) { bestD2 = d2; best = { c: c, r: r }; }
+       }
+     }
+     if (best) return best;
+@@ -154,11 +85,10 @@
+   return { c: bc, r: br };
+ }
+ 
+-function kFindPath(state, sx, sy, gx, gy, allowBrick, clearR) {
++function kFindPath(state, sx, sy, gx, gy, clearR, zSafeLim) {
+   const arena = state.arena, ts = arena.tileSize, cols = arena.cols, rows = arena.rows, grid = arena.grid;
+   const N = cols * rows;
+-  const st = kNearestCell(arena, sx, sy, true, clearR);
+-  const gt = kNearestCell(arena, gx, gy, allowBrick, clearR);
++  const st = kNearestCell(arena, sx, sy, clearR), gt = kNearestCell(arena, gx, gy, clearR);
+   const start = st.r * cols + st.c, goal = gt.r * cols + gt.c;
+   if (start === goal) return [{ x: gx, y: gy }];
+ 
+@@ -200,11 +130,10 @@
+     return Math.max(dx, dy) + 0.41 * Math.min(dx, dy);
+   };
+   push(start, h(st.c, st.r));
+-  const z = state.zone;
+-  const zoneR = z && z.radius ? z.radius : 9999;
++  const z = state.zone, zcX = z ? z.x : arena.width * 0.5, zcY = z ? z.y : arena.height * 0.5;
+   const dcA = [1, -1, 0, 0, 1, 1, -1, -1], drA = [0, 0, 1, -1, 1, -1, 1, -1];
+-  let found = false;
+-  while (heap.length > 0) {
++  let found = false, expand = 0;
++  while (heap.length > 0 && expand++ < 800) {
+     const cur = pop();
+     if (closed[cur]) continue;
+     closed[cur] = 1;
+@@ -216,16 +145,19 @@
+       const ni = nr * cols + nc;
+       if (closed[ni]) continue;
+       const t = grid[nr][nc];
+-      if (t === 1 || (!allowBrick && t === 2)) continue;
+-      if (k === 4 || k === 5 || k === 6 || k === 7) {
++      if (t === 1 || t === 2) continue;
++      if (k >= 4) {
+         const t1 = grid[cr][nc], t2 = grid[nr][cc];
+-        if (t1 === 1 || t2 === 1 || (!allowBrick && (t1 === 2 || t2 === 2))) continue;
++        if (t1 === 1 || t2 === 1 || t1 === 2 || t2 === 2) continue;
+       }
+       const wx = nc * ts + ts * 0.5, wy = nr * ts + ts * 0.5;
+-      let cost = (k < 4 ? 1 : 1.414) * (t === 2 ? 9 : (t === 3 ? 2.2 : (t === 4 ? 0.85 : 1)));
+-      if (z && zoneR < 9000) {
+-        const zd = kh(wx - z.x, wy - z.y);
+-        if (zd > zoneR - 40) cost += 30 + (zd - (zoneR - 40)) * 0.5;
++      if (!kCircleFree(arena, wx, wy, clearR)) continue;
++      let cost = (k < 4 ? 1 : 1.414) * (t === 3 ? 2.4 : (t === 4 ? 0.85 : 1));
++      const edgeD = Math.min(wx, wy, arena.width - wx, arena.height - wy);
++      if (edgeD < 55) cost += 2.5;
++      if (z && zSafeLim) {
++        const zd = kh(wx - zcX, wy - zcY);
++        if (zd > zSafeLim) cost += 12 + (zd - zSafeLim) * 0.2;
+       }
+       const ng = g[cur] + cost;
+       if (ng < g[ni]) { g[ni] = ng; parent[ni] = cur; push(ni, ng + h(nc, nr)); }
+@@ -241,58 +173,159 @@
+     const c = cells[i] % cols, r = (cells[i] / cols) | 0;
+     pts.push({ x: c * ts + ts * 0.5, y: r * ts + ts * 0.5 });
+   }
+-  if (pts.length > 0) {
+-    const last = pts[pts.length - 1];
+-    if (kh(last.x - gx, last.y - gy) > 12 && kSegClear(arena, last.x, last.y, gx, gy, clearR)) {
+-      pts.push({ x: gx, y: gy });
+-    }
+-  } else {
++  const last = pts.length ? pts[pts.length - 1] : { x: sx, y: sy };
++  if (kh(last.x - gx, last.y - gy) > 10 && kCorridorClear(arena, last.x, last.y, gx, gy, clearR)) {
+     pts.push({ x: gx, y: gy });
+   }
+   return pts;
+ }
+ 
+-function kBlockingBrick(state, x, y, angle) {
+-  const arena = state.arena, ts = arena.tileSize;
+-  const dx = Math.cos(angle), dy = Math.sin(angle);
+-  for (let d = 22; d <= 110; d += 6) {
+-    const px = x + dx * d, py = y + dy * d;
+-    const t = kTile(arena, px, py);
+-    if (t === 1) return null;
+-    if (t === 2) {
+-      const c = Math.floor(px / ts), r = Math.floor(py / ts);
+-      return { x: c * ts + ts * 0.5, y: r * ts + ts * 0.5, dist: d };
++function kInterceptAngle(sx, sy, tx, ty, vx, vy, speed) {
++  let t = kh(tx - sx, ty - sy) / speed;
++  for (let i = 0; i < 3; i++) {
++    const px = tx + vx * t, py = ty + vy * t;
++    t = kh(px - sx, py - sy) / speed;
++  }
++  t = kc(t, 0, 2.0);
++  return Math.atan2(ty + vy * t - sy, tx + vx * t - sx);
++}
++
++// Exact grid DDA with steel/boundary reflection and brick absorption.
++// Each free-flight segment between bounces is tested analytically against moving foes.
++function kRay(state, sx, sy, angle, maxDist, maxBounces, startBounces, foes, bSpeed, bonus, baseDmg, inset, segs) {
++  const arena = state.arena, ts = arena.tileSize, grid = arena.grid;
++  let dx = Math.cos(angle), dy = Math.sin(angle);
++  let px = sx + dx * inset, py = sy + dy * inset;
++  const res = {
++    minD: 9999, minB: 0, minTime: 0, minId: -1,
++    bestU: -1e9, bestId: -1, bestB: 0, bestTime: 0,
++    firstWall: maxDist, brick: false, bx: 0, by: 0
++  };
++  const st0 = kTile(arena, px, py);
++  if (st0 === 1 || st0 === 2) { res.firstWall = 0; return res; }
++
++  let traveled = 0, bounces = startBounces, guard = 0, sawWall = false;
++  while (traveled < maxDist - 0.5 && guard < 300) {
++    const x0 = px, y0 = py;
++    let lx = px, ly = py, segLen = 0, hitType = 0, vCross = false, hCross = false;
++    while (guard++ < 300) {
++      const rem = maxDist - (traveled + segLen);
++      if (rem <= 0.01) { hitType = 0; break; }
++      const c = Math.floor(lx / ts), r = Math.floor(ly / ts);
++      let tV = 1e9, tH = 1e9;
++      if (dx > 1e-9) { let nx = (c + 1) * ts; if (nx <= lx + 1e-4) nx += ts; tV = (nx - lx) / dx; }
++      else if (dx < -1e-9) { let nx = c * ts; if (nx >= lx - 1e-4) nx -= ts; tV = (nx - lx) / dx; }
++      if (dy > 1e-9) { let ny = (r + 1) * ts; if (ny <= ly + 1e-4) ny += ts; tH = (ny - ly) / dy; }
++      else if (dy < -1e-9) { let ny = r * ts; if (ny >= ly - 1e-4) ny -= ts; tH = (ny - ly) / dy; }
++
++      const tMin = Math.min(tV, tH);
++      if (tMin >= rem) {
++        segLen += rem; lx += dx * rem; ly += dy * rem; hitType = 0; break;
++      }
++      vCross = tV <= tH + 1e-5;
++      hCross = tH <= tV + 1e-5;
++      const nxCell = c + (vCross ? (dx > 0 ? 1 : -1) : 0);
++      const nyCell = r + (hCross ? (dy > 0 ? 1 : -1) : 0);
++      let solid = false, brick = false;
++      if (nxCell < 0 || nxCell >= arena.cols || nyCell < 0 || nyCell >= arena.rows) solid = true;
++      else {
++        const t = grid[nyCell][nxCell];
++        if (t === 1) solid = true; else if (t === 2) brick = true;
++      }
++      lx += dx * tMin; ly += dy * tMin; segLen += tMin;
++      if (solid) { hitType = 1; break; }
++      if (brick) { hitType = 2; break; }
++      lx += dx * 0.06; ly += dy * 0.06;
+     }
++    if (segLen < 0.01) break;
++
++    const tStart = traveled / bSpeed, dtSeg = segLen / bSpeed;
++    const endX = x0 + dx * segLen, endY = y0 + dy * segLen;
++    if (segs) segs.push({ x0: x0, y0: y0, x1: endX, y1: endY, t0: tStart, t1: tStart + dtSeg });
++
++    for (let i = 0; i < foes.length; i++) {
++      const f = foes[i];
++      let fx = f.x + f.vx * tStart, fy = f.y + f.vy * tStart;
++      if (fx < 20) fx = 20; else if (fx > arena.width - 20) fx = arena.width - 20;
++      if (fy < 20) fy = 20; else if (fy > arena.height - 20) fy = arena.height - 20;
++      const rx = x0 - fx, ry = y0 - fy;
++      const rvx = dx * bSpeed - f.vx, rvy = dy * bSpeed - f.vy;
++      const vv = rvx * rvx + rvy * rvy;
++      let u = vv > 1e-6 ? -(rx * rvx + ry * rvy) / vv : 0;
++      if (u < 0) u = 0; else if (u > dtSeg) u = dtSeg;
++      const mx = rx + rvx * u, my = ry + rvy * u;
++      const d = Math.sqrt(mx * mx + my * my);
++      const timeAbs = tStart + u;
++      if (d < res.minD) { res.minD = d; res.minB = bounces; res.minTime = timeAbs; res.minId = f.id; }
++      const w = d < 21 ? 1.06 - d * 0.013 : (d < 34 ? 0.79 * (34 - d) / 13 : 0);
++      if (w > 0) {
++        const dmg = baseDmg * (1 + bounces * bonus);
++        let val = w * dmg * (f.prio || 1);
++        if (f.hp <= dmg) val *= 1.65;
++        else if (f.hp <= 42) val *= 1.2;
++        val -= timeAbs * 3.6;
++        if (val > res.bestU) { res.bestU = val; res.bestId = f.id; res.bestB = bounces; res.bestTime = timeAbs; }
++      }
++    }
++
++    traveled += segLen;
++    if (hitType === 0) break;
++    if (hitType === 2) { res.brick = true; res.bx = endX; res.by = endY; break; }
++
++    if (!sawWall) { sawWall = true; res.firstWall = traveled; }
++    bounces++;
++    if (bounces > maxBounces) break;
++    const odx = dx, ody = dy;
++    if (vCross) dx = -dx;
++    if (hCross) dy = -dy;
++    px = x0 + odx * segLen + dx * 0.4;
++    py = y0 + ody * segLen + dy * 0.4;
++    const nt = kTile(arena, px, py);
++    if (nt === 1 || nt === 2) break;
+   }
+-  return null;
++  return res;
+ }
+ 
++function kReflectPt(x, y, axis, pos) {
++  return axis === 0 ? { x: 2 * pos - x, y: y } : { x: x, y: 2 * pos - y };
++}
++
++function kAngleQuality(tr) {
++  if (tr.bestU > -100) return 100 + tr.bestU;
++  return -tr.minD - tr.minTime * 2.5;
++}
++
+ function think(state, memory) {
+   const rules = state.rules || {}, constants = state.constants || {}, modeCfg = state.modeConfig || {};
+   const arena = state.arena, self = state.self;
+   const tick = state.tick || 0, dt = constants.dt || 1 / 60;
+   const bSpeed = rules.bulletSpeed || 360;
+-  const maxBounces = typeof rules.bounces === 'number' ? rules.bounces : 1;
++  const maxBounces = typeof rules.bounces === 'number' ? rules.bounces : 3;
++  const bonus = typeof modeCfg.ricochetDamageBonus === 'number' ? modeCfg.ricochetDamageBonus :
++                (typeof constants.ricochetDamageBonus === 'number' ? constants.ricochetDamageBonus : 0.35);
++  const baseDmg = rules.damage || 14;
+   const bulletLife = constants.bulletLifeSec || 5;
+   const selfR = self.radius || constants.tankRadius || 18;
+-  const clearR = selfR + 1.6;
++  const clearR = selfR + 1.7;
+   const shrinkRate = constants.zoneShrinkRate || modeCfg.zoneShrinkRate || 10;
++  const zoneMinR = constants.zoneMinRadius || 55;
++  const shotMaxDist = Math.min(1700, bSpeed * bulletLife * 0.94);
++  const passableLinesInit = { v: true };
+ 
+   if (memory.rulesVersion !== state.rulesVersion || !memory.inited || tick < (memory.lastTick || 0)) {
+     memory.inited = true;
+     memory.rulesVersion = state.rulesVersion;
+-    memory.lastTick = tick;
+     memory.path = null; memory.pathIdx = 0; memory.pathTick = -999;
+     memory.goalX = null; memory.goalY = null; memory.goalTick = -999; memory.goalHp = self.hp;
+-    memory.targetId = -1;
+-    memory.aimId = -1; memory.aimAngle = null;
+-    memory.rico = null; memory.lastRicoSearch = -99;
+-    memory.orbitDir = 1; memory.orbitFlipTick = 0;
+-    memory.reverse = false; memory.lastSteer = self.angle || 0;
+-    memory.enemyTrack = {};
+-    memory.stuckCount = 0; memory.unstickUntil = -1; memory.unstickAngle = 0;
++    memory.pickGoal = null; memory.goalIsPickup = false;
++    memory.lockId = -1; memory.lockUntil = -1;
++    memory.shot = null; memory.lastHeavySearch = -999;
++    memory.smoothSteer = self.angle || 0; memory.lastSteer = self.angle || 0;
++    memory.reverse = false; memory.revLockUntil = 0;
+     memory.checkX = self.x; memory.checkY = self.y; memory.checkTick = tick;
+-    memory.lastMove = 0;
++    memory.unstickUntil = -1; memory.unstickAngle = 0;
++    memory.enemyTrack = {};
++    memory.lastMove = 0; memory.brickUntil = -1;
+     const vSet = { 0: true }, hSet = { 0: true };
+     vSet[arena.width] = true; hSet[arena.height] = true;
+     let steel = 0;
+@@ -307,378 +340,453 @@
+     }
+     memory.vLines = Object.keys(vSet).map(Number).sort((a, b) => a - b);
+     memory.hLines = Object.keys(hSet).map(Number).sort((a, b) => a - b);
+-    memory.openMap = steel / (arena.cols * arena.rows) < 0.11;
++    memory.steelFrac = steel / (arena.cols * arena.rows);
++    memory.openMap = memory.steelFrac < 0.11;
++    memory.cells = [];
++    for (let r = 0; r < arena.rows; r++) {
++      for (let c = 0; c < arena.cols; c++) {
++        const t = arena.grid[r][c];
++        if (t === 1 || t === 2) continue;
++        const cx = c * arena.tileSize + arena.tileSize * 0.5, cy = r * arena.tileSize + arena.tileSize * 0.5;
++        if (kCircleFree(arena, cx, cy, clearR)) memory.cells.push({ x: cx, y: cy, mud: t === 3, boost: t === 4 });
++      }
++    }
+   }
+   memory.lastTick = tick;
+ 
+   const z = state.zone || { x: arena.width * 0.5, y: arena.height * 0.5, radius: 665.7 };
++  const zR = typeof z.radius === 'number' ? z.radius : 665.7;
+   const zDist = kh(self.x - z.x, self.y - z.y);
+-  const zMargin = Math.min(62, z.radius * 0.26);
+-  const safeLim = Math.max(20, Math.min(z.radius - zMargin, z.radius - shrinkRate * 2.0 - 30));
+-  const zoneUrgent = zDist > z.radius - 32 || zDist > safeLim + 45;
++  const zMargin = kc(zR * 0.24, 22, Math.min(72, shrinkRate * 2.2 + 26));
++  const safeLim = Math.max(16, Math.min(zR - 18, zR - zMargin, zR - shrinkRate * 2.2 - 16));
++  const zoneUrgent = zDist > zR - 26 || zDist > safeLim + 34;
+ 
+-  // Build smoothed enemy velocity tracks.
++  // Enemy velocity smoothing and per-target scoring.
+   const foes = [];
+   const rawEnemies = state.enemies || [];
+   for (let i = 0; i < rawEnemies.length; i++) {
+     const e = rawEnemies[i];
+     if (typeof e.hp === 'number' && e.hp <= 0) continue;
+-    let vx = typeof e.vx === 'number' ? e.vx : 0, vy = typeof e.vy === 'number' ? e.vy : 0;
++    let vx = e.vx || 0, vy = e.vy || 0;
+     const tr = memory.enemyTrack[e.id];
+     let svx = vx, svy = vy;
+     if (tr) {
+       const dtSec = Math.max(dt, (tick - tr.tick) * dt);
+       const mx = (e.x - tr.x) / dtSec, my = (e.y - tr.y) / dtSec;
+-      if (Math.abs(vx) < 1 && Math.abs(vy) < 1 && kh(mx, my) < 150) { vx = mx; vy = my; }
+-      svx = vx * 0.72 + tr.svx * 0.28;
+-      svy = vy * 0.72 + tr.svy * 0.28;
++      svx = vx * 0.65 + mx * 0.35;
++      svy = vy * 0.65 + my * 0.35;
+     }
+-    memory.enemyTrack[e.id] = { x: e.x, y: e.y, svx: svx, svy: svy, tick: tick };
++    memory.enemyTrack[e.id] = { x: e.x, y: e.y, tick: tick };
+     const sp = kh(svx, svy);
+-    if (sp > 120) { svx = svx / sp * 120; svy = svy / sp * 120; }
++    if (sp > 112) { svx = svx / sp * 112; svy = svy / sp * 112; }
+     const d = kh(e.x - self.x, e.y - self.y);
+-    const leadScale = kc(1.04 - d / 1800, 0.74, 1.0) * 0.92;
+-    const fx = e.x + svx * leadScale, fy = e.y + svy * leadScale;
+-    const aim = kInterceptAngle(self.x, self.y, fx, fy, svx * leadScale, svy * leadScale, bSpeed);
+-    const tLead = kc(d / bSpeed, 0, 1.7);
+-    const lx = kc(fx + svx * leadScale * tLead * 0.3, 20, arena.width - 20);
+-    const ly = kc(fy + svy * leadScale * tLead * 0.3, 20, arena.height - 20);
+-    const clear = kSegClear(arena, self.x, self.y, lx, ly, 4);
++    const leadScale = kc(0.9 - d / 3200, 0.72, 0.9);
++    const lvx = svx * leadScale, lvy = svy * leadScale;
++    const aim = kInterceptAngle(self.x, self.y, e.x, e.y, lvx, lvy, bSpeed);
+     const turret = e.turretAngle || 0;
+-    const myAngleFromFoe = Math.atan2(self.y - e.y, self.x - e.x);
+-    const threatAim = Math.abs(kw(myAngleFromFoe - turret));
+-    let score = (100 - kc(e.hp || 100, 0, 100)) * 2.1 + kc(620 - d, -250, 620) * 0.24;
+-    if ((e.hp || 100) <= 30) score += 95;
+-    if (e.shield) score -= 32;
+-    if (clear) score += 105; else score -= 70;
+-    if (threatAim < 0.22 && d < 560) score += 65;
+-    if (e.id === memory.targetId) score += 85;
++    const fromFoe = Math.atan2(self.y - e.y, self.x - e.x);
++    const threatAim = Math.abs(kw(fromFoe - turret));
++    const los = kLosClear(arena, e.x, e.y, self.x, self.y);
++    let score = (100 - kc(e.hp, 0, 100)) * 2.4 + kc(560 - d, -180, 560) * 0.22;
++    if (e.hp <= 28) score += 110;
++    if (e.hp <= 45) score += 45;
++    if (e.shield) score -= 30;
++    if (los) score += 45; else score -= 20;
++    if (threatAim < 0.24 && d < 560) score += 45;
++    if (e.id === memory.lockId) score += 65;
+     foes.push({
+-      id: e.id, x: e.x, y: e.y, vx: svx * leadScale, vy: svy * leadScale,
+-      hp: e.hp || 100, shield: e.shield || 0, raw: e, d: d,
+-      lx: lx, ly: ly, aim: aim, clear: clear, score: score, turret: turret
++      id: e.id, x: e.x, y: e.y, vx: lvx, vy: lvy, hp: e.hp || 100, shield: e.shield || 0,
++      raw: e, d: d, aim: aim, los: los, turret: turret, score: score, prio: 1
+     });
+   }
+   foes.sort((a, b) => b.score - a.score);
+-  const primary = foes.length ? foes[0] : null;
+-  if (primary) memory.targetId = primary.id;
+-  const topFoes = foes.slice(0, 4);
+-
+-  // Direct shot selection with target lock.
+-  let aimAngle = memory.aimAngle !== null ? memory.aimAngle : (self.turretAngle || self.angle || 0);
+-  let shotKind = 'none';
+-  let chosenTarget = null;
+-  for (let i = 0; i < Math.min(4, foes.length); i++) {
+-    if (foes[i].clear) { chosenTarget = foes[i]; shotKind = 'direct'; break; }
++  let locked = null;
++  for (let i = 0; i < foes.length; i++) if (foes[i].id === memory.lockId) locked = foes[i];
++  if (!locked || (tick >= memory.lockUntil && foes.length && foes[0].id !== locked.id && foes[0].score > locked.score + 25)) {
++    if (foes.length) { locked = foes[0]; memory.lockId = locked.id; memory.lockUntil = tick + 45; }
+   }
+-  if (chosenTarget) {
+-    memory.targetId = chosenTarget.id;
+-    if (memory.aimId === chosenTarget.id && memory.aimAngle !== null) {
+-      aimAngle = memory.aimAngle + kw(chosenTarget.aim - memory.aimAngle) * 0.62;
+-    } else {
+-      aimAngle = chosenTarget.aim;
+-    }
+-    memory.aimId = chosenTarget.id;
+-    memory.aimAngle = aimAngle;
+-    memory.rico = null;
++  for (let i = 0; i < foes.length; i++) {
++    foes[i].prio = (locked && foes[i].id === locked.id) ? 1.42 : (foes[i].hp <= 30 ? 1.3 : 1.0);
+   }
++  const rayFoes = foes.slice(0, 7);
+ 
+-  // Ricochet fallback, cached briefly and revalidated along its own bounce angle.
+-  if (shotKind !== 'direct' && foes.length > 0 && maxBounces >= 1) {
+-    let ricoOk = false;
+-    if (memory.rico && tick < memory.rico.until) {
+-      const tf = foes.filter(f => f.id === memory.rico.targetId)[0];
+-      if (tf) {
+-        const tr = kTrace(state, self.x, self.y, memory.rico.angle, 1450, maxBounces, [tf], bSpeed, 1);
+-        if (tr.bestD < 13.5 && tr.bestBounces >= 1) {
+-          aimAngle = memory.rico.angle; shotKind = 'rico'; ricoOk = true; memory.aimId = tf.id;
+-        }
++  // Precompute incoming bullet trajectories including bounces for 0.6s ahead.
++  const bulletSegs = [];
++  const bullets = state.bullets || [];
++  for (let i = 0; i < bullets.length; i++) {
++    const b = bullets[i];
++    if (b.owner === self.id) continue;
++    const sp = kh(b.vx || 0, b.vy || 0);
++    if (sp < 10) continue;
++    const lifeLeft = typeof b.life === 'number' ? Math.max(0.05, Math.min(0.6, b.life)) : 0.6;
++    const maxD = Math.min(0.62 * sp, lifeLeft * sp);
++    const maxB = typeof b.maxBounces === 'number' ? b.maxBounces : maxBounces;
++    kRay(state, b.x, b.y, Math.atan2(b.vy, b.vx), maxD, maxB, b.bounces || 0, [], sp, bonus, baseDmg, 0, bulletSegs);
++  }
++
++  // Fire-control: candidate angles evaluated by real multi-bounce trajectory.
++  let bestAngle = memory.shot ? memory.shot.angle : (locked ? locked.aim : (self.turretAngle || 0));
++  let bestQ = -1e9, bestShotTarget = locked ? locked.id : -1;
++  const evalAngles = (angles, tag) => {
++    for (let i = 0; i < angles.length; i++) {
++      const a = angles[i];
++      const tr = kRay(state, self.x, self.y, a, shotMaxDist, maxBounces, 0, rayFoes, bSpeed, bonus, baseDmg, 20, null);
++      const q = kAngleQuality(tr);
++      if (q > bestQ) {
++        bestQ = q; bestAngle = a;
++        bestShotTarget = tr.bestId >= 0 ? tr.bestId : (tr.minId >= 0 ? tr.minId : (tag || (locked ? locked.id : -1)));
+       }
+-      if (!ricoOk) memory.rico = null;
+     }
+-    if (!ricoOk && tick - memory.lastRicoSearch >= 10 && (self.cooldown || 0) < 0.55) {
+-      memory.lastRicoSearch = tick;
+-      let best = null;
+-      const maxIter = Math.min(2, foes.length);
+-      for (let ti = 0; ti < maxIter; ti++) {
+-        const tg = foes[ti];
+-        const minX = Math.min(self.x, tg.lx) - 90, maxX = Math.max(self.x, tg.lx) + 90;
+-        const minY = Math.min(self.y, tg.ly) - 90, maxY = Math.max(self.y, tg.ly) + 90;
+-        for (let axis = 0; axis < 2; axis++) {
+-          const lines = axis === 0 ? memory.vLines : memory.hLines;
+-          const lo = axis === 0 ? minX : minY, hi = axis === 0 ? maxX : maxY;
+-          let tried = 0;
+-          for (let li = 0; li < lines.length && tried < 26; li++) {
+-            const L = lines[li];
+-            if (L < lo || L > hi) continue;
+-            tried++;
+-            const rx = axis === 0 ? (2 * L - tg.lx) : tg.lx;
+-            const ry = axis === 1 ? (2 * L - tg.ly) : tg.ly;
+-            const a = Math.atan2(ry - self.y, rx - self.x);
+-            const tr = kTrace(state, self.x, self.y, a, 1450, maxBounces, [tg], bSpeed, 1);
+-            if (tr.bestD < 12.5 && tr.bestBounces >= 1) {
+-              const q = tr.bestD * 10 + tr.bestTime * 55 + (ti === 0 ? 0 : 35);
+-              if (!best || q < best.q) best = { angle: a, q: q, targetId: tg.id };
++  };
++
++  const shotInvalid = !memory.shot || tick - memory.shot.tick > 14 ||
++    (memory.shot.bestQ < 95 && tick - memory.lastHeavySearch >= 10);
++  if (shotInvalid) {
++    memory.lastHeavySearch = tick;
++    const angles = [];
++    const directTargets = foes.slice(0, 4);
++    for (let i = 0; i < directTargets.length; i++) {
++      const tg = directTargets[i];
++      angles.push(tg.aim, tg.aim + 0.028, tg.aim - 0.028);
++    }
++    if (maxBounces >= 1) {
++      const ricoTargets = [];
++      if (locked) ricoTargets.push(locked);
++      for (let i = 0; i < foes.length && ricoTargets.length < 2; i++) {
++        if (!ricoTargets.some(t => t.id === foes[i].id)) ricoTargets.push(foes[i]);
++      }
++      for (let ti = 0; ti < ricoTargets.length; ti++) {
++        const tg = ricoTargets[ti];
++        const tx = tg.x + tg.vx * 0.25, ty = tg.y + tg.vy * 0.25;
++        const pickLines = (lines, pos) => {
++          const arr = lines.map(L => ({ L: L, s: Math.abs(L - pos) + Math.abs(L - self.x) * 0.8 }))
++            .filter(o => o.L >= -1 && Math.abs(o.L - pos) < 680)
++            .sort((a, b) => a.s - b.s).slice(0, 4);
++          return arr.map(o => o.L);
++        };
++        const vs = pickLines(memory.vLines, tx), hs = pickLines(memory.hLines, ty);
++        const lines = [];
++        for (let i = 0; i < vs.length; i++) lines.push({ axis: 0, pos: vs[i] });
++        for (let i = 0; i < hs.length; i++) lines.push({ axis: 1, pos: hs[i] });
++        for (let i = 0; i < lines.length; i++) {
++          const p1 = kReflectPt(tx, ty, lines[i].axis, lines[i].pos);
++          angles.push(Math.atan2(p1.y - self.y, p1.x - self.x));
++        }
++        for (let i = 0; i < lines.length; i++) {
++          for (let j = i + 1; j < lines.length; j++) {
++            const pb = kReflectPt(tx, ty, lines[j].axis, lines[j].pos);
++            const pa = kReflectPt(pb.x, pb.y, lines[i].axis, lines[i].pos);
++            angles.push(Math.atan2(pa.y - self.y, pa.x - self.x));
++            if (lines[i].axis === lines[j].axis) {
++              const pb2 = kReflectPt(tx, ty, lines[i].axis, lines[i].pos);
++              const pa2 = kReflectPt(pb2.x, pb2.y, lines[j].axis, lines[j].pos);
++              angles.push(Math.atan2(pa2.y - self.y, pa2.x - self.x));
+             }
+           }
+         }
+-      }
+-      if (best) {
+-        memory.rico = { angle: best.angle, targetId: best.targetId, until: tick + 14 };
+-        aimAngle = best.angle; shotKind = 'rico';
+       }
++      for (let i = 0; i < 24; i++) angles.push(i * Math.PI / 12 + 0.065);
+     }
++    evalAngles(angles, locked ? locked.id : -1);
++    memory.shot = { angle: bestAngle, targetId: bestShotTarget, tick: tick, bestQ: bestQ };
++  } else {
++    // Fine tracking around cached bank/direct solution plus fresh direct lead for locked target.
++    const local = [memory.shot.angle, memory.shot.angle + 0.01, memory.shot.angle - 0.01,
++      memory.shot.angle + 0.025, memory.shot.angle - 0.025];
++    evalAngles(local, memory.shot.targetId);
++    if (locked) evalAngles([locked.aim], locked.id);
++    memory.shot = { angle: bestAngle, targetId: bestShotTarget, tick: tick, bestQ: bestQ };
+   }
+ 
+-  // Strategic goal scoring in local rings (avoids boundary pinning and multi-enemy focus).
+-  if (memory.goalX === null || tick - memory.goalTick >= 14 || Math.abs(self.hp - memory.goalHp) >= 12 || zoneUrgent) {
++  // Strategic anchor goal + pickups, committed to avoid 15-frame thrashing.
++  const pickups = state.pickups || [];
++  if (memory.pickGoal && memory.goalIsPickup) {
++    const still = pickups.some(p => kh(p.x - memory.pickGoal.x, p.y - memory.pickGoal.y) < 18);
++    if (!still) { memory.goalTick = -999; memory.pickGoal = null; }
++  }
++
++  const goalExpired = memory.goalX === null || tick - memory.goalTick >= 32 ||
++    Math.abs(self.hp - memory.goalHp) >= 12 || (zoneUrgent && tick - memory.goalTick >= 8);
++  if (goalExpired) {
+     memory.goalTick = tick; memory.goalHp = self.hp;
+-    const pickups = state.pickups || [];
+-    const hasShield = !!self.shield;
+-    let bestPickup = null, bestPickupVal = 235;
++    let bestPickup = null, bestPickupVal = 135;
+     for (let i = 0; i < pickups.length; i++) {
+       const p = pickups[i];
+-      const pdz = kh(p.x - z.x, p.y - z.y);
+-      if (pdz > safeLim + 10) continue;
++      if (kh(p.x - z.x, p.y - z.y) > safeLim + 8) continue;
+       const pd = kh(p.x - self.x, p.y - self.y);
+-      if (pd > 560) continue;
++      if (pd > 640) continue;
+       let val = 0;
+-      if (p.type === 'heal') val = self.hp < 96 ? (150 + (100 - self.hp) * 6.6) : 10;
+-      else if (p.type === 'shield') val = hasShield ? 15 : 295;
+-      else if (p.type === 'rapid') val = 180;
+-      val -= pd * 0.85;
++      if (p.type === 'heal') val = self.hp < 95 ? (140 + (100 - self.hp) * 7.5) : 20;
++      else if (p.type === 'shield') val = self.shield ? 15 : 330;
++      else if (p.type === 'rapid') val = self.rapid ? 60 : 215;
++      val -= pd * 0.62;
+       for (let j = 0; j < foes.length; j++) {
+-        if (kh(foes[j].x - p.x, foes[j].y - p.y) < 105) val -= 85;
++        const fd = kh(foes[j].x - p.x, foes[j].y - p.y);
++        if (fd < 110) val -= (110 - fd) * 1.2 + 40;
+       }
+-      if (val > bestPickupVal) { bestPickupVal = val; bestPickup = { x: p.x, y: p.y }; }
++      if (val > bestPickupVal) { bestPickupVal = val; bestPickup = p; }
+     }
+ 
+-    let gx = null, gy = null;
+-    if (bestPickup && !zoneUrgent && !(self.hp <= 32 && bestPickupVal < 500)) {
++    let gx = null, gy = null, isPick = false;
++    if (bestPickup && !zoneUrgent && !(self.hp <= 26 && bestPickup.type !== 'heal')) {
+       const np = kNearestFree(arena, bestPickup.x, bestPickup.y, clearR);
+-      gx = np.x; gy = np.y;
++      gx = np.x; gy = np.y; isPick = true;
++      memory.pickGoal = { x: gx, y: gy, type: bestPickup.type };
+     } else {
++      memory.goalIsPickup = false;
+       const lowHp = self.hp <= 45;
+-      const expW = self.hp <= 35 ? 540 : (self.hp <= 62 ? 330 : 155);
+-      const desiredRange = memory.openMap ? 375 : 285;
+-      const radii = lowHp ? [0, 80, 150, 230, 310] : [0, 75, 140, 210, 290];
+-      let bestGoalScore = Infinity, bestPt = null;
+-      for (let ri = 0; ri < radii.length; ri++) {
+-        const rad = radii[ri];
+-        const steps = rad === 0 ? 1 : 12;
+-        for (let ai = 0; ai < steps; ai++) {
+-          const a = rad === 0 ? 0 : (ai * Math.PI * 2 / steps + (ri % 2) * 0.26);
+-          const px = self.x + Math.cos(a) * rad, py = self.y + Math.sin(a) * rad;
+-          if (!kCircleFree(arena, px, py, clearR, true)) continue;
+-          const zd = kh(px - z.x, py - z.y);
+-          let s = rad * 0.34;
+-          if (zd > safeLim) s += (zd - safeLim) * 32 + 400;
+-          const edgeD = Math.min(px, py, arena.width - px, arena.height - py);
+-          if (edgeD < 65) s += (65 - edgeD) * 4.5;
+-          const ct = kTile(arena, px, py);
+-          if (ct === 3) s += 55;
++      const expW = self.hp <= 35 ? 720 : (lowHp ? 470 : 210);
++      const desiredRange = lowHp ? 375 : (memory.openMap ? 305 : 255);
++      let bestS = Infinity, bestPt = null;
+ 
+-          let nearestFoeD = Infinity;
+-          for (let j = 0; j < foes.length; j++) {
+-            const f = foes[j];
+-            const fd = kh(f.x - px, f.y - py);
+-            if (fd < nearestFoeD) nearestFoeD = fd;
+-            if (fd > 780) continue;
+-            if (fd < 115) s += (115 - fd) * 3.2;
+-            const los = kSegClear(arena, f.x, f.y, px, py, 4);
+-            if (los) {
+-              const closeFac = fd < 420 ? (420 - fd) / 420 : 0;
+-              s += expW * (0.32 + closeFac);
+-              const toPt = Math.atan2(py - f.y, px - f.x);
+-              const diff = Math.abs(kw(toPt - f.turret));
+-              if (diff < 0.24) s += expW * 0.42;
+-            }
+-          }
++      const consider = (px, py, isCur) => {
++        if (!kCircleFree(arena, px, py, clearR)) return;
++        const zd = kh(px - z.x, py - z.y);
++        const zFutureLim = Math.max(14, Math.min(safeLim, zR - shrinkRate * 2.5 - 16));
++        let s = kh(px - self.x, py - self.y) * 0.32;
++        if (zd > zFutureLim) s += (zd - zFutureLim) * 36 + 900;
++        const edgeD = Math.min(px, py, arena.width - px, arena.height - py);
++        if (edgeD < 80) s += (80 - edgeD) * 7.5;
++        const ct = kTile(arena, px, py);
++        if (ct === 3) s += 95;
++        if (ct === 4) s -= 25;
+ 
+-          if (primary) {
+-            const pd = kh(primary.x - px, primary.y - py);
+-            s += Math.abs(pd - desiredRange) * (lowHp ? 0.25 : 0.68);
+-            if (kSegClear(arena, px, py, primary.lx, primary.ly, 4)) s -= lowHp ? 45 : 95;
+-          } else {
+-            s += zd * 0.4;
++        let nearF = Infinity, nearSteel = 999;
++        for (let j = 0; j < foes.length; j++) {
++          const f = foes[j];
++          const fd = kh(f.x - px, f.y - py);
++          if (fd < nearF) nearF = fd;
++          if (fd < 175) s += (175 - fd) * (lowHp ? 6.5 : 3.4);
++          if (fd > 660) continue;
++          if (kLosClear(arena, f.x, f.y, px, py)) {
++            const cf = fd < 420 ? (420 - fd) / 420 : 0;
++            let ex = expW * (0.45 + cf);
++            const diff = Math.abs(kw(Math.atan2(py - f.y, px - f.x) - f.turret));
++            if (diff < 0.26) ex *= 1.55;
++            s += Math.min(ex, expW * 1.8);
+           }
+-          if (memory.goalX !== null) {
+-            s += kh(px - memory.goalX, py - memory.goalY) * 0.18;
++        }
++        // Nearby steel is useful cover/bank material, but don't press against it.
++        const ts = arena.tileSize;
++        const cc = Math.floor(px / ts), rr = Math.floor(py / ts);
++        for (let dr = -2; dr <= 2; dr++) {
++          for (let dc = -2; dc <= 2; dc++) {
++            const nc = cc + dc, nr = rr + dr;
++            if (nc < 0 || nr < 0 || nc >= arena.cols || nr >= arena.rows) continue;
++            if (arena.grid[nr][nc] !== 1) continue;
++            const qx = kc(px, nc * ts, (nc + 1) * ts), qy = kc(py, nr * ts, (nr + 1) * ts);
++            const sd = kh(px - qx, py - qy);
++            if (sd < nearSteel) nearSteel = sd;
+           }
+-          if (s < bestGoalScore) { bestGoalScore = s; bestPt = { x: px, y: py }; }
+         }
++        if (nearSteel < 27) s += (27 - nearSteel) * 5;
++        else if (nearSteel < 95) s -= 28;
++
++        if (locked) {
++          const pd = kh(locked.x - px, locked.y - py);
++          s += Math.abs(pd - desiredRange) * (lowHp ? 0.42 : 0.62);
++          if (!lowHp && kLosClear(arena, px, py, locked.x, locked.y)) s -= 65;
++        } else {
++          s += zd * 0.5;
++        }
++        if (memory.goalX !== null) s += kh(px - memory.goalX, py - memory.goalY) * (isCur ? 0.05 : 0.3);
++        if (s < bestS) { bestS = s; bestPt = { x: px, y: py }; }
++      };
++
++      for (let i = 0; i < memory.cells.length; i++) {
++        const c = memory.cells[i];
++        const dSelf = kh(c.x - self.x, c.y - self.y);
++        if (dSelf > (lowHp ? 420 : 340)) continue;
++        consider(c.x, c.y, false);
+       }
++      if (memory.goalX !== null) consider(memory.goalX, memory.goalY, true);
++      consider(self.x, self.y, false);
+       if (bestPt) { gx = bestPt.x; gy = bestPt.y; }
+       else { gx = self.x; gy = self.y; }
+     }
+ 
+-    // Hard pull inside safe zone margin when needed.
+-    const zdx = gx - z.x, zdy = gy - z.y, zdl = kh(zdx, zdy);
+-    if (zdl > safeLim && zdl > 0.01) {
+-      gx = z.x + zdx / zdl * safeLim;
+-      gy = z.y + zdy / zdl * safeLim;
+-    }
++    const zdx = gx - z.x, zdy = gy - z.y, zdl = kh(zdx, zdy) || 1;
++    if (zdl > safeLim) { gx = z.x + zdx / zdl * safeLim; gy = z.y + zdy / zdl * safeLim; }
+     const fnp = kNearestFree(arena, gx, gy, clearR);
+     memory.goalX = fnp.x; memory.goalY = fnp.y;
++    memory.goalIsPickup = isPick;
++    memory.path = null;
+   }
+ 
+-  // Path maintenance (A* only when straight corridor is blocked).
++  // Path maintenance and waypoint following.
+   const goalD = kh(memory.goalX - self.x, memory.goalY - self.y);
+-  const directOK = kSegClear(arena, self.x, self.y, memory.goalX, memory.goalY, clearR);
+-  let tvx = 0, tvy = 0;
+-  if (goalD > 22) {
+-    if (directOK && goalD < 240) {
++  const directOK = kCorridorClear(arena, self.x, self.y, memory.goalX, memory.goalY, clearR);
++  let tvx = 0, tvy = 0, desMag = 1;
++  if (goalD > 20) {
++    if (directOK && goalD < 230) {
+       memory.path = null;
+-      tvx = (memory.goalX - self.x) / goalD;
+-      tvy = (memory.goalY - self.y) / goalD;
++      tvx = (memory.goalX - self.x) / goalD; tvy = (memory.goalY - self.y) / goalD;
+     } else {
+-      const goalMoved = memory.lastPGX === undefined ? true : kh(memory.goalX - memory.lastPGX, memory.goalY - memory.lastPGY) > 45;
+-      if (!memory.path || tick - memory.pathTick > 22 || goalMoved || memory.pathIdx >= memory.path.length) {
+-        let p = kFindPath(state, self.x, self.y, memory.goalX, memory.goalY, false, clearR);
+-        if (!p || p.length === 0) p = kFindPath(state, self.x, self.y, memory.goalX, memory.goalY, true, clearR);
+-        memory.path = p || [{ x: memory.goalX, y: memory.goalY }];
++      const goalMoved = memory.lastPGX === undefined || kh(memory.goalX - memory.lastPGX, memory.goalY - memory.lastPGY) > 40;
++      if (!memory.path || tick - memory.pathTick > 30 || goalMoved || memory.pathIdx >= memory.path.length) {
++        memory.path = kFindPath(state, self.x, self.y, memory.goalX, memory.goalY, clearR, safeLim + 20);
+         memory.pathIdx = 0; memory.pathTick = tick;
+         memory.lastPGX = memory.goalX; memory.lastPGY = memory.goalY;
+       }
+       const path = memory.path;
+-      while (memory.pathIdx < path.length - 1 && kh(path[memory.pathIdx].x - self.x, path[memory.pathIdx].y - self.y) < 22) {
+-        memory.pathIdx++;
+-      }
+-      if (memory.pathIdx + 1 < path.length && kSegClear(arena, self.x, self.y, path[memory.pathIdx + 1].x, path[memory.pathIdx + 1].y, clearR)) {
+-        memory.pathIdx++;
+-      }
+-      const wp = path[Math.min(memory.pathIdx, path.length - 1)];
+-      const wd = kh(wp.x - self.x, wp.y - self.y) || 1;
+-      tvx = (wp.x - self.x) / wd; tvy = (wp.y - self.y) / wd;
+-      if (goalD < 130 && kSegClear(arena, self.x, self.y, memory.goalX, memory.goalY, clearR)) {
++      if (path && path.length) {
++        while (memory.pathIdx < path.length - 1 && kh(path[memory.pathIdx].x - self.x, path[memory.pathIdx].y - self.y) < 24) memory.pathIdx++;
++        if (memory.pathIdx + 1 < path.length &&
++            kCorridorClear(arena, self.x, self.y, path[memory.pathIdx + 1].x, path[memory.pathIdx + 1].y, clearR)) {
++          memory.pathIdx++;
++        }
++        const wp = path[Math.min(memory.pathIdx, path.length - 1)];
++        const wd = kh(wp.x - self.x, wp.y - self.y) || 1;
++        tvx = (wp.x - self.x) / wd; tvy = (wp.y - self.y) / wd;
++      } else {
+         tvx = (memory.goalX - self.x) / goalD; tvy = (memory.goalY - self.y) / goalD;
+       }
+     }
+-  }
+-
+-  // Holding position: strafe laterally to threats instead of standing still.
+-  let desMag = goalD > 22 ? 1 : (foes.length ? 0.42 : 0.2);
+-  if (goalD <= 22 && primary) {
+-    const baseA = Math.atan2(self.y - primary.y, self.x - primary.x) + Math.PI * 0.5 * memory.orbitDir;
+-    tvx = Math.cos(baseA); tvy = Math.sin(baseA);
+-    if (tick - memory.orbitFlipTick > 150) { memory.orbitFlipTick = tick; if (tick % 3 === 0) memory.orbitDir *= -1; }
++  } else {
++    desMag = 0.82;
++    if (locked) {
++      const a = Math.atan2(self.y - locked.y, self.x - locked.x) + Math.PI * 0.5;
++      const flip = Math.floor(tick / 110) % 2 ? -1 : 1;
++      tvx = Math.cos(a) * flip; tvy = Math.sin(a) * flip;
++      if (zDist > safeLim * 0.82) { tvx = (z.x - self.x) / (zDist || 1); tvy = (z.y - self.y) / (zDist || 1); }
++    } else {
++      tvx = (z.x - self.x) / (zDist || 1); tvy = (z.y - self.y) / (zDist || 1);
++    }
+   }
+   if (zoneUrgent) {
+-    const zl = zDist || 1;
+-    tvx = -(self.x - z.x) / zl; tvy = -(self.y - z.y) / zl; desMag = 1;
++    tvx = (z.x - self.x) / (zDist || 1); tvy = (z.y - self.y) / (zDist || 1); desMag = 1;
+   }
+ 
+-  // Wall repulsion to keep heading off corners.
++  // Gentle wall repulsion.
+   let wx = 0, wy = 0;
+   const ts = arena.tileSize;
+-  const sc0 = Math.max(0, Math.floor(self.x / ts) - 1), sc1 = Math.min(arena.cols - 1, Math.floor(self.x / ts) + 1);
+-  const sr0 = Math.max(0, Math.floor(self.y / ts) - 1), sr1 = Math.min(arena.rows - 1, Math.floor(self.y / ts) + 1);
+-  for (let r = sr0; r <= sr1; r++) {
+-    for (let c = sc0; c <= sc1; c++) {
++  const cc0 = kc(Math.floor(self.x / ts) - 1, 0, arena.cols - 1), cc1 = kc(Math.floor(self.x / ts) + 1, 0, arena.cols - 1);
++  const rr0 = kc(Math.floor(self.y / ts) - 1, 0, arena.rows - 1), rr1 = kc(Math.floor(self.y / ts) + 1, 0, arena.rows - 1);
++  for (let r = rr0; r <= rr1; r++) {
++    for (let c = cc0; c <= cc1; c++) {
+       const t = arena.grid[r][c];
+       if (t !== 1 && t !== 2) continue;
+       const left = c * ts, top = r * ts;
+       const qx = kc(self.x, left, left + ts), qy = kc(self.y, top, top + ts);
+       let dx = self.x - qx, dy = self.y - qy, d = kh(dx, dy);
+-      if (d < 34) {
++      if (d < 29) {
+         if (d < 0.01) { dx = 1; dy = 0; d = 1; }
+-        const s = (34 - d) / 34 * 1.3;
++        const s = (29 - d) / 29 * 0.95;
+         wx += dx / d * s; wy += dy / d * s;
+       }
+     }
+   }
+   let desX = tvx * desMag + wx, desY = tvy * desMag + wy;
+-  const desL = kh(desX, desY);
+-  if (desL < 0.05) { desX = Math.cos(memory.lastSteer); desY = Math.sin(memory.lastSteer); }
+-  else { desX /= desL; desY /= desL; }
++  const dl = kh(desX, desY);
++  if (dl < 0.05) { desX = Math.cos(memory.smoothSteer); desY = Math.sin(memory.smoothSteer); }
++  else { desX /= dl; desY /= dl; }
+   const desiredAngle = Math.atan2(desY, desX);
+ 
+-  // Candidate heading evaluation against future bullet positions and zone.
+-  const bullets = state.bullets || [];
++  // Heading selection with multi-bounce bullet dodging and zone/edge safety.
+   let steerAngle = desiredAngle, bestHScore = -Infinity;
+-  for (let k = 0; k < 24; k++) {
+-    const a = k * Math.PI / 12;
++  const times = [0.09, 0.2, 0.34, 0.5];
++  for (let k = 0; k < 28; k++) {
++    const a = k * Math.PI * 2 / 28;
+     const ca = Math.cos(a), sa = Math.sin(a);
+-    let s = (ca * desX + sa * desY) * 3.4;
+-    const f24 = kCircleFree(arena, self.x + ca * 24, self.y + sa * 24, clearR, true);
+-    const f46 = kCircleFree(arena, self.x + ca * 46, self.y + sa * 46, clearR, true);
+-    if (!f24) s -= 65; else if (!f46) s -= 15;
+-    if (Math.abs(kw(a - memory.lastSteer)) < 0.3) s += 0.45;
++    let s = (ca * desX + sa * desY) * 4.2;
++    if (!kCircleFree(arena, self.x + ca * 22, self.y + sa * 22, clearR)) s -= 90;
++    if (!kCircleFree(arena, self.x + ca * 46, self.y + sa * 46, clearR)) s -= 26;
++    if (Math.abs(kw(a - memory.smoothSteer)) < 0.25) s += 0.5;
+ 
+-    for (let ti = 0; ti < 3; ti++) {
+-      const t = ti === 0 ? 0.12 : (ti === 1 ? 0.25 : 0.4);
+-      const px = self.x + ca * 96 * t, py = self.y + sa * 96 * t;
++    for (let ti = 0; ti < times.length; ti++) {
++      const t = times[ti];
++      const px = self.x + ca * 98 * t, py = self.y + sa * 98 * t;
+       const zd = kh(px - z.x, py - z.y);
+-      if (zd > safeLim + 12) s -= (zd - safeLim) * (zoneUrgent ? 1.4 : 0.55) + 2;
+-      for (let bi = 0; bi < bullets.length; bi++) {
+-        const b = bullets[bi];
+-        if (b.owner === self.id) continue;
+-        const bx = b.x + b.vx * t, by = b.y + b.vy * t;
+-        const d = kh(px - bx, py - by);
+-        if (d < 34) {
+-          const w = t < 0.16 ? 22 : (t < 0.3 ? 14 : 8);
+-          s -= ((34 - d) / 34) * w;
++      const lim = Math.max(10, zR - shrinkRate * t - 22);
++      if (zd > lim) s -= (zd - lim) * (zoneUrgent ? 1.6 : 0.7) + 4;
++      const edgeD = Math.min(px, py, arena.width - px, arena.height - py);
++      if (edgeD < 32) s -= (32 - edgeD) * 0.8;
++      for (let bi = 0; bi < bulletSegs.length; bi++) {
++        const sg = bulletSegs[bi];
++        if (t < sg.t0 - 0.025 || t > sg.t1 + 0.025) continue;
++        const span = Math.max(1e-4, sg.t1 - sg.t0);
++        const al = kc((t - sg.t0) / span, 0, 1);
++        const bx = sg.x0 + (sg.x1 - sg.x0) * al, by = sg.y0 + (sg.y1 - sg.y0) * al;
++        const bd = kh(px - bx, py - by);
++        if (bd < 36) {
++          const w = ti <= 1 ? 34 : 18;
++          s -= ((36 - bd) / 36) * w;
+         }
+       }
+     }
+     if (s > bestHScore) { bestHScore = s; steerAngle = a; }
+   }
+ 
+-  // Stuck recovery using 24-tick displacement.
+-  if (tick - memory.checkTick >= 24) {
++  // Stuck recovery (displacement-based) without persistent oscillation.
++  if (tick - memory.checkTick >= 28) {
+     const moved = kh(self.x - memory.checkX, self.y - memory.checkY);
+-    if (moved < 11 && Math.abs(memory.lastMove) > 0.35) {
+-      memory.unstickUntil = tick + 26;
+-      // Point away from nearest boundary / wall cluster.
+-      memory.unstickAngle = Math.atan2(arena.height * 0.5 - self.y + (self.y - arena.height * 0.5) * 0.4, arena.width * 0.5 - self.x) + (tick % 2 ? 0.8 : -0.8);
+-      memory.path = null;
++    if (moved < 11 && desMag > 0.35) {
++      memory.unstickUntil = tick + 32;
++      memory.unstickAngle = Math.atan2(z.y - self.y, z.x - self.x) + (tick % 4 < 2 ? 0.9 : -0.9);
++      memory.path = null; memory.reverse = false;
+     }
+     memory.checkX = self.x; memory.checkY = self.y; memory.checkTick = tick;
+-  }
+-  if (tick < memory.unstickUntil) {
+-    steerAngle = memory.unstickAngle + Math.sin((tick % 26) * 0.18) * 0.45;
+   }
++  if (tick < memory.unstickUntil) steerAngle = memory.unstickAngle + Math.sin(tick * 0.12) * 0.35;
++  memory.smoothSteer += kc(kw(steerAngle - memory.smoothSteer), -0.18, 0.18);
++  steerAngle = memory.smoothSteer;
+ 
+-  // Brick clearing when no shot and a brick blocks our heading/path.
++  // Brick breaking only when it blocks path or a close shot and no good shell exists.
+   let brickAim = null;
+-  if (shotKind !== 'direct') {
+-    const bb = kBlockingBrick(state, self.x, self.y, steerAngle) ||
+-               (memory.path && memory.pathIdx < memory.path.length ? null : kBlockingBrick(state, self.x, self.y, desiredAngle));
+-    if (bb && bb.dist < 95) brickAim = Math.atan2(bb.y - self.y, bb.x - self.x);
++  const shotGood = memory.shot && memory.shot.bestQ > 92;
++  if (!shotGood) {
++    const checkB = (ang) => {
++      const dx = Math.cos(ang), dy = Math.sin(ang);
++      for (let d = 24; d <= 92; d += 6) {
++        const px = self.x + dx * d, py = self.y + dy * d, t = kTile(arena, px, py);
++        if (t === 1) return null;
++        if (t === 2) return Math.atan2(py - self.y, px - self.x);
++      }
++      return null;
++    };
++    brickAim = checkB(steerAngle);
++    if (!brickAim && locked && locked.d < 260) brickAim = checkB(locked.aim);
+   }
+ 
+-  // Fire only on verified trajectory of the CURRENT turret angle.
+-  const cd = self.cooldown || 0;
++  const curTurret = self.turretAngle || 0;
++  let outAim = bestAngle;
+   let fire = false;
+-  let outAim = shotKind === 'none' && brickAim !== null ? brickAim : aimAngle;
+-  if (cd <= 0.035) {
+-    const tr = kTrace(state, self.x, self.y, self.turretAngle || 0, Math.min(1650, bSpeed * bulletLife), maxBounces, foes, bSpeed, 0);
+-    const lim = tr.bestBounces > 0 ? 14.5 : 17.2;
+-    if (tr.bestD < lim && tr.bestTime < bulletLife - 0.1 && tr.firstWallDist > 24) {
++  const cd = self.cooldown || 0;
++  const trNow = kRay(state, self.x, self.y, curTurret, shotMaxDist, maxBounces, 0, rayFoes, bSpeed, bonus, baseDmg, 20, null);
++  if (cd <= 0.036) {
++    let lim = trNow.minB > 0 ? 16.5 : 18.5;
++    if (trNow.minTime < 0.25) lim += 1.4;
++    if (trNow.minD < lim && trNow.minTime < bulletLife - 0.08 && trNow.firstWall > 7) {
+       fire = true;
+-    } else if (brickAim !== null && shotKind !== 'rico' && shotKind !== 'direct') {
+-      if (Math.abs(kw(brickAim - (self.turretAngle || 0))) < 0.055) fire = true;
++    } else if (brickAim !== null && Math.abs(kw(brickAim - curTurret)) < 0.05) {
++      fire = true;
+     }
+-  }
+-  if (shotKind === 'none' && brickAim !== null) {
+-    // Keep turret on brick while blocking.
+-    outAim = brickAim;
+   }
++  if (brickAim !== null && (!memory.shot || memory.shot.bestQ < 85)) outAim = brickAim;
+ 
+-  // Chassis steering with forward/reverse hysteresis.
++  // Chassis steering with reverse hysteresis and anti-oscillation locks.
+   const curAngle = self.angle || 0;
+-  const diff = kw(steerAngle - curAngle);
+-  if (!memory.reverse) { if (Math.abs(diff) > 2.05) memory.reverse = true; }
+-  else if (Math.abs(diff) < 1.25) { memory.reverse = false; }
++  let diff = kw(steerAngle - curAngle);
++  if (!memory.reverse) {
++    const backFree = kCircleFree(arena, self.x - Math.cos(curAngle) * 26, self.y - Math.sin(curAngle) * 26, clearR);
++    if (Math.abs(diff) > 2.45 && tick >= memory.revLockUntil && backFree) {
++      memory.reverse = true; memory.revLockUntil = tick + 40;
++    }
++  } else {
++    const backFree = kCircleFree(arena, self.x - Math.cos(curAngle) * 26, self.y - Math.sin(curAngle) * 26, clearR);
++    if ((Math.abs(diff) < 1.5 || !backFree) && tick >= memory.revLockUntil - 25) {
++      memory.reverse = false; memory.revLockUntil = tick + 30;
++    } else if (tick >= memory.revLockUntil + 40) {
++      memory.reverse = false; memory.revLockUntil = tick + 30;
++    }
++  }
+   const targetCh = memory.reverse ? steerAngle + Math.PI : steerAngle;
+   const dc = kw(targetCh - curAngle);
+-  const turn = kc(dc * 3.4, -1, 1);
+-  let move = (memory.reverse ? -1 : 1) * kc(1 - Math.abs(dc) * 0.42, 0.42, 1);
+-  move *= desMag < 0.5 ? 0.7 : 1;
+-  if (brickAim !== null && shotKind === 'none' && brickAim !== steerAngle) move *= 0.75;
+-  memory.lastMove = move;
+-  memory.lastSteer = steerAngle;
+-  memory.lastAimOut = outAim;
++  const turn = kc(dc * 3.2, -1, 1);
++  let move = (memory.reverse ? -1 : 1) * kc(Math.cos(dc) * 1.15, 0.28, 1);
++  if (Math.abs(dc) > 1.15) move *= 0.5;
++  move *= desMag < 0.5 ? 0.75 : 1;
++  if (tick < memory.unstickUntil) move = memory.reverse ? -0.7 : 0.85;
+ 
+   const out = {
+     move: kc(move, -1, 1),
+@@ -688,9 +796,9 @@
+   };
+ 
+   let say = '';
+-  if (tick === 2) say = '先活圈，借墙算账';
++  if (tick === 2) say = '钢墙借弹，残血必收';
+   if ((self.kills || 0) > (memory.prevKills || 0)) {
+-    const lines = ['这发提前量，收下了', '借墙一发，请查收', '先收人头，再谈走位'];
++    const lines = ['这发借墙，收下了', '反弹到账，下一位', '锁残血，不空放'];
+     say = lines[((self.kills || 1) - 1) % lines.length];
+   }
+   memory.prevKills = self.kills || 0;

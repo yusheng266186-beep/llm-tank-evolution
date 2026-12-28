@@ -1,0 +1,14 @@
+{
+  "botId": "workbuddy",
+  "adapter": "mock",
+  "model": "hy4std",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "exitCode": 0,
+  "commandLine": "mock workbuddy",
+  "durationMs": 0.012,
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

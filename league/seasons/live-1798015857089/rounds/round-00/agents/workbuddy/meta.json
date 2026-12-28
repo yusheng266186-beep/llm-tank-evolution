@@ -1,0 +1,15 @@
+{
+  "botId": "workbuddy",
+  "adapter": "mock",
+  "model": "hy4std",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "exitCode": 0,
+  "commandLine": "mock workbuddy",
+  "durationMs": 1536.471,
+  "speech": "一对多·泰坦讨伐，第 1 版继续绕圈牵制！泰坦先打残血目标，联军分散侧击并集中破盾。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

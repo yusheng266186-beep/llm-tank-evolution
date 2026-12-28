@@ -1,0 +1,16 @@
+{
+  "botId": "minimax-m4",
+  "adapter": "mock",
+  "model": "minimax-m4",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "mock minimax-m4",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 1520.281,
+  "speech": "自由混战，第 1 版继续正面强攻！绕开掩体，跟进安全区。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

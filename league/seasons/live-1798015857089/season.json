@@ -1,0 +1,1870 @@
+{
+  "id": "live-1798015857089",
+  "config": {
+    "matches": 2,
+    "mapIndices": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "maxTicks": 4500,
+    "timeoutMs": 600000,
+    "sessionMode": "fresh",
+    "revealOpponentCode": false,
+    "rules": {
+      "maxHp": 100,
+      "tankSpeed": 105,
+      "bulletSpeed": 360,
+      "cooldown": 0.82,
+      "damage": 14,
+      "bounces": 1,
+      "shrinking": true,
+      "vision": 0,
+      "autoPickups": true,
+      "friendlyFire": false,
+      "timeout": 16
+    },
+    "competitors": [
+      {
+        "id": "codex",
+        "name": "Codex",
+        "color": "#2563EB",
+        "adapter": "mock",
+        "enabled": true,
+        "model": "gpt-6.3-astra",
+        "effort": "high"
+      },
+      {
+        "id": "antigravity",
+        "name": "Antigravity",
+        "color": "#DC2626",
+        "adapter": "mock",
+        "enabled": true,
+        "model": "gemini-4-neon-high"
+      },
+      {
+        "id": "doubao",
+        "name": "豆包",
+        "color": "#D97706",
+        "adapter": "mock",
+        "enabled": true,
+        "model": "seed-2-2-preview",
+        "effort": "high"
+      },
+      {
+        "id": "workbuddy",
+        "name": "WorkBuddy",
+        "color": "#059669",
+        "adapter": "mock",
+        "enabled": true,
+        "model": "hy4std"
+      }
+    ],
+    "mapVersion": 2,
+    "mode": "boss"
+  },
+  "createdAt": "2026-12-23T08:50:57.091Z",
+  "rounds": [
+    {
+      "mode": "boss",
+      "rules": {
+        "maxHp": 100,
+        "tankSpeed": 105,
+        "bulletSpeed": 360,
+        "cooldown": 0.82,
+        "damage": 14,
+        "bounces": 1,
+        "shrinking": true,
+        "vision": 0,
+        "autoPickups": true,
+        "friendlyFire": false,
+        "timeout": 16
+      },
+      "modeConfig": {
+        "bossHpMultiplier": 3.2,
+        "bossDamageMultiplier": 1.35,
+        "bossRadius": 24,
+        "bossShieldRegenSec": 14,
+        "hillRadius": 92,
+        "hillShiftSec": 18,
+        "targetScore": 100,
+        "kothPointsPerSec": 10,
+        "ricochetDamageBonus": 0,
+        "zoneShrinkRate": 6,
+        "zoneDamagePerSec": 8,
+        "mudSpeedScale": 0.55
+      },
+      "mapIndices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "maxTicks": 4500,
+      "totalMatches": 2,
+      "environmentDelta": [],
+      "rulesVersion": 1,
+      "round": 0,
+      "matches": [],
+      "metrics": [],
+      "lounge": [
+        {
+          "round": 0,
+          "botId": "codex",
+          "name": "Codex",
+          "color": "#2563EB",
+          "text": "一对多·泰坦讨伐，第 1 版继续侧翼压制！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        },
+        {
+          "round": 0,
+          "botId": "antigravity",
+          "name": "Antigravity",
+          "color": "#DC2626",
+          "text": "一对多·泰坦讨伐，第 1 版继续远距游击！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        },
+        {
+          "round": 0,
+          "botId": "doubao",
+          "name": "豆包",
+          "color": "#D97706",
+          "text": "一对多·泰坦讨伐，第 1 版继续贴身突击！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        },
+        {
+          "round": 0,
+          "botId": "workbuddy",
+          "name": "WorkBuddy",
+          "color": "#059669",
+          "text": "一对多·泰坦讨伐，第 1 版继续绕圈牵制！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        }
+      ],
+      "battleChatter": [],
+      "folder": "rounds/round-00",
+      "phase": "seed",
+      "iterations": [
+        {
+          "botId": "codex",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "antigravity",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "doubao",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "workbuddy",
+          "changed": true,
+          "fallback": false
+        }
+      ],
+      "playedVersion": null,
+      "outputVersion": 1
+    },
+    {
+      "mode": "boss",
+      "rules": {
+        "maxHp": 100,
+        "tankSpeed": 105,
+        "bulletSpeed": 360,
+        "cooldown": 0.82,
+        "damage": 14,
+        "bounces": 1,
+        "shrinking": true,
+        "vision": 0,
+        "autoPickups": true,
+        "friendlyFire": false,
+        "timeout": 16
+      },
+      "modeConfig": {
+        "bossHpMultiplier": 3.2,
+        "bossDamageMultiplier": 1.35,
+        "bossRadius": 24,
+        "bossShieldRegenSec": 14,
+        "hillRadius": 92,
+        "hillShiftSec": 18,
+        "targetScore": 100,
+        "kothPointsPerSec": 10,
+        "ricochetDamageBonus": 0,
+        "zoneShrinkRate": 6,
+        "zoneDamagePerSec": 8,
+        "mudSpeedScale": 0.55
+      },
+      "mapIndices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "maxTicks": 4500,
+      "totalMatches": 2,
+      "environmentDelta": [],
+      "rulesVersion": 1,
+      "round": 1,
+      "matches": [
+        {
+          "matchIndex": 1,
+          "mapIndex": 0,
+          "mapName": "十字要塞",
+          "durationTicks": 1029,
+          "winnerBotIds": [
+            "antigravity",
+            "doubao",
+            "workbuddy"
+          ],
+          "winnerBotId": "antigravity",
+          "standings": [
+            {
+              "botId": "antigravity",
+              "rank": 1,
+              "points": 3,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 62.2,
+              "survivalTicks": 1029
+            },
+            {
+              "botId": "doubao",
+              "rank": 1,
+              "points": 4,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 1,
+              "hp": 62.2,
+              "survivalTicks": 1029
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 1,
+              "points": 2,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 695
+            },
+            {
+              "botId": "codex",
+              "rank": 4,
+              "points": 1,
+              "role": "boss",
+              "team": "boss",
+              "hillScore": 0,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 1029
+            }
+          ]
+        },
+        {
+          "matchIndex": 2,
+          "mapIndex": 1,
+          "mapName": "砖墙迷宫",
+          "durationTicks": 1773,
+          "winnerBotIds": [
+            "codex",
+            "doubao",
+            "workbuddy"
+          ],
+          "winnerBotId": "codex",
+          "standings": [
+            {
+              "botId": "codex",
+              "rank": 1,
+              "points": 3,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 43.3,
+              "survivalTicks": 1773
+            },
+            {
+              "botId": "doubao",
+              "rank": 1,
+              "points": 3,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 100,
+              "survivalTicks": 1773
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 1,
+              "points": 4,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 1,
+              "hp": 62.2,
+              "survivalTicks": 1773
+            },
+            {
+              "botId": "antigravity",
+              "rank": 4,
+              "points": 0,
+              "role": "boss",
+              "team": "boss",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 1773
+            }
+          ]
+        }
+      ],
+      "lounge": [
+        {
+          "round": 1,
+          "botId": "codex",
+          "name": "Codex",
+          "color": "#2563EB",
+          "text": "一对多·泰坦讨伐，第 2 版继续侧翼压制！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        },
+        {
+          "round": 1,
+          "botId": "antigravity",
+          "name": "Antigravity",
+          "color": "#DC2626",
+          "text": "一对多·泰坦讨伐，第 2 版继续远距游击！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        },
+        {
+          "round": 1,
+          "botId": "doubao",
+          "name": "豆包",
+          "color": "#D97706",
+          "text": "一对多·泰坦讨伐，第 2 版继续贴身突击！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        },
+        {
+          "round": 1,
+          "botId": "workbuddy",
+          "name": "WorkBuddy",
+          "color": "#059669",
+          "text": "一对多·泰坦讨伐，第 2 版继续绕圈牵制！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        }
+      ],
+      "metrics": [
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 4,
+              "kills": 1,
+              "hitRate": 0.5714,
+              "stuckRatio": 0.0136
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 3,
+              "kills": 0,
+              "hitRate": 0.25,
+              "stuckRatio": 0.009
+            }
+          },
+          "headToHead": {
+            "codex": {
+              "kills": 1,
+              "deaths": 0,
+              "damageDealt": 152,
+              "damageTaken": 37.8
+            },
+            "antigravity": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 98,
+              "damageTaken": 0
+            },
+            "workbuddy": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 0,
+              "damageTaken": 0
+            }
+          },
+          "roleStats": {
+            "bossMatches": 0,
+            "bossWins": 0,
+            "bossKills": 0,
+            "hunterMatches": 2,
+            "hunterWins": 2,
+            "hunterKills": 1
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 2,
+          "ricochetDamage": 28,
+          "botId": "doubao",
+          "rank": 1,
+          "wins": 2,
+          "points": 7,
+          "kills": 1,
+          "deaths": 0,
+          "avgSurvivalSec": 23.35,
+          "shotsFired": 57,
+          "shotsHit": 21,
+          "hitRate": 0.3684,
+          "damageDealt": 250,
+          "damageTaken": 37.8,
+          "bricksBroken": 4,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.0107,
+          "blockedShotRatio": 0.3158,
+          "mudRatio": 0.0475,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 79.99,
+          "avgEngagementDistance": 259.87,
+          "avgMs": 0.00484,
+          "maxMs": 0.5684,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "贴身突击，第 1 版！"
+          ]
+        },
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 2,
+              "kills": 0,
+              "hitRate": 0.5714,
+              "stuckRatio": 0.1856
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 4,
+              "kills": 1,
+              "hitRate": 0.3611,
+              "stuckRatio": 0.1399
+            }
+          },
+          "headToHead": {
+            "codex": {
+              "kills": 0,
+              "deaths": 1,
+              "damageDealt": 112,
+              "damageTaken": 100
+            },
+            "antigravity": {
+              "kills": 1,
+              "deaths": 0,
+              "damageDealt": 180,
+              "damageTaken": 37.8
+            },
+            "doubao": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 0,
+              "damageTaken": 0
+            }
+          },
+          "roleStats": {
+            "bossMatches": 0,
+            "bossWins": 0,
+            "bossKills": 0,
+            "hunterMatches": 2,
+            "hunterWins": 2,
+            "hunterKills": 1
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 0,
+          "ricochetDamage": 0,
+          "botId": "workbuddy",
+          "rank": 2,
+          "wins": 2,
+          "points": 6,
+          "kills": 1,
+          "deaths": 1,
+          "avgSurvivalSec": 20.57,
+          "shotsFired": 50,
+          "shotsHit": 21,
+          "hitRate": 0.42,
+          "damageDealt": 292,
+          "damageTaken": 137.8,
+          "bricksBroken": 5,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.1528,
+          "blockedShotRatio": 0.06,
+          "mudRatio": 0,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 73.3,
+          "avgEngagementDistance": 339.72,
+          "avgMs": 0.00462,
+          "maxMs": 0.3804,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "绕圈牵制，第 1 版！"
+          ]
+        },
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 0,
+              "avgPoints": 1,
+              "kills": 1,
+              "hitRate": 0.4762,
+              "stuckRatio": 0.1477
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 3,
+              "kills": 0,
+              "hitRate": 0.0833,
+              "stuckRatio": 0.2064
+            }
+          },
+          "headToHead": {
+            "antigravity": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 79.8,
+              "damageTaken": 112.7
+            },
+            "doubao": {
+              "kills": 0,
+              "deaths": 1,
+              "damageDealt": 37.8,
+              "damageTaken": 152
+            },
+            "workbuddy": {
+              "kills": 1,
+              "deaths": 0,
+              "damageDealt": 100,
+              "damageTaken": 112
+            }
+          },
+          "roleStats": {
+            "bossMatches": 1,
+            "bossWins": 0,
+            "bossKills": 1,
+            "hunterMatches": 1,
+            "hunterWins": 1,
+            "hunterKills": 0
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 1,
+          "ricochetDamage": 18.9,
+          "botId": "codex",
+          "rank": 3,
+          "wins": 1,
+          "points": 4,
+          "kills": 1,
+          "deaths": 1,
+          "avgSurvivalSec": 23.35,
+          "shotsFired": 57,
+          "shotsHit": 13,
+          "hitRate": 0.2281,
+          "damageDealt": 217.6,
+          "damageTaken": 376.7,
+          "bricksBroken": 7,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.1849,
+          "blockedShotRatio": 0.1404,
+          "mudRatio": 0,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 69.62,
+          "avgEngagementDistance": 417.52,
+          "avgMs": 0.00452,
+          "maxMs": 0.3082,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "侧翼压制，第 1 版！"
+          ]
+        },
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 3,
+              "kills": 0,
+              "hitRate": 0.2381,
+              "stuckRatio": 0.0952
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 0,
+              "avgPoints": 0,
+              "kills": 0,
+              "hitRate": 0.1389,
+              "stuckRatio": 0.2126
+            }
+          },
+          "headToHead": {
+            "codex": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 112.7,
+              "damageTaken": 79.8
+            },
+            "doubao": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 0,
+              "damageTaken": 98
+            },
+            "workbuddy": {
+              "kills": 0,
+              "deaths": 1,
+              "damageDealt": 37.8,
+              "damageTaken": 180
+            }
+          },
+          "roleStats": {
+            "bossMatches": 1,
+            "bossWins": 0,
+            "bossKills": 0,
+            "hunterMatches": 1,
+            "hunterWins": 1,
+            "hunterKills": 0
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 2,
+          "ricochetDamage": 37.8,
+          "botId": "antigravity",
+          "rank": 4,
+          "wins": 1,
+          "points": 3,
+          "kills": 0,
+          "deaths": 1,
+          "avgSurvivalSec": 23.35,
+          "shotsFired": 57,
+          "shotsHit": 10,
+          "hitRate": 0.1754,
+          "damageDealt": 150.5,
+          "damageTaken": 357.8,
+          "bricksBroken": 11,
+          "pickups": {
+            "heal": 1,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.1695,
+          "blockedShotRatio": 0.3684,
+          "mudRatio": 0.0396,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 68.01,
+          "avgEngagementDistance": 310.04,
+          "avgMs": 0.00466,
+          "maxMs": 0.3271,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "远距游击，第 1 版！"
+          ]
+        }
+      ],
+      "battleChatter": [
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "codex",
+          "name": "Codex",
+          "color": "#2563EB",
+          "text": "侧翼压制，第 1 版！"
+        },
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "antigravity",
+          "name": "Antigravity",
+          "color": "#DC2626",
+          "text": "远距游击，第 1 版！"
+        },
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "doubao",
+          "name": "豆包",
+          "color": "#D97706",
+          "text": "贴身突击，第 1 版！"
+        },
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "workbuddy",
+          "name": "WorkBuddy",
+          "color": "#059669",
+          "text": "绕圈牵制，第 1 版！"
+        }
+      ],
+      "folder": "rounds/round-01",
+      "phase": "evolution",
+      "iterations": [
+        {
+          "botId": "codex",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "antigravity",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "doubao",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "workbuddy",
+          "changed": true,
+          "fallback": false
+        }
+      ],
+      "playedVersion": 1,
+      "outputVersion": 2
+    },
+    {
+      "mode": "boss",
+      "rules": {
+        "maxHp": 100,
+        "tankSpeed": 105,
+        "bulletSpeed": 360,
+        "cooldown": 0.82,
+        "damage": 14,
+        "bounces": 1,
+        "shrinking": true,
+        "vision": 0,
+        "autoPickups": true,
+        "friendlyFire": false,
+        "timeout": 16
+      },
+      "modeConfig": {
+        "bossHpMultiplier": 3.2,
+        "bossDamageMultiplier": 1.35,
+        "bossRadius": 24,
+        "bossShieldRegenSec": 14,
+        "hillRadius": 92,
+        "hillShiftSec": 18,
+        "targetScore": 100,
+        "kothPointsPerSec": 10,
+        "ricochetDamageBonus": 0,
+        "zoneShrinkRate": 6,
+        "zoneDamagePerSec": 8,
+        "mudSpeedScale": 0.55
+      },
+      "mapIndices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "maxTicks": 4500,
+      "totalMatches": 2,
+      "environmentDelta": [],
+      "rulesVersion": 1,
+      "round": 2,
+      "matches": [
+        {
+          "matchIndex": 1,
+          "mapIndex": 0,
+          "mapName": "十字要塞",
+          "durationTicks": 2065,
+          "winnerBotIds": [
+            "antigravity",
+            "doubao",
+            "workbuddy"
+          ],
+          "winnerBotId": "antigravity",
+          "standings": [
+            {
+              "botId": "antigravity",
+              "rank": 1,
+              "points": 3,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 24.4,
+              "survivalTicks": 2065
+            },
+            {
+              "botId": "doubao",
+              "rank": 1,
+              "points": 4,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 1,
+              "hp": 81.1,
+              "survivalTicks": 2065
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 1,
+              "points": 2,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 1370
+            },
+            {
+              "botId": "codex",
+              "rank": 4,
+              "points": 1,
+              "role": "boss",
+              "team": "boss",
+              "hillScore": 0,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 2065
+            }
+          ]
+        },
+        {
+          "matchIndex": 2,
+          "mapIndex": 1,
+          "mapName": "砖墙迷宫",
+          "durationTicks": 4023,
+          "winnerBotIds": [
+            "codex",
+            "doubao",
+            "workbuddy"
+          ],
+          "winnerBotId": "codex",
+          "standings": [
+            {
+              "botId": "codex",
+              "rank": 1,
+              "points": 3,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 38.23,
+              "survivalTicks": 4023
+            },
+            {
+              "botId": "doubao",
+              "rank": 1,
+              "points": 2,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 3677
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 1,
+              "points": 4,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 1,
+              "hp": 100,
+              "survivalTicks": 4023
+            },
+            {
+              "botId": "antigravity",
+              "rank": 4,
+              "points": 0,
+              "role": "boss",
+              "team": "boss",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 4023
+            }
+          ]
+        }
+      ],
+      "lounge": [
+        {
+          "round": 2,
+          "botId": "codex",
+          "name": "Codex",
+          "color": "#2563EB",
+          "text": "一对多·泰坦讨伐，第 3 版继续侧翼压制！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        },
+        {
+          "round": 2,
+          "botId": "antigravity",
+          "name": "Antigravity",
+          "color": "#DC2626",
+          "text": "一对多·泰坦讨伐，第 3 版继续远距游击！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        },
+        {
+          "round": 2,
+          "botId": "doubao",
+          "name": "豆包",
+          "color": "#D97706",
+          "text": "一对多·泰坦讨伐，第 3 版继续贴身突击！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        },
+        {
+          "round": 2,
+          "botId": "workbuddy",
+          "name": "WorkBuddy",
+          "color": "#059669",
+          "text": "一对多·泰坦讨伐，第 3 版继续绕圈牵制！泰坦先打残血目标，联军分散侧击并集中破盾。"
+        }
+      ],
+      "metrics": [
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 4,
+              "kills": 1,
+              "hitRate": 0.3704,
+              "stuckRatio": 0.0097
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 2,
+              "kills": 0,
+              "hitRate": 0,
+              "stuckRatio": 0
+            }
+          },
+          "headToHead": {
+            "codex": {
+              "kills": 1,
+              "deaths": 0,
+              "damageDealt": 124,
+              "damageTaken": 18.9
+            },
+            "antigravity": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 0,
+              "damageTaken": 0
+            },
+            "workbuddy": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 0,
+              "damageTaken": 0
+            }
+          },
+          "roleStats": {
+            "bossMatches": 0,
+            "bossWins": 0,
+            "bossKills": 0,
+            "hunterMatches": 2,
+            "hunterWins": 2,
+            "hunterKills": 1
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 1,
+          "ricochetDamage": 12,
+          "botId": "doubao",
+          "rank": 1,
+          "wins": 2,
+          "points": 6,
+          "kills": 1,
+          "deaths": 1,
+          "avgSurvivalSec": 47.85,
+          "shotsFired": 55,
+          "shotsHit": 10,
+          "hitRate": 0.1818,
+          "damageDealt": 124,
+          "damageTaken": 118.9,
+          "bricksBroken": 6,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.0035,
+          "blockedShotRatio": 0.0727,
+          "mudRatio": 0.039,
+          "zoneDamageTaken": 100,
+          "avgSpeed": 100.91,
+          "avgEngagementDistance": 499.32,
+          "avgMs": 0.01028,
+          "maxMs": 0.712,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "贴身突击，第 2 版！"
+          ]
+        },
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 2,
+              "kills": 0,
+              "hitRate": 0.4,
+              "stuckRatio": 0.0036
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 4,
+              "kills": 1,
+              "hitRate": 0.525,
+              "stuckRatio": 0
+            }
+          },
+          "headToHead": {
+            "codex": {
+              "kills": 0,
+              "deaths": 1,
+              "damageDealt": 112,
+              "damageTaken": 137.8
+            },
+            "antigravity": {
+              "kills": 1,
+              "deaths": 0,
+              "damageDealt": 532,
+              "damageTaken": 0
+            },
+            "doubao": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 0,
+              "damageTaken": 0
+            }
+          },
+          "roleStats": {
+            "bossMatches": 0,
+            "bossWins": 0,
+            "bossKills": 0,
+            "hunterMatches": 2,
+            "hunterWins": 2,
+            "hunterKills": 1
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 2,
+          "ricochetDamage": 28,
+          "botId": "workbuddy",
+          "rank": 1,
+          "wins": 2,
+          "points": 6,
+          "kills": 1,
+          "deaths": 1,
+          "avgSurvivalSec": 44.94,
+          "shotsFired": 105,
+          "shotsHit": 52,
+          "hitRate": 0.4952,
+          "damageDealt": 644,
+          "damageTaken": 137.8,
+          "bricksBroken": 11,
+          "pickups": {
+            "heal": 1,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.0009,
+          "blockedShotRatio": 0.0286,
+          "mudRatio": 0.1074,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 93.81,
+          "avgEngagementDistance": 369.7,
+          "avgMs": 0.01316,
+          "maxMs": 0.5096,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "绕圈牵制，第 2 版！"
+          ]
+        },
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 0,
+              "avgPoints": 1,
+              "kills": 1,
+              "hitRate": 0.3421,
+              "stuckRatio": 0.0034
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 3,
+              "kills": 0,
+              "hitRate": 0.0727,
+              "stuckRatio": 0.0005
+            }
+          },
+          "headToHead": {
+            "antigravity": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 117.6,
+              "damageTaken": 140.7
+            },
+            "doubao": {
+              "kills": 0,
+              "deaths": 1,
+              "damageDealt": 18.9,
+              "damageTaken": 124
+            },
+            "workbuddy": {
+              "kills": 1,
+              "deaths": 0,
+              "damageDealt": 137.8,
+              "damageTaken": 112
+            }
+          },
+          "roleStats": {
+            "bossMatches": 1,
+            "bossWins": 0,
+            "bossKills": 1,
+            "hunterMatches": 1,
+            "hunterWins": 1,
+            "hunterKills": 0
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 4,
+          "ricochetDamage": 70.7,
+          "botId": "codex",
+          "rank": 3,
+          "wins": 1,
+          "points": 4,
+          "kills": 1,
+          "deaths": 1,
+          "avgSurvivalSec": 50.73,
+          "shotsFired": 93,
+          "shotsHit": 17,
+          "hitRate": 0.1828,
+          "damageDealt": 274.3,
+          "damageTaken": 381.77,
+          "bricksBroken": 15,
+          "pickups": {
+            "heal": 0,
+            "rapid": 1,
+            "shield": 2
+          },
+          "stuckRatio": 0.0015,
+          "blockedShotRatio": 0.0968,
+          "mudRatio": 0.0673,
+          "zoneDamageTaken": 5.07,
+          "avgSpeed": 99.87,
+          "avgEngagementDistance": 476.94,
+          "avgMs": 0.01285,
+          "maxMs": 0.619,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "侧翼压制，第 2 版！"
+          ]
+        },
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 3,
+              "kills": 0,
+              "hitRate": 0.2857,
+              "stuckRatio": 0
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 0,
+              "avgPoints": 0,
+              "kills": 0,
+              "hitRate": 0.0455,
+              "stuckRatio": 0.0015
+            }
+          },
+          "headToHead": {
+            "codex": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 140.7,
+              "damageTaken": 117.6
+            },
+            "doubao": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 0,
+              "damageTaken": 0
+            },
+            "workbuddy": {
+              "kills": 0,
+              "deaths": 1,
+              "damageDealt": 0,
+              "damageTaken": 532
+            }
+          },
+          "roleStats": {
+            "bossMatches": 1,
+            "bossWins": 0,
+            "bossKills": 0,
+            "hunterMatches": 1,
+            "hunterWins": 1,
+            "hunterKills": 0
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 0,
+          "ricochetDamage": 0,
+          "botId": "antigravity",
+          "rank": 4,
+          "wins": 1,
+          "points": 3,
+          "kills": 0,
+          "deaths": 1,
+          "avgSurvivalSec": 50.73,
+          "shotsFired": 94,
+          "shotsHit": 11,
+          "hitRate": 0.117,
+          "damageDealt": 140.7,
+          "damageTaken": 649.6,
+          "bricksBroken": 24,
+          "pickups": {
+            "heal": 2,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.001,
+          "blockedShotRatio": 0.0319,
+          "mudRatio": 0.0301,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 98.82,
+          "avgEngagementDistance": 374.84,
+          "avgMs": 0.01581,
+          "maxMs": 0.459,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "远距游击，第 2 版！"
+          ]
+        }
+      ],
+      "battleChatter": [
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "codex",
+          "name": "Codex",
+          "color": "#2563EB",
+          "text": "侧翼压制，第 2 版！"
+        },
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "antigravity",
+          "name": "Antigravity",
+          "color": "#DC2626",
+          "text": "远距游击，第 2 版！"
+        },
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "doubao",
+          "name": "豆包",
+          "color": "#D97706",
+          "text": "贴身突击，第 2 版！"
+        },
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "workbuddy",
+          "name": "WorkBuddy",
+          "color": "#059669",
+          "text": "绕圈牵制，第 2 版！"
+        }
+      ],
+      "folder": "rounds/round-02",
+      "phase": "evolution",
+      "iterations": [
+        {
+          "botId": "codex",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "antigravity",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "doubao",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "workbuddy",
+          "changed": true,
+          "fallback": false
+        }
+      ],
+      "playedVersion": 2,
+      "outputVersion": 3
+    },
+    {
+      "mode": "boss",
+      "rules": {
+        "maxHp": 100,
+        "tankSpeed": 105,
+        "bulletSpeed": 360,
+        "cooldown": 0.82,
+        "damage": 14,
+        "bounces": 1,
+        "shrinking": true,
+        "vision": 0,
+        "autoPickups": true,
+        "friendlyFire": false,
+        "timeout": 16
+      },
+      "modeConfig": {
+        "bossHpMultiplier": 3.2,
+        "bossDamageMultiplier": 1.35,
+        "bossRadius": 24,
+        "bossShieldRegenSec": 14,
+        "hillRadius": 92,
+        "hillShiftSec": 18,
+        "targetScore": 100,
+        "kothPointsPerSec": 10,
+        "ricochetDamageBonus": 0,
+        "zoneShrinkRate": 6,
+        "zoneDamagePerSec": 8,
+        "mudSpeedScale": 0.55
+      },
+      "mapIndices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "maxTicks": 4500,
+      "totalMatches": 2,
+      "environmentDelta": [],
+      "rulesVersion": 1,
+      "round": 3,
+      "matches": [
+        {
+          "matchIndex": 1,
+          "mapIndex": 0,
+          "mapName": "十字要塞",
+          "durationTicks": 1232,
+          "winnerBotIds": [
+            "antigravity",
+            "doubao",
+            "workbuddy"
+          ],
+          "winnerBotId": "antigravity",
+          "standings": [
+            {
+              "botId": "antigravity",
+              "rank": 1,
+              "points": 3,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 62.2,
+              "survivalTicks": 1232
+            },
+            {
+              "botId": "doubao",
+              "rank": 1,
+              "points": 4,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 1,
+              "hp": 100,
+              "survivalTicks": 1232
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 1,
+              "points": 3,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 100,
+              "survivalTicks": 1232
+            },
+            {
+              "botId": "codex",
+              "rank": 4,
+              "points": 0,
+              "role": "boss",
+              "team": "boss",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 1232
+            }
+          ]
+        },
+        {
+          "matchIndex": 2,
+          "mapIndex": 1,
+          "mapName": "砖墙迷宫",
+          "durationTicks": 3548,
+          "winnerBotIds": [
+            "codex",
+            "doubao",
+            "workbuddy"
+          ],
+          "winnerBotId": "codex",
+          "standings": [
+            {
+              "botId": "codex",
+              "rank": 1,
+              "points": 3,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 100,
+              "survivalTicks": 3548
+            },
+            {
+              "botId": "doubao",
+              "rank": 1,
+              "points": 2,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 2897
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 1,
+              "points": 4,
+              "role": "hunter",
+              "team": "hunters",
+              "hillScore": 0,
+              "kills": 1,
+              "hp": 100,
+              "survivalTicks": 3548
+            },
+            {
+              "botId": "antigravity",
+              "rank": 4,
+              "points": 1,
+              "role": "boss",
+              "team": "boss",
+              "hillScore": 0,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 3548
+            }
+          ]
+        }
+      ],
+      "lounge": [],
+      "metrics": [
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 3,
+              "kills": 0,
+              "hitRate": 0.44,
+              "stuckRatio": 0
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 4,
+              "kills": 1,
+              "hitRate": 0.2857,
+              "stuckRatio": 0.0025
+            }
+          },
+          "headToHead": {
+            "codex": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 126,
+              "damageTaken": 0
+            },
+            "antigravity": {
+              "kills": 1,
+              "deaths": 0,
+              "damageDealt": 275.07,
+              "damageTaken": 0
+            },
+            "doubao": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 0,
+              "damageTaken": 0
+            }
+          },
+          "roleStats": {
+            "bossMatches": 0,
+            "bossWins": 0,
+            "bossKills": 0,
+            "hunterMatches": 2,
+            "hunterWins": 2,
+            "hunterKills": 1
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 0,
+          "ricochetDamage": 0,
+          "botId": "workbuddy",
+          "rank": 1,
+          "wins": 2,
+          "points": 7,
+          "kills": 1,
+          "deaths": 0,
+          "avgSurvivalSec": 39.83,
+          "shotsFired": 102,
+          "shotsHit": 33,
+          "hitRate": 0.3235,
+          "damageDealt": 401.07,
+          "damageTaken": 0,
+          "bricksBroken": 15,
+          "pickups": {
+            "heal": 0,
+            "rapid": 1,
+            "shield": 1
+          },
+          "stuckRatio": 0.0019,
+          "blockedShotRatio": 0.0098,
+          "mudRatio": 0.051,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 98.83,
+          "avgEngagementDistance": 516.93,
+          "avgMs": 0.01319,
+          "maxMs": 0.4835,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "绕圈牵制，第 3 版！"
+          ]
+        },
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 4,
+              "kills": 1,
+              "hitRate": 0.4706,
+              "stuckRatio": 0
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 2,
+              "kills": 0,
+              "hitRate": 0.3,
+              "stuckRatio": 0
+            }
+          },
+          "headToHead": {
+            "codex": {
+              "kills": 1,
+              "deaths": 0,
+              "damageDealt": 110,
+              "damageTaken": 0
+            },
+            "antigravity": {
+              "kills": 0,
+              "deaths": 1,
+              "damageDealt": 28,
+              "damageTaken": 27.33
+            },
+            "workbuddy": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 0,
+              "damageTaken": 0
+            }
+          },
+          "roleStats": {
+            "bossMatches": 0,
+            "bossWins": 0,
+            "bossKills": 0,
+            "hunterMatches": 2,
+            "hunterWins": 2,
+            "hunterKills": 1
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 0,
+          "ricochetDamage": 0,
+          "botId": "doubao",
+          "rank": 2,
+          "wins": 2,
+          "points": 6,
+          "kills": 1,
+          "deaths": 1,
+          "avgSurvivalSec": 34.41,
+          "shotsFired": 27,
+          "shotsHit": 11,
+          "hitRate": 0.4074,
+          "damageDealt": 138,
+          "damageTaken": 100,
+          "bricksBroken": 2,
+          "pickups": {
+            "heal": 0,
+            "rapid": 1,
+            "shield": 0
+          },
+          "stuckRatio": 0,
+          "blockedShotRatio": 0.2222,
+          "mudRatio": 0.0777,
+          "zoneDamageTaken": 72.67,
+          "avgSpeed": 99.64,
+          "avgEngagementDistance": 352.85,
+          "avgMs": 0.01038,
+          "maxMs": 0.4411,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "贴身突击，第 3 版！"
+          ]
+        },
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 3,
+              "kills": 0,
+              "hitRate": 0.2727,
+              "stuckRatio": 0
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 0,
+              "avgPoints": 1,
+              "kills": 1,
+              "hitRate": 0.04,
+              "stuckRatio": 0
+            }
+          },
+          "headToHead": {
+            "codex": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 84,
+              "damageTaken": 51.8
+            },
+            "doubao": {
+              "kills": 1,
+              "deaths": 0,
+              "damageDealt": 27.33,
+              "damageTaken": 28
+            },
+            "workbuddy": {
+              "kills": 0,
+              "deaths": 1,
+              "damageDealt": 0,
+              "damageTaken": 275.07
+            }
+          },
+          "roleStats": {
+            "bossMatches": 1,
+            "bossWins": 0,
+            "bossKills": 1,
+            "hunterMatches": 1,
+            "hunterWins": 1,
+            "hunterKills": 0
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 1,
+          "ricochetDamage": 18.9,
+          "botId": "antigravity",
+          "rank": 3,
+          "wins": 1,
+          "points": 4,
+          "kills": 1,
+          "deaths": 1,
+          "avgSurvivalSec": 39.83,
+          "shotsFired": 72,
+          "shotsHit": 8,
+          "hitRate": 0.1111,
+          "damageDealt": 111.33,
+          "damageTaken": 357.8,
+          "bricksBroken": 14,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0,
+          "blockedShotRatio": 0.0556,
+          "mudRatio": 0.0253,
+          "zoneDamageTaken": 2.93,
+          "avgSpeed": 101.73,
+          "avgEngagementDistance": 415.49,
+          "avgMs": 0.01167,
+          "maxMs": 0.4695,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "远距游击，第 3 版！"
+          ]
+        },
+        {
+          "perMap": {
+            "十字要塞": {
+              "matches": 1,
+              "wins": 0,
+              "avgPoints": 0,
+              "kills": 0,
+              "hitRate": 0.087,
+              "stuckRatio": 0
+            },
+            "砖墙迷宫": {
+              "matches": 1,
+              "wins": 1,
+              "avgPoints": 3,
+              "kills": 0,
+              "hitRate": 0.0294,
+              "stuckRatio": 0.0051
+            }
+          },
+          "headToHead": {
+            "antigravity": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 51.8,
+              "damageTaken": 84
+            },
+            "doubao": {
+              "kills": 0,
+              "deaths": 1,
+              "damageDealt": 0,
+              "damageTaken": 110
+            },
+            "workbuddy": {
+              "kills": 0,
+              "deaths": 0,
+              "damageDealt": 0,
+              "damageTaken": 126
+            }
+          },
+          "roleStats": {
+            "bossMatches": 1,
+            "bossWins": 0,
+            "bossKills": 0,
+            "hunterMatches": 1,
+            "hunterWins": 1,
+            "hunterKills": 0
+          },
+          "hillScore": 0,
+          "hillSec": 0,
+          "ricochetHits": 2,
+          "ricochetDamage": 32.9,
+          "botId": "codex",
+          "rank": 4,
+          "wins": 1,
+          "points": 3,
+          "kills": 0,
+          "deaths": 1,
+          "avgSurvivalSec": 39.83,
+          "shotsFired": 91,
+          "shotsHit": 4,
+          "hitRate": 0.044,
+          "damageDealt": 51.8,
+          "damageTaken": 320,
+          "bricksBroken": 16,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.0038,
+          "blockedShotRatio": 0.033,
+          "mudRatio": 0.0611,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 101.1,
+          "avgEngagementDistance": 517.28,
+          "avgMs": 0.01198,
+          "maxMs": 0.4683,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "侧翼压制，第 3 版！"
+          ]
+        }
+      ],
+      "battleChatter": [
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "codex",
+          "name": "Codex",
+          "color": "#2563EB",
+          "text": "侧翼压制，第 3 版！"
+        },
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "antigravity",
+          "name": "Antigravity",
+          "color": "#DC2626",
+          "text": "远距游击，第 3 版！"
+        },
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "doubao",
+          "name": "豆包",
+          "color": "#D97706",
+          "text": "贴身突击，第 3 版！"
+        },
+        {
+          "matchIndex": 1,
+          "tick": 1,
+          "botId": "workbuddy",
+          "name": "WorkBuddy",
+          "color": "#059669",
+          "text": "绕圈牵制，第 3 版！"
+        }
+      ],
+      "folder": "verification",
+      "phase": "verification",
+      "iterations": [],
+      "playedVersion": 3,
+      "outputVersion": null
+    }
+  ],
+  "finishedAt": "2026-12-23T08:51:17.408Z"
+}

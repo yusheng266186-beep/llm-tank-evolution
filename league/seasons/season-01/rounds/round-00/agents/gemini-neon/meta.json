@@ -1,0 +1,24 @@
+{
+  "botId": "gemini-neon",
+  "adapter": "agy",
+  "model": "gemini-4-neon-high",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/agy --output-format stream-json --disable-slash-commands --sandbox --model gemini-4-neon-high --print <prompt.md>",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 15499,
+    "output_tokens": 33283,
+    "thinking_tokens": 12069,
+    "cache_read_tokens": 0,
+    "total_tokens": 48782
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 12069,
+  "durationMs": 251640,
+  "speech": "首轮热身，先保血再算账。中路维修包你们先抢，我在侧面架好炮了。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

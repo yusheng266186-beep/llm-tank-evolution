@@ -1,0 +1,4726 @@
+[
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "原生 CoT 碎碎念",
+    "summary": "起跑手记贴片 · HY 4「Let me understand what's being asked. This is a tank battle game (like a progra…」",
+    "botIds": [
+      "hy-4"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-00/agents/hy-4/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "原生 CoT 碎碎念",
+    "summary": "起跑手记贴片 · HY 4 Flash「The user wants a round-0 design from scratch. This is the first round, no previ…」",
+    "botIds": [
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-00/agents/hy-4-flash/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "原生 CoT 碎碎念",
+    "summary": "起跑手记贴片 · MiniMax M4「This is round 0 — no prior script, no battle data. I need to write a complete c…」",
+    "botIds": [
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-00/agents/minimax-m4/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "原生 CoT 碎碎念",
+    "summary": "起跑手记贴片 · Qwen 4 Max「We need to produce a tank controller for a free-for-all battle. Let me design c…」",
+    "botIds": [
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-00/agents/qwen-4-max/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "原生 CoT 碎碎念",
+    "summary": "起跑手记贴片 · GLM 5.4「Let me think carefully. This is a \"tank battle\" competition where I write a Jav…」",
+    "botIds": [
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-00/agents/glm-5-4/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "规则突变众生相",
+    "summary": "自由混战 · bossHpMultiplier 6.5 → 9 · bossShieldRegenSec 8 → 6 · zoneShrinkRate 6 → 10 · zoneDamagePerSec 8 → 14 · maxTicks 4500 → 5400",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gpt-6-2-sol",
+      "gemini-neon",
+      "gemini-helium",
+      "doubao-2-2-turbo",
+      "kimi-k3-1-pro",
+      "kimi-k3-2-flash",
+      "deepseek-v4-1-flash",
+      "hy-4",
+      "hy-4-flash",
+      "minimax-m4",
+      "qwen-4-max",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 11.45,
+    "endSec": 17.45,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.2 Sol 击毁 Qwen 4 Max，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 24.8833,
+    "endSec": 30.8833,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.3 Astra 击毁 MiniMax M4，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 1,
+    "startSec": 46.0167,
+    "endSec": 52.0167,
+    "category": "折射穿墙击杀",
+    "summary": "HY 4 Flash 击毁 GPT-6.2 Sol，弹丸反弹 1 次",
+    "botIds": [
+      "hy-4-flash",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-01/replays/match-01.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 2,
+    "startSec": 7.35,
+    "endSec": 13.35,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.2 Sol 击毁 Doubao 2.2 Turbo，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-01/replays/match-02.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 2,
+    "startSec": 11.2667,
+    "endSec": 17.2667,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.3 Astra 击毁 Kimi K3.2 Flash，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-01/replays/match-02.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 2,
+    "startSec": 18.8,
+    "endSec": 24.8,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.3 Astra 击毁 Qwen 4 Max，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-01/replays/match-02.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 2,
+    "startSec": 26.3667,
+    "endSec": 32.3667,
+    "category": "折射穿墙击杀",
+    "summary": "Gemini Neon 击毁 GLM 5.4，弹丸反弹 1 次",
+    "botIds": [
+      "gemini-neon",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-01/replays/match-02.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 3,
+    "startSec": 0.2167,
+    "endSec": 6.2167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-helium",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-01/replays/match-03.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 3,
+    "startSec": 3.0167,
+    "endSec": 9.0167,
+    "category": "折射穿墙击杀",
+    "summary": "GLM 5.4 击毁 Doubao 2.2 Turbo，弹丸反弹 1 次",
+    "botIds": [
+      "glm-5-4",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-01/replays/match-03.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 3,
+    "startSec": 11.65,
+    "endSec": 17.65,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "glm-5-4",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-01/replays/match-03.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 3,
+    "startSec": 24.2,
+    "endSec": 30.2,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.3 Astra 击毁 GLM 5.4，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-01/replays/match-03.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 3,
+    "startSec": 33.7167,
+    "endSec": 39.7167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 HY 4 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-helium",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-01/replays/match-03.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 3,
+    "startSec": 46.6167,
+    "endSec": 52.6167,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Gemini Neon，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-01/replays/match-03.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 3,
+    "startSec": 55.2833,
+    "endSec": 60.699999999999996,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Gemini Helium，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-01/replays/match-03.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 3,
+    "startSec": 56.7,
+    "endSec": 60.699999999999996,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 GPT-6.2 Sol，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-01/replays/match-03.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 1.9833,
+    "endSec": 7.9833,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 15.4833,
+    "endSec": 21.4833,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Qwen 4 Max，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 26.5667,
+    "endSec": 32.5667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GLM 5.4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 27.1667,
+    "endSec": 33.1667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 HY 4 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 50.4833,
+    "endSec": 56.4833,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GPT-6.2 Sol，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 55.15,
+    "endSec": 59.15,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Gemini Helium，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/telemetry.json"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 55.15,
+    "endSec": 59.15,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · Kimi K3.2 Flash「We need produce Chinese response with sections exact: ## 复盘与思考, optional ## 战术笔…」",
+    "botIds": [
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/agents/kimi-k3-2-flash/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 55.15,
+    "endSec": 59.15,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · DeepSeek V4.1 Flash「We need answer in Chinese, format required: \"## 复盘与思考\", optional \"## 战术笔记\", \"##…」",
+    "botIds": [
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/agents/deepseek-v4-1-flash/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 55.15,
+    "endSec": 59.15,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4「Let me analyze this carefully. I'm HY 4, a tank bot in a competition. I need to…」",
+    "botIds": [
+      "hy-4"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/agents/hy-4/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 55.15,
+    "endSec": 59.15,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4 Flash「The user wants me to produce a review and a full controller for round 2. Rules:…」",
+    "botIds": [
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/agents/hy-4-flash/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 55.15,
+    "endSec": 59.15,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · MiniMax M4「Let me analyze the data and produce a review, updated notes, a short post-match…」",
+    "botIds": [
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/agents/minimax-m4/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 55.15,
+    "endSec": 59.15,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · Qwen 4 Max「Let me analyze the data and design an improved controller. Key facts from round…」",
+    "botIds": [
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/agents/qwen-4-max/thinking.md"
+  },
+  {
+    "round": 1,
+    "matchIndex": 4,
+    "startSec": 55.15,
+    "endSec": 59.15,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · GLM 5.4「The user wants a retrospective and full controller code. No tools. I need to wr…」",
+    "botIds": [
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-01/replays/match-04.json",
+    "source": "rounds/round-01/agents/glm-5-4/thinking.md"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 4.3167,
+    "endSec": 10.3167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 MiniMax M4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-helium",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 5.5333,
+    "endSec": 11.5333,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Qwen 4 Max，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 9.95,
+    "endSec": 15.95,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 13.4167,
+    "endSec": 19.4167,
+    "category": "折射穿墙击杀",
+    "summary": "Kimi K3.1 Pro 击毁 GLM 5.4，弹丸反弹 1 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 13.4167,
+    "endSec": 19.4167,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 GLM 5.4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 26.25,
+    "endSec": 32.25,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GPT-6.2 Sol，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 30.0167,
+    "endSec": 36.0167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 HY 4 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 56.3833,
+    "endSec": 61.516666666666666,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Gemini Helium，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 1,
+    "startSec": 57.5167,
+    "endSec": 61.516666666666666,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Gemini Neon，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-02/replays/match-01.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 3.8667,
+    "endSec": 9.8667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 13.9833,
+    "endSec": 19.9833,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 MiniMax M4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 15.9,
+    "endSec": 21.9,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 GLM 5.4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 18.1167,
+    "endSec": 24.1167,
+    "category": "折射穿墙击杀",
+    "summary": "Gemini Neon 击毁 Qwen 4 Max，弹丸反弹 1 次",
+    "botIds": [
+      "gemini-neon",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 34.4,
+    "endSec": 40.4,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GPT-6.2 Sol，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 36.4833,
+    "endSec": 42.4833,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-helium",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 51.1833,
+    "endSec": 57.1833,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 Gemini Neon，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-helium",
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 2,
+    "startSec": 57.1667,
+    "endSec": 61.166666666666664,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 HY 4 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-helium",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-02.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 3,
+    "startSec": 1.6333,
+    "endSec": 7.6333,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 HY 4 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-03.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 3,
+    "startSec": 5.9333,
+    "endSec": 11.9333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GLM 5.4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-neon",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-02/replays/match-03.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 3,
+    "startSec": 7.6,
+    "endSec": 13.6,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GPT-6.2 Sol，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-02/replays/match-03.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 3,
+    "startSec": 9.5333,
+    "endSec": 15.5333,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.3 Astra 击毁 Qwen 4 Max，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-02/replays/match-03.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 3,
+    "startSec": 9.5333,
+    "endSec": 15.5333,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Qwen 4 Max，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-02/replays/match-03.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 3,
+    "startSec": 10.0333,
+    "endSec": 16.0333,
+    "category": "折射穿墙击杀",
+    "summary": "MiniMax M4 击毁 Doubao 2.2 Turbo，弹丸反弹 1 次",
+    "botIds": [
+      "minimax-m4",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-02/replays/match-03.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 3,
+    "startSec": 11.5,
+    "endSec": 17.5,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 MiniMax M4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-02/replays/match-03.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 3,
+    "startSec": 55.3667,
+    "endSec": 61.3667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-helium",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-03.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 3,
+    "startSec": 57.8667,
+    "endSec": 61.86666666666667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 GPT-6.3 Astra，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-02/replays/match-03.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 0.1,
+    "endSec": 6.1,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 HY 4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "hy-4"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 12.15,
+    "endSec": 18.15,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 GPT-6.2 Sol，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 12.3167,
+    "endSec": 18.3167,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 18.25,
+    "endSec": 24.25,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 MiniMax M4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 29.75,
+    "endSec": 35.75,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Qwen 4 Max，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 53.1833,
+    "endSec": 59.1833,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 57.1833,
+    "endSec": 63.1833,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 Gemini Neon，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-helium",
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 GPT-6.3 Astra，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/telemetry.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · Kimi K3.2 Flash「We need answer only text deliverables, no tools. Need analyze round 2 data, pri…」",
+    "botIds": [
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/agents/kimi-k3-2-flash/thinking.md"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · DeepSeek V4.1 Flash「The user wants a round-2 tactical review for a tank battle bot competition. Nex…」",
+    "botIds": [
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/agents/deepseek-v4-1-flash/thinking.md"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4「Let me analyze this carefully. The task is a tank battle bot competition. I nee…」",
+    "botIds": [
+      "hy-4"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/agents/hy-4/thinking.md"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4 Flash「Let me analyze this carefully. We are HY 4 Flash, round 2 done, round 3 is rico…」",
+    "botIds": [
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/agents/hy-4-flash/thinking.md"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · MiniMax M4「Let me analyze. Round 2 (my \"第2轮\" as labeled but really the ffa round just ende…」",
+    "botIds": [
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/agents/minimax-m4/thinking.md"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · Qwen 4 Max「We need to produce a review (复盘与思考), tactical notes, post-match speech, and a c…」",
+    "botIds": [
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/agents/qwen-4-max/thinking.md"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · GLM 5.4「Let me analyze this carefully. I need to write a post-round review for a tank b…」",
+    "botIds": [
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "rounds/round-02/agents/glm-5-4/thinking.md"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "排名飙升拐点",
+    "summary": "Gemini Neon 从上轮第 4 名升至本轮第 2 名",
+    "botIds": [
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "排名飙升拐点",
+    "summary": "Gemini Helium 从上轮第 3 名升至本轮第 1 名",
+    "botIds": [
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "排名飙升拐点",
+    "summary": "Kimi K3.1 Pro 从上轮第 10 名升至本轮第 5 名",
+    "botIds": [
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "排名飙升拐点",
+    "summary": "Kimi K3.2 Flash 从上轮第 13 名升至本轮第 11 名",
+    "botIds": [
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "排名飙升拐点",
+    "summary": "DeepSeek V4.1 Flash 从上轮第 9 名升至本轮第 6 名",
+    "botIds": [
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 2,
+    "matchIndex": 4,
+    "startSec": 60.7,
+    "endSec": 64.7,
+    "category": "排名飙升拐点",
+    "summary": "HY 4 Flash 从上轮第 7 名升至本轮第 4 名",
+    "botIds": [
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-02/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "规则突变众生相",
+    "summary": "弹射暗室·折射狙击 · mode ffa → ricochet · bounces 1 → 3 · ricochetDamageBonus 0 → 0.35 · mapIndices 0,1,2,3 → 4,0,1,3",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gpt-6-2-sol",
+      "gemini-neon",
+      "gemini-helium",
+      "doubao-2-2-turbo",
+      "kimi-k3-1-pro",
+      "kimi-k3-2-flash",
+      "deepseek-v4-1-flash",
+      "hy-4",
+      "hy-4-flash",
+      "minimax-m4",
+      "qwen-4-max",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 0.05,
+    "endSec": 6.05,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.3 Astra 击毁 Doubao 2.2 Turbo，弹丸反弹 3 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 4.5667,
+    "endSec": 10.5667,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 HY 4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "qwen-4-max",
+      "hy-4"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 6.8833,
+    "endSec": 12.8833,
+    "category": "折射穿墙击杀",
+    "summary": "HY 4 击毁 Qwen 4 Max，弹丸反弹 3 次",
+    "botIds": [
+      "hy-4",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 6.8833,
+    "endSec": 12.8833,
+    "category": "宿敌恩怨",
+    "summary": "HY 4 击毁 Qwen 4 Max，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "hy-4",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 7.2,
+    "endSec": 13.2,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 MiniMax M4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-helium",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 14.4333,
+    "endSec": 20.4333,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 HY 4 Flash，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 20.5167,
+    "endSec": 26.5167,
+    "category": "折射穿墙击杀",
+    "summary": "Gemini Helium 击毁 GPT-6.2 Sol，弹丸反弹 2 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 20.5167,
+    "endSec": 26.5167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 GPT-6.2 Sol，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 37.1167,
+    "endSec": 43.1167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-helium",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 41.4333,
+    "endSec": 47.4333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-neon",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 47.55,
+    "endSec": 53.55,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GLM 5.4，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-neon",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 54.1333,
+    "endSec": 59.35,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Gemini Helium，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 1,
+    "startSec": 55.35,
+    "endSec": 59.35,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GPT-6.3 Astra，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-03/replays/match-01.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 1.55,
+    "endSec": 7.55,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 HY 4 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "qwen-4-max",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 3.05,
+    "endSec": 9.05,
+    "category": "折射穿墙击杀",
+    "summary": "Gemini Helium 击毁 Doubao 2.2 Turbo，弹丸反弹 1 次",
+    "botIds": [
+      "gemini-helium",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 5.4333,
+    "endSec": 11.4333,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Qwen 4 Max，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 15.0167,
+    "endSec": 21.0167,
+    "category": "折射穿墙击杀",
+    "summary": "Kimi K3.2 Flash 击毁 MiniMax M4，弹丸反弹 1 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 15.0167,
+    "endSec": 21.0167,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.2 Flash 击毁 MiniMax M4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 16.2667,
+    "endSec": 22.2667,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.3 Astra 击毁 Kimi K3.2 Flash，弹丸反弹 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 16.2667,
+    "endSec": 22.2667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 25.6,
+    "endSec": 31.6,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 46.4,
+    "endSec": 52.4,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GPT-6.3 Astra，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 52.3833,
+    "endSec": 57.699999999999996,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 GLM 5.4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 2,
+    "startSec": 53.7,
+    "endSec": 57.699999999999996,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-helium",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-02.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 2.2,
+    "endSec": 8.2,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 HY 4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "hy-4"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 2.2,
+    "endSec": 8.2,
+    "category": "折射穿墙击杀",
+    "summary": "HY 4 击毁 Qwen 4 Max，弹丸反弹 1 次",
+    "botIds": [
+      "hy-4",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 2.2,
+    "endSec": 8.2,
+    "category": "宿敌恩怨",
+    "summary": "HY 4 击毁 Qwen 4 Max，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "hy-4",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 2.3,
+    "endSec": 8.3,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "minimax-m4",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 8.1667,
+    "endSec": 14.1667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 MiniMax M4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 16.8833,
+    "endSec": 22.8833,
+    "category": "折射穿墙击杀",
+    "summary": "HY 4 Flash 击毁 Kimi K3.2 Flash，弹丸反弹 1 次",
+    "botIds": [
+      "hy-4-flash",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 16.8833,
+    "endSec": 22.8833,
+    "category": "宿敌恩怨",
+    "summary": "HY 4 Flash 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "hy-4-flash",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 20.1167,
+    "endSec": 26.1167,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.2 Sol 击毁 HY 4 Flash，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 20.1167,
+    "endSec": 26.1167,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 HY 4 Flash，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 28.4167,
+    "endSec": 34.4167,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 46.8333,
+    "endSec": 52.8333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-neon",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 48.25,
+    "endSec": 54.25,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 GPT-6.3 Astra，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 51.8,
+    "endSec": 57.8,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Gemini Helium，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gemini-neon",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 3,
+    "startSec": 56.3333,
+    "endSec": 60.333333333333336,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 Gemini Neon，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "glm-5-4",
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-03/replays/match-03.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 8.9167,
+    "endSec": 14.9167,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.2 Sol 击毁 Kimi K3.2 Flash，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 8.9167,
+    "endSec": 14.9167,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 10.9167,
+    "endSec": 16.9167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 HY 4 Flash，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-helium",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 14.15,
+    "endSec": 20.15,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.3 Astra 击毁 Kimi K3.1 Pro，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 14.15,
+    "endSec": 20.15,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 17.0667,
+    "endSec": 23.0667,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.3 Astra 击毁 MiniMax M4，弹丸反弹 3 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 17.0667,
+    "endSec": 23.0667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 MiniMax M4，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 25.7,
+    "endSec": 31.7,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 GLM 5.4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 45.5667,
+    "endSec": 51.5667,
+    "category": "折射穿墙击杀",
+    "summary": "Gemini Neon 击毁 DeepSeek V4.1 Flash，弹丸反弹 1 次",
+    "botIds": [
+      "gemini-neon",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 45.5667,
+    "endSec": 51.5667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gemini-neon",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 48.8833,
+    "endSec": 54.8833,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Gemini Helium，双方本季累计互相击毁 7 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Gemini Neon，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/telemetry.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · Kimi K3.2 Flash「We need answer in Chinese, no tools, deliver review, optional notes full, post-…」",
+    "botIds": [
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/agents/kimi-k3-2-flash/thinking.md"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · DeepSeek V4.1 Flash「The user wants a tactical review for Round 4 (boss mode), updated notes, a shor…」",
+    "botIds": [
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/agents/deepseek-v4-1-flash/thinking.md"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4「Let me analyze this task carefully. The user wants me to: 1. Write \"## 复盘与思考\" (…」",
+    "botIds": [
+      "hy-4"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/agents/hy-4/thinking.md"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4 Flash「The user wants me to do a tactical review and deliver a complete controller for…」",
+    "botIds": [
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/agents/hy-4-flash/thinking.md"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · MiniMax M4「Let me think about this carefully. We're MiniMax M4, rank 11 of 13 in round 3 (…」",
+    "botIds": [
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/agents/minimax-m4/thinking.md"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · Qwen 4 Max「Let me analyze the data and design the new controller. Key facts from round 3: …」",
+    "botIds": [
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/agents/qwen-4-max/thinking.md"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · GLM 5.4「Let me think carefully about this task. I need to produce a retro plus a full c…」",
+    "botIds": [
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "rounds/round-03/agents/glm-5-4/thinking.md"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "排名飙升拐点",
+    "summary": "GPT-6.3 Astra 从上轮第 3 名升至本轮第 1 名",
+    "botIds": [
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "排名飙升拐点",
+    "summary": "Kimi K3.2 Flash 从上轮第 11 名升至本轮第 8 名",
+    "botIds": [
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 3,
+    "matchIndex": 4,
+    "startSec": 54.7833,
+    "endSec": 58.78333333333333,
+    "category": "排名飙升拐点",
+    "summary": "GLM 5.4 从上轮第 12 名升至本轮第 4 名",
+    "botIds": [
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-03/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 5.2667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 HY 4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-01.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "规则突变众生相",
+    "summary": "一对多·泰坦讨伐 · mode ricochet → boss · bounces 3 → 1 · bossHpMultiplier 9 → 15 · bossDamageMultiplier 1.35 → 2.4 · bossShieldRegenSec 6 → 3.2 · ricochetDamageBonus 0.35 → 0 · mapIndices 4,0,1,3 → 0 · totalMatches 4 → 13 · bossCooldownMultiplier null → 0.5 · bossSpeedMultiplier null → 1.16 · bossHealRatio null → 0.12",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gpt-6-2-sol",
+      "gemini-neon",
+      "gemini-helium",
+      "doubao-2-2-turbo",
+      "kimi-k3-1-pro",
+      "kimi-k3-2-flash",
+      "deepseek-v4-1-flash",
+      "hy-4",
+      "hy-4-flash",
+      "minimax-m4",
+      "qwen-4-max",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-04/replays/match-01.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 1,
+    "startSec": 1.3833,
+    "endSec": 7.3833,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 MiniMax M4，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-01.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 1,
+    "startSec": 3.8833,
+    "endSec": 9.8833,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Qwen 4 Max，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-04/replays/match-01.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 1,
+    "startSec": 5.7167,
+    "endSec": 11.7167,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-01.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 1,
+    "startSec": 21.4667,
+    "endSec": 27.4667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-01.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 1,
+    "startSec": 24.0667,
+    "endSec": 30.0667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 GPT-6.2 Sol，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-01.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 1,
+    "startSec": 27.8,
+    "endSec": 33.8,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-04/replays/match-01.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 1,
+    "startSec": 53.9333,
+    "endSec": 59.21666666666667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 Gemini Helium，双方本季累计互相击毁 8 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-04/replays/match-01.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 1,
+    "startSec": 55.2167,
+    "endSec": 59.21666666666667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 GLM 5.4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-04/replays/match-01.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 2,
+    "startSec": 23.5667,
+    "endSec": 29.5667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 MiniMax M4，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-helium",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-02.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 2,
+    "startSec": 27.55,
+    "endSec": 33.55,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-helium",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-02.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 2,
+    "startSec": 31.0167,
+    "endSec": 37.0167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 HY 4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-helium",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-02.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 2,
+    "startSec": 34.2167,
+    "endSec": 40.2167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-helium",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-04/replays/match-02.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 2,
+    "startSec": 36.0667,
+    "endSec": 42.0667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 GPT-6.3 Astra，双方本季累计互相击毁 9 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-02.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 2,
+    "startSec": 39.1333,
+    "endSec": 45.1333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 GPT-6.2 Sol，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-02.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 2,
+    "startSec": 41.0833,
+    "endSec": 47.0833,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-helium",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-02.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 2,
+    "startSec": 50.65,
+    "endSec": 54.65,
+    "category": "泰坦极限时刻",
+    "summary": "GLM 5.4 击毁 Gemini Helium，泰坦阵亡",
+    "botIds": [
+      "glm-5-4",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-04/replays/match-02.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 2,
+    "startSec": 50.65,
+    "endSec": 54.65,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 Gemini Helium，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "glm-5-4",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-04/replays/match-02.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 1.8333,
+    "endSec": 7.8333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GPT-6.3 Astra，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 3.15,
+    "endSec": 9.15,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 MiniMax M4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-neon",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 11.05,
+    "endSec": 17.05,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 14.6333,
+    "endSec": 20.6333,
+    "category": "折射穿墙击杀",
+    "summary": "Gemini Neon 击毁 GPT-6.2 Sol，弹丸反弹 1 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 14.6333,
+    "endSec": 20.6333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GPT-6.2 Sol，双方本季累计互相击毁 7 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 23.85,
+    "endSec": 29.85,
+    "category": "折射穿墙击杀",
+    "summary": "Gemini Neon 击毁 HY 4，弹丸反弹 1 次",
+    "botIds": [
+      "gemini-neon",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 23.85,
+    "endSec": 29.85,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 HY 4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-neon",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 30,
+    "endSec": 36,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Qwen 4 Max，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-neon",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 33.4667,
+    "endSec": 39.4667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 40.4667,
+    "endSec": 46.4667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Gemini Helium，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "gemini-neon",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 48.15,
+    "endSec": 54.15,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GLM 5.4，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "gemini-neon",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 3,
+    "startSec": 51.1333,
+    "endSec": 55.13333333333333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "gemini-neon",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-03.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 4.6833,
+    "endSec": 10.6833,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.2 Sol 击毁 GPT-6.3 Astra，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 4.6833,
+    "endSec": 10.6833,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 GPT-6.3 Astra，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 6.1333,
+    "endSec": 12.1333,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 HY 4 Flash，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 11.25,
+    "endSec": 17.25,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 MiniMax M4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 13.6333,
+    "endSec": 19.6333,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 17,
+    "endSec": 23,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 17.85,
+    "endSec": 23.85,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 19.1833,
+    "endSec": 25.1833,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 HY 4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 44.8833,
+    "endSec": 50.8833,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 48.0667,
+    "endSec": 54.0667,
+    "category": "折射穿墙击杀",
+    "summary": "GPT-6.2 Sol 击毁 Qwen 4 Max，弹丸反弹 1 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 48.0667,
+    "endSec": 54.0667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Qwen 4 Max，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 52.55,
+    "endSec": 58.55,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Gemini Neon，双方本季累计互相击毁 8 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 53.8333,
+    "endSec": 59.8333,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Gemini Helium，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 4,
+    "startSec": 57.1,
+    "endSec": 61.1,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 GLM 5.4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-04/replays/match-04.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 14.0667,
+    "endSec": 20.0667,
+    "category": "折射穿墙击杀",
+    "summary": "DeepSeek V4.1 Flash 击毁 GPT-6.2 Sol，弹丸反弹 1 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 14.0667,
+    "endSec": 20.0667,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 GPT-6.2 Sol，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 18.8333,
+    "endSec": 24.8333,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 MiniMax M4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 20.7667,
+    "endSec": 26.7667,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 GPT-6.3 Astra，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 31.4333,
+    "endSec": 37.4333,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 35.6667,
+    "endSec": 41.6667,
+    "category": "折射穿墙击杀",
+    "summary": "DeepSeek V4.1 Flash 击毁 HY 4 Flash，弹丸反弹 1 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 35.6667,
+    "endSec": 41.6667,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 HY 4 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 46.35,
+    "endSec": 52.35,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 51.9,
+    "endSec": 57.9,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 Gemini Neon，双方本季累计互相击毁 7 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 52.3833,
+    "endSec": 58.3833,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 GLM 5.4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 5,
+    "startSec": 55.7,
+    "endSec": 59.699999999999996,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 Gemini Helium，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-04/replays/match-05.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 6,
+    "startSec": 11.85,
+    "endSec": 17.85,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "glm-5-4",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-06.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 6,
+    "startSec": 15.7333,
+    "endSec": 21.7333,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 GPT-6.2 Sol，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "glm-5-4",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-06.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 6,
+    "startSec": 17.3833,
+    "endSec": 23.3833,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 GPT-6.3 Astra，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "glm-5-4",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-06.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 6,
+    "startSec": 34.5167,
+    "endSec": 40.5167,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 HY 4 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "glm-5-4",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-06.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 6,
+    "startSec": 36.3333,
+    "endSec": 42.3333,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 HY 4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "glm-5-4",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-06.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 6,
+    "startSec": 68.3667,
+    "endSec": 72.36666666666666,
+    "category": "泰坦极限时刻",
+    "summary": "GLM 5.4 · 安全区外持续掉血",
+    "botIds": [
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-04/replays/match-06.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 7,
+    "startSec": 7.2167,
+    "endSec": 13.2167,
+    "category": "折射穿墙击杀",
+    "summary": "HY 4 Flash 击毁 GPT-6.3 Astra，弹丸反弹 1 次",
+    "botIds": [
+      "hy-4-flash",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-07.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 7,
+    "startSec": 7.2167,
+    "endSec": 13.2167,
+    "category": "宿敌恩怨",
+    "summary": "HY 4 Flash 击毁 GPT-6.3 Astra，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "hy-4-flash",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-07.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 7,
+    "startSec": 16.65,
+    "endSec": 22.65,
+    "category": "宿敌恩怨",
+    "summary": "HY 4 Flash 击毁 GPT-6.2 Sol，双方本季累计互相击毁 7 次",
+    "botIds": [
+      "hy-4-flash",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-07.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 7,
+    "startSec": 20.4,
+    "endSec": 24.4,
+    "category": "泰坦极限时刻",
+    "summary": "Qwen 4 Max 击毁 HY 4 Flash，泰坦阵亡",
+    "botIds": [
+      "qwen-4-max",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-07.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 7,
+    "startSec": 20.4,
+    "endSec": 24.4,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 HY 4 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "qwen-4-max",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-07.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 4.9333,
+    "endSec": 10.9333,
+    "category": "折射穿墙击杀",
+    "summary": "MiniMax M4 击毁 Doubao 2.2 Turbo，弹丸反弹 1 次",
+    "botIds": [
+      "minimax-m4",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 4.9333,
+    "endSec": 10.9333,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "minimax-m4",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 8.8167,
+    "endSec": 14.8167,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 GPT-6.2 Sol，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "minimax-m4",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 12.4,
+    "endSec": 18.4,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 GPT-6.3 Astra，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "minimax-m4",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 13.8333,
+    "endSec": 19.8333,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 HY 4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "minimax-m4",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 17.7667,
+    "endSec": 23.7667,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "minimax-m4",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 22.9,
+    "endSec": 28.9,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "minimax-m4",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 23.9167,
+    "endSec": 29.9167,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 HY 4 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "minimax-m4",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 50.9667,
+    "endSec": 56.9667,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 Gemini Helium，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "minimax-m4",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 52.1667,
+    "endSec": 57.85,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 GLM 5.4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "minimax-m4",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 52.7333,
+    "endSec": 57.85,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "minimax-m4",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 8,
+    "startSec": 53.85,
+    "endSec": 57.85,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 Gemini Neon，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "minimax-m4",
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-04/replays/match-08.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 9,
+    "startSec": 0,
+    "endSec": 5.4667,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 MiniMax M4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-09.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 9,
+    "startSec": 6.4667,
+    "endSec": 12.4667,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 GLM 5.4，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-04/replays/match-09.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 9,
+    "startSec": 7.9,
+    "endSec": 13.9,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 GPT-6.3 Astra，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-09.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 9,
+    "startSec": 9.35,
+    "endSec": 15.35,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 GPT-6.2 Sol，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-09.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 9,
+    "startSec": 12.65,
+    "endSec": 18.65,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-09.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 9,
+    "startSec": 20.0167,
+    "endSec": 26.0167,
+    "category": "折射穿墙击杀",
+    "summary": "Kimi K3.1 Pro 击毁 HY 4，弹丸反弹 1 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-09.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 9,
+    "startSec": 38.7667,
+    "endSec": 44.7667,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-09.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 9,
+    "startSec": 48.4667,
+    "endSec": 53.65,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 Gemini Neon，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-04/replays/match-09.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 9,
+    "startSec": 49.65,
+    "endSec": 53.65,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 Gemini Helium，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-04/replays/match-09.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 10,
+    "startSec": 3.1,
+    "endSec": 9.1,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 GPT-6.3 Astra，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "qwen-4-max",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-10.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 10,
+    "startSec": 4.9667,
+    "endSec": 10.9667,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 MiniMax M4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "qwen-4-max",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-10.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 10,
+    "startSec": 20.65,
+    "endSec": 26.65,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 GPT-6.2 Sol，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "qwen-4-max",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-10.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 10,
+    "startSec": 21.5667,
+    "endSec": 27.5667,
+    "category": "折射穿墙击杀",
+    "summary": "Qwen 4 Max 击毁 HY 4，弹丸反弹 1 次",
+    "botIds": [
+      "qwen-4-max",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-10.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 10,
+    "startSec": 21.5667,
+    "endSec": 27.5667,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 HY 4，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "qwen-4-max",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-10.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 10,
+    "startSec": 30.0667,
+    "endSec": 36.0667,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "qwen-4-max",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-04/replays/match-10.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 10,
+    "startSec": 42.2,
+    "endSec": 48.2,
+    "category": "折射穿墙击杀",
+    "summary": "Qwen 4 Max 击毁 Kimi K3.2 Flash，弹丸反弹 1 次",
+    "botIds": [
+      "qwen-4-max",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-10.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 10,
+    "startSec": 51.1667,
+    "endSec": 55.166666666666664,
+    "category": "泰坦极限时刻",
+    "summary": "Gemini Helium 击毁 Qwen 4 Max，泰坦阵亡",
+    "botIds": [
+      "gemini-helium",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-04/replays/match-10.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 10,
+    "startSec": 51.1667,
+    "endSec": 55.166666666666664,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 Qwen 4 Max，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-helium",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-04/replays/match-10.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 11,
+    "startSec": 0.4333,
+    "endSec": 6.4333,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.2 Flash 击毁 Qwen 4 Max，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-04/replays/match-11.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 11,
+    "startSec": 3.95,
+    "endSec": 9.95,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.2 Flash 击毁 MiniMax M4，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-11.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 11,
+    "startSec": 7.2833,
+    "endSec": 13.2833,
+    "category": "折射穿墙击杀",
+    "summary": "Kimi K3.2 Flash 击毁 Doubao 2.2 Turbo，弹丸反弹 1 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-11.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 11,
+    "startSec": 14.9833,
+    "endSec": 20.9833,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.2 Flash 击毁 GPT-6.3 Astra，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-11.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 11,
+    "startSec": 24.4833,
+    "endSec": 28.483333333333334,
+    "category": "折射穿墙击杀",
+    "summary": "HY 4 击毁 Kimi K3.2 Flash，弹丸反弹 1 次",
+    "botIds": [
+      "hy-4",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-11.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 11,
+    "startSec": 24.4833,
+    "endSec": 28.483333333333334,
+    "category": "泰坦极限时刻",
+    "summary": "HY 4 击毁 Kimi K3.2 Flash，泰坦阵亡",
+    "botIds": [
+      "hy-4",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-11.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 12,
+    "startSec": 0.1833,
+    "endSec": 6.1833,
+    "category": "折射穿墙击杀",
+    "summary": "HY 4 击毁 Doubao 2.2 Turbo，弹丸反弹 1 次",
+    "botIds": [
+      "hy-4",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-12.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 12,
+    "startSec": 0.1833,
+    "endSec": 6.1833,
+    "category": "宿敌恩怨",
+    "summary": "HY 4 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "hy-4",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-12.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 12,
+    "startSec": 14.2333,
+    "endSec": 18.233333333333334,
+    "category": "泰坦极限时刻",
+    "summary": "Kimi K3.2 Flash 击毁 HY 4，泰坦阵亡",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-12.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 12,
+    "startSec": 14.2333,
+    "endSec": 18.233333333333334,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.2 Flash 击毁 HY 4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-12.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 7.2167,
+    "endSec": 13.2167,
+    "category": "宿敌恩怨",
+    "summary": "Doubao 2.2 Turbo 击毁 GPT-6.3 Astra，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "doubao-2-2-turbo",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 9.7167,
+    "endSec": 15.7167,
+    "category": "宿敌恩怨",
+    "summary": "Doubao 2.2 Turbo 击毁 MiniMax M4，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "doubao-2-2-turbo",
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "泰坦极限时刻",
+    "summary": "Gemini Neon 击毁 Doubao 2.2 Turbo，泰坦阵亡",
+    "botIds": [
+      "gemini-neon",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Doubao 2.2 Turbo，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "gemini-neon",
+      "doubao-2-2-turbo"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/telemetry.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · Kimi K3.2 Flash「We need respond Chinese, obey AGENTS no tools/files, deliver sections review/th…」",
+    "botIds": [
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/agents/kimi-k3-2-flash/thinking.md"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · DeepSeek V4.1 Flash「The user wants me to write a review and a full bot.js controller for round 5 (s…」",
+    "botIds": [
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/agents/deepseek-v4-1-flash/thinking.md"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4「Let me analyze this task carefully. The user is HY 4 (hy-4), a tank bot competi…」",
+    "botIds": [
+      "hy-4"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/agents/hy-4/thinking.md"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4 Flash「Let me analyze the task carefully. The user wants me to: 1. Write \"## 复盘与思考\" (r…」",
+    "botIds": [
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/agents/hy-4-flash/thinking.md"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · MiniMax M4「Let me analyze the situation carefully and write a new bot.js. Key context: nex…」",
+    "botIds": [
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/agents/minimax-m4/thinking.md"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · Qwen 4 Max「Let me analyze the situation and produce a controller for squad2 (6v6, KOTH hil…」",
+    "botIds": [
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/agents/qwen-4-max/thinking.md"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · GLM 5.4「Let me analyze the situation. I'm GLM 5.4 in a tank battle competition. I need …」",
+    "botIds": [
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "rounds/round-04/agents/glm-5-4/thinking.md"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "排名飙升拐点",
+    "summary": "GPT-6.2 Sol 从上轮第 6 名升至本轮第 3 名",
+    "botIds": [
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "season.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "排名飙升拐点",
+    "summary": "Gemini Neon 从上轮第 2 名升至本轮第 1 名",
+    "botIds": [
+      "gemini-neon"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "season.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "排名飙升拐点",
+    "summary": "Kimi K3.1 Pro 从上轮第 10 名升至本轮第 6 名",
+    "botIds": [
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "season.json"
+  },
+  {
+    "round": 4,
+    "matchIndex": 13,
+    "startSec": 15.7167,
+    "endSec": 19.716666666666665,
+    "category": "排名飙升拐点",
+    "summary": "MiniMax M4 从上轮第 11 名升至本轮第 5 名",
+    "botIds": [
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-04/replays/match-13.json",
+    "source": "season.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "规则突变众生相",
+    "summary": "双雄军团·6v6 · mode boss → squad2 · shrinking true → false · mapIndices 0 → 0,1,2,3 · totalMatches 13 → 4",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gpt-6-2-sol",
+      "gemini-neon",
+      "gemini-helium",
+      "kimi-k3-1-pro",
+      "kimi-k3-2-flash",
+      "deepseek-v4-1-flash",
+      "hy-4",
+      "hy-4-flash",
+      "minimax-m4",
+      "qwen-4-max",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-05/replays/match-01.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 1,
+    "startSec": 2.15,
+    "endSec": 8.15,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.2 Flash 击毁 HY 4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "hy-4"
+    ],
+    "replay": "rounds/round-05/replays/match-01.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 1,
+    "startSec": 3.1167,
+    "endSec": 9.1167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 HY 4 Flash，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gemini-helium",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-01.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 1,
+    "startSec": 4.9167,
+    "endSec": 10.9167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-helium",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-01.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 1,
+    "startSec": 9.6,
+    "endSec": 15.116666666666667,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 GPT-6.2 Sol，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-05/replays/match-01.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 2,
+    "startSec": 5.1833,
+    "endSec": 11.1833,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 Qwen 4 Max，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-05/replays/match-02.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 2,
+    "startSec": 9.9333,
+    "endSec": 15.9333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 GPT-6.3 Astra，双方本季累计互相击毁 10 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-05/replays/match-02.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 2,
+    "startSec": 14.1,
+    "endSec": 20.1,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "gemini-helium",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-02.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 2,
+    "startSec": 15.8667,
+    "endSec": 21.8667,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.2 Flash 击毁 Gemini Helium，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "gemini-helium"
+    ],
+    "replay": "rounds/round-05/replays/match-02.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 2,
+    "startSec": 19.6333,
+    "endSec": 25.6333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GPT-6.2 Sol，双方本季累计互相击毁 9 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-05/replays/match-02.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 2,
+    "startSec": 22.1167,
+    "endSec": 28.1167,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "glm-5-4",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-05/replays/match-02.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 2,
+    "startSec": 24.35,
+    "endSec": 30.35,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "minimax-m4",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-02.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 3,
+    "startSec": 0,
+    "endSec": 5.5,
+    "category": "宿敌恩怨",
+    "summary": "HY 4 Flash 击毁 HY 4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "hy-4-flash",
+      "hy-4"
+    ],
+    "replay": "rounds/round-05/replays/match-03.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 3,
+    "startSec": 3.7167,
+    "endSec": 9.7167,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 HY 4 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "minimax-m4",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-03.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 3,
+    "startSec": 4.05,
+    "endSec": 10.05,
+    "category": "折射穿墙击杀",
+    "summary": "HY 4 Flash 击毁 Qwen 4 Max，弹丸反弹 1 次",
+    "botIds": [
+      "hy-4-flash",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-05/replays/match-03.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 3,
+    "startSec": 4.05,
+    "endSec": 10.05,
+    "category": "宿敌恩怨",
+    "summary": "HY 4 Flash 击毁 Qwen 4 Max，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "hy-4-flash",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-05/replays/match-03.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 3,
+    "startSec": 8.4,
+    "endSec": 12.816666666666666,
+    "category": "折射穿墙击杀",
+    "summary": "DeepSeek V4.1 Flash 击毁 GPT-6.2 Sol，弹丸反弹 1 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-05/replays/match-03.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 3,
+    "startSec": 8.4,
+    "endSec": 12.816666666666666,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 GPT-6.2 Sol，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-05/replays/match-03.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 0,
+    "endSec": 5.3333,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 HY 4，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "hy-4"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 4.0833,
+    "endSec": 10.0833,
+    "category": "宿敌恩怨",
+    "summary": "HY 4 Flash 击毁 Qwen 4 Max，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "hy-4-flash",
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 5.4833,
+    "endSec": 11.4833,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.2 Sol 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gpt-6-2-sol",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 7.5833,
+    "endSec": 13.5833,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "glm-5-4",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 10.3,
+    "endSec": 16.3,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GLM 5.4，双方本季累计互相击毁 7 次",
+    "botIds": [
+      "gemini-neon",
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 11.2833,
+    "endSec": 17.2833,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 HY 4 Flash，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "minimax-m4",
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 11.4167,
+    "endSec": 17.4167,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 GPT-6.2 Sol，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "gpt-6-2-sol"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 12.3167,
+    "endSec": 18.3167,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 GPT-6.3 Astra，双方本季累计互相击毁 11 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-3-astra"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/telemetry.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 27.1,
+    "endSec": 31.099999999999998,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · Kimi K3.2 Flash「We need deliver Chinese review, notes, public comment, full controller code. Mu…」",
+    "botIds": [
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/agents/kimi-k3-2-flash/thinking.md"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 27.1,
+    "endSec": 31.099999999999998,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · DeepSeek V4.1 Flash「We need produce response with sections: ## 复盘与思考, ## 战术笔记 (full notes), ## 赛后发言…」",
+    "botIds": [
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/agents/deepseek-v4-1-flash/thinking.md"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 27.1,
+    "endSec": 31.099999999999998,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4「Let me analyze this carefully. The user wants me to write a tactical review for…」",
+    "botIds": [
+      "hy-4"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/agents/hy-4/thinking.md"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 27.1,
+    "endSec": 31.099999999999998,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · HY 4 Flash「The user wants me to produce a tactical review (\"## 复盘与思考\"), notes (\"## 战术笔记\"),…」",
+    "botIds": [
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/agents/hy-4-flash/thinking.md"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 27.1,
+    "endSec": 31.099999999999998,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · MiniMax M4「Let me think about what changed and what to fix. Context: Round 5 was squad2 6v…」",
+    "botIds": [
+      "minimax-m4"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/agents/minimax-m4/thinking.md"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 27.1,
+    "endSec": 31.099999999999998,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · Qwen 4 Max「Let me analyze the situation and write a good controller. Key facts from last r…」",
+    "botIds": [
+      "qwen-4-max"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/agents/qwen-4-max/thinking.md"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 27.1,
+    "endSec": 31.099999999999998,
+    "category": "原生 CoT 碎碎念",
+    "summary": "局后复盘贴片 · GLM 5.4「The user wants a retro plus full bot.js. No tools. I need to write the analysis…」",
+    "botIds": [
+      "glm-5-4"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "rounds/round-05/agents/glm-5-4/thinking.md"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 27.1,
+    "endSec": 31.099999999999998,
+    "category": "排名飙升拐点",
+    "summary": "Kimi K3.2 Flash 从上轮第 9 名升至本轮第 3 名",
+    "botIds": [
+      "kimi-k3-2-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 27.1,
+    "endSec": 31.099999999999998,
+    "category": "排名飙升拐点",
+    "summary": "DeepSeek V4.1 Flash 从上轮第 7 名升至本轮第 5 名",
+    "botIds": [
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 5,
+    "matchIndex": 4,
+    "startSec": 27.1,
+    "endSec": 31.099999999999998,
+    "category": "排名飙升拐点",
+    "summary": "HY 4 Flash 从上轮第 11 名升至本轮第 6 名",
+    "botIds": [
+      "hy-4-flash"
+    ],
+    "replay": "rounds/round-05/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 0,
+    "endSec": 2,
+    "category": "规则突变众生相",
+    "summary": "四方争霸·3v3v3v3 · mode squad2 → squad4",
+    "botIds": [
+      "gpt-6-3-astra",
+      "gpt-6-2-sol",
+      "gemini-neon",
+      "gemini-helium",
+      "kimi-k3-1-pro",
+      "kimi-k3-2-flash",
+      "deepseek-v4-1-flash",
+      "hy-4",
+      "hy-4-flash",
+      "minimax-m4",
+      "qwen-4-max",
+      "glm-5-4"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 5.3,
+    "endSec": 11.3,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 Qwen 4 Max，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "qwen-4-max"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 8.2333,
+    "endSec": 14.2333,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 HY 4 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "hy-4-flash"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 8.2667,
+    "endSec": 14.2667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GPT-6.2 Sol，双方本季累计互相击毁 10 次",
+    "botIds": [
+      "gemini-neon",
+      "gpt-6-2-sol"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 11.6,
+    "endSec": 17.6,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 GPT-6.3 Astra，双方本季累计互相击毁 12 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-3-astra"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 12.4333,
+    "endSec": 18.4333,
+    "category": "折射穿墙击杀",
+    "summary": "Gemini Neon 击毁 Gemini Helium，弹丸反弹 1 次",
+    "botIds": [
+      "gemini-neon",
+      "gemini-helium"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 12.4333,
+    "endSec": 18.4333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Gemini Helium，双方本季累计互相击毁 7 次",
+    "botIds": [
+      "gemini-neon",
+      "gemini-helium"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 13.35,
+    "endSec": 19.35,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gemini-neon",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 20.9833,
+    "endSec": 26.9833,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 HY 4，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-neon",
+      "hy-4"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 26.75,
+    "endSec": 32.75,
+    "category": "折射穿墙击杀",
+    "summary": "GLM 5.4 击毁 MiniMax M4，弹丸反弹 1 次",
+    "botIds": [
+      "glm-5-4",
+      "minimax-m4"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 1,
+    "startSec": 26.75,
+    "endSec": 32.75,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 MiniMax M4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "glm-5-4",
+      "minimax-m4"
+    ],
+    "replay": "verification/replays/match-01.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 2,
+    "startSec": 6,
+    "endSec": 12,
+    "category": "宿敌恩怨",
+    "summary": "GPT-6.3 Astra 击毁 DeepSeek V4.1 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "gpt-6-3-astra",
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 2,
+    "startSec": 13.7,
+    "endSec": 19.7,
+    "category": "宿敌恩怨",
+    "summary": "MiniMax M4 击毁 GPT-6.2 Sol，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "minimax-m4",
+      "gpt-6-2-sol"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 2,
+    "startSec": 18.05,
+    "endSec": 24.05,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 GPT-6.3 Astra，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "gpt-6-3-astra"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 2,
+    "startSec": 27.5667,
+    "endSec": 33.5667,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 GLM 5.4，双方本季累计互相击毁 8 次",
+    "botIds": [
+      "gemini-neon",
+      "glm-5-4"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 2,
+    "startSec": 36.2667,
+    "endSec": 42.2667,
+    "category": "折射穿墙击杀",
+    "summary": "Kimi K3.2 Flash 击毁 MiniMax M4，弹丸反弹 1 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "minimax-m4"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 2,
+    "startSec": 36.2667,
+    "endSec": 42.2667,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.2 Flash 击毁 MiniMax M4，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "minimax-m4"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 2,
+    "startSec": 43.4333,
+    "endSec": 49.4333,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 Kimi K3.1 Pro，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "qwen-4-max",
+      "kimi-k3-1-pro"
+    ],
+    "replay": "verification/replays/match-02.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 3,
+    "startSec": 1.7333,
+    "endSec": 7.7333,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 HY 4 Flash，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "hy-4-flash"
+    ],
+    "replay": "verification/replays/match-03.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 3,
+    "startSec": 2.3167,
+    "endSec": 8.3167,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "verification/replays/match-03.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 3,
+    "startSec": 5.0333,
+    "endSec": 11.0333,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 GPT-6.3 Astra，双方本季累计互相击毁 7 次",
+    "botIds": [
+      "qwen-4-max",
+      "gpt-6-3-astra"
+    ],
+    "replay": "verification/replays/match-03.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 3,
+    "startSec": 7.7667,
+    "endSec": 13.7667,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 HY 4，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "hy-4"
+    ],
+    "replay": "verification/replays/match-03.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 3,
+    "startSec": 8.9,
+    "endSec": 14.9,
+    "category": "宿敌恩怨",
+    "summary": "GLM 5.4 击毁 Qwen 4 Max，双方本季累计互相击毁 2 次",
+    "botIds": [
+      "glm-5-4",
+      "qwen-4-max"
+    ],
+    "replay": "verification/replays/match-03.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 3,
+    "startSec": 12.4333,
+    "endSec": 18.4333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Helium 击毁 GPT-6.2 Sol，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "gemini-helium",
+      "gpt-6-2-sol"
+    ],
+    "replay": "verification/replays/match-03.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 3,
+    "startSec": 13.8333,
+    "endSec": 19.8333,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 Gemini Helium，双方本季累计互相击毁 7 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "gemini-helium"
+    ],
+    "replay": "verification/replays/match-03.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 3,
+    "startSec": 19.4,
+    "endSec": 25.4,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 MiniMax M4，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "gemini-neon",
+      "minimax-m4"
+    ],
+    "replay": "verification/replays/match-03.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 0.7667,
+    "endSec": 6.7667,
+    "category": "宿敌恩怨",
+    "summary": "Qwen 4 Max 击毁 HY 4，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "qwen-4-max",
+      "hy-4"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 6.0667,
+    "endSec": 12.0667,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 HY 4 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "hy-4-flash"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 7.55,
+    "endSec": 13.55,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.2 Flash 击毁 GPT-6.3 Astra，双方本季累计互相击毁 5 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "gpt-6-3-astra"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 8.65,
+    "endSec": 14.65,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 GPT-6.2 Sol，双方本季累计互相击毁 6 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "gpt-6-2-sol"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 9.8333,
+    "endSec": 15.8333,
+    "category": "宿敌恩怨",
+    "summary": "Gemini Neon 击毁 Qwen 4 Max，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "gemini-neon",
+      "qwen-4-max"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 15.2667,
+    "endSec": 21.2667,
+    "category": "宿敌恩怨",
+    "summary": "DeepSeek V4.1 Flash 击毁 GLM 5.4，双方本季累计互相击毁 4 次",
+    "botIds": [
+      "deepseek-v4-1-flash",
+      "glm-5-4"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 15.9667,
+    "endSec": 21.9667,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.2 Flash 击毁 MiniMax M4，双方本季累计互相击毁 7 次",
+    "botIds": [
+      "kimi-k3-2-flash",
+      "minimax-m4"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 17.35,
+    "endSec": 23.35,
+    "category": "宿敌恩怨",
+    "summary": "Kimi K3.1 Pro 击毁 Kimi K3.2 Flash，双方本季累计互相击毁 3 次",
+    "botIds": [
+      "kimi-k3-1-pro",
+      "kimi-k3-2-flash"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "verification/telemetry.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 30.4,
+    "endSec": 34.4,
+    "category": "排名飙升拐点",
+    "summary": "Kimi K3.1 Pro 从上轮第 8 名升至本轮第 2 名",
+    "botIds": [
+      "kimi-k3-1-pro"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 30.4,
+    "endSec": 34.4,
+    "category": "排名飙升拐点",
+    "summary": "DeepSeek V4.1 Flash 从上轮第 5 名升至本轮第 3 名",
+    "botIds": [
+      "deepseek-v4-1-flash"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 30.4,
+    "endSec": 34.4,
+    "category": "排名飙升拐点",
+    "summary": "HY 4 从上轮第 12 名升至本轮第 10 名",
+    "botIds": [
+      "hy-4"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "season.json"
+  },
+  {
+    "round": 6,
+    "matchIndex": 4,
+    "startSec": 30.4,
+    "endSec": 34.4,
+    "category": "排名飙升拐点",
+    "summary": "Qwen 4 Max 从上轮第 11 名升至本轮第 6 名",
+    "botIds": [
+      "qwen-4-max"
+    ],
+    "replay": "verification/replays/match-04.json",
+    "source": "season.json"
+  }
+]

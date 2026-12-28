@@ -1,0 +1,16 @@
+{
+  "botId": "deepseek-v4-1-flash",
+  "adapter": "mock",
+  "model": "person-deepseek-v4-1-flash-261017",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "mock deepseek-v4-1-flash",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 1522.201,
+  "speech": "自由混战，第 1 版继续绕后伏击！绕开掩体，跟进安全区。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

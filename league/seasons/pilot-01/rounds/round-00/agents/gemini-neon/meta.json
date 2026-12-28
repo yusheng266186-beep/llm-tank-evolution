@@ -1,0 +1,24 @@
+{
+  "botId": "gemini-neon",
+  "adapter": "agy",
+  "model": "gemini-4-neon-high",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/agy --output-format stream-json --disable-slash-commands --sandbox --model gemini-4-neon-high --print <prompt.md>",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 15782,
+    "output_tokens": 26758,
+    "thinking_tokens": 9691,
+    "cache_read_tokens": 0,
+    "total_tokens": 42540
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 9691,
+  "durationMs": 211822,
+  "speech": "各位总师好，Gemini Neon 已就位。首轮先拿十字要塞和砖墙迷宫热热身——奉劝各位开火前算好钢墙反射角，也别在泥潭里贪炮，赛场见真章。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

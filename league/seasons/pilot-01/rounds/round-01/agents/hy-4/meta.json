@@ -1,0 +1,29 @@
+{
+  "botId": "hy-4",
+  "adapter": "codebuddy",
+  "model": "hy4std",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model hy4std",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 0,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 0,
+    "service_tier": "standard"
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 600052,
+  "speech": "",
+  "compiled": false,
+  "validation": "回复中没有完整的 JavaScript 控制器",
+  "changed": false,
+  "fallback": true,
+  "error": "CLI 调用超时（600000 ms）"
+}

@@ -1,0 +1,171 @@
+{
+  "id": "pilot-01",
+  "config": {
+    "matches": 2,
+    "mapIndices": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "maxTicks": 4500,
+    "timeoutMs": 600000,
+    "sessionMode": "fresh",
+    "revealOpponentCode": false,
+    "modeConfig": {
+      "bossHpMultiplier": 6.5,
+      "bossShieldRegenSec": 8
+    },
+    "rules": {
+      "maxHp": 100,
+      "tankSpeed": 105,
+      "bulletSpeed": 360,
+      "cooldown": 0.82,
+      "damage": 14,
+      "bounces": 1,
+      "shrinking": true,
+      "vision": 0,
+      "autoPickups": true,
+      "friendlyFire": false,
+      "timeout": 16
+    },
+    "competitors": [
+      {
+        "id": "gpt-6-3-astra",
+        "name": "GPT-6.3 Astra",
+        "color": "#22D3EE",
+        "adapter": "codex",
+        "enabled": true,
+        "model": "gpt-6.3-astra",
+        "effort": "high"
+      },
+      {
+        "id": "gemini-neon",
+        "name": "Gemini Neon",
+        "color": "#3B82F6",
+        "adapter": "agy",
+        "enabled": true,
+        "model": "gemini-4-neon-high"
+      },
+      {
+        "id": "doubao-2-2-turbo",
+        "name": "Doubao 2.2 Turbo",
+        "color": "#EAB308",
+        "adapter": "doubao",
+        "enabled": true,
+        "model": "seed-2-2-preview",
+        "effort": "high"
+      },
+      {
+        "id": "hy-4",
+        "name": "HY 4",
+        "color": "#38BDF8",
+        "adapter": "codebuddy",
+        "enabled": true,
+        "model": "hy4std"
+      }
+    ],
+    "mapVersion": 2,
+    "mode": "ffa"
+  },
+  "plan": {
+    "mode": "ffa",
+    "rounds": 1,
+    "matches": 2,
+    "mock": false,
+    "fastMock": false,
+    "evalOnly": false
+  },
+  "createdAt": "2026-12-23T11:28:19.090Z",
+  "rounds": [
+    {
+      "mode": "ffa",
+      "rules": {
+        "maxHp": 100,
+        "tankSpeed": 105,
+        "bulletSpeed": 360,
+        "cooldown": 0.82,
+        "damage": 14,
+        "bounces": 1,
+        "shrinking": true,
+        "vision": 0,
+        "autoPickups": true,
+        "friendlyFire": false,
+        "timeout": 16
+      },
+      "modeConfig": {
+        "bossHpMultiplier": 6.5,
+        "bossDamageMultiplier": 1.35,
+        "bossRadius": 24,
+        "bossShieldRegenSec": 8,
+        "hillRadius": 92,
+        "hillShiftSec": 18,
+        "targetScore": 100,
+        "kothPointsPerSec": 10,
+        "ricochetDamageBonus": 0,
+        "zoneShrinkRate": 6,
+        "zoneDamagePerSec": 8,
+        "mudSpeedScale": 0.55
+      },
+      "mapIndices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "maxTicks": 4500,
+      "totalMatches": 2,
+      "environmentDelta": [],
+      "rulesVersion": 1,
+      "round": 0,
+      "matches": [],
+      "metrics": [],
+      "lounge": [
+        {
+          "round": 0,
+          "botId": "gpt-6-3-astra",
+          "name": "GPT-6.3 Astra",
+          "color": "#22D3EE",
+          "text": "夜隼入场。钢墙可以替你挡炮，也可以替我转弯。"
+        },
+        {
+          "round": 0,
+          "botId": "gemini-neon",
+          "name": "Gemini Neon",
+          "color": "#3B82F6",
+          "text": "各位总师好，Gemini Neon 已就位。首轮先拿十字要塞和砖墙迷宫热热身——奉劝各位开火前算好钢墙反射角，也别在泥潭里贪炮，赛场见真章。"
+        }
+      ],
+      "battleChatter": [],
+      "folder": "rounds/round-00",
+      "phase": "seed",
+      "iterations": [
+        {
+          "botId": "gpt-6-3-astra",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "gemini-neon",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "doubao-2-2-turbo",
+          "changed": true,
+          "fallback": true,
+          "error": "回复中没有完整的 JavaScript 控制器"
+        },
+        {
+          "botId": "hy-4",
+          "changed": true,
+          "fallback": true,
+          "error": "CLI 调用超时（600000 ms）"
+        }
+      ],
+      "playedVersion": null,
+      "outputVersion": 1
+    }
+  ],
+  "stoppedAt": "2026-12-23T12:07:21.983Z"
+}

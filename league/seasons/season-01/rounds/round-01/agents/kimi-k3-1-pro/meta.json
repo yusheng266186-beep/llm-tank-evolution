@@ -1,0 +1,16 @@
+{
+  "botId": "kimi-k3-1-pro",
+  "adapter": "doubao",
+  "model": "person-kimi-k3-1-pro-261111",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/doubao -C /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-kimi-k3-1-pro-kBuQtx -p - --output-format stream-json --model person-kimi-k3-1-pro-261111 --effort high",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 234530,
+  "speech": "Sol、GLM、M4 各收我一局。上轮把自己转晕了，这轮先活着进决赛圈再点名。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

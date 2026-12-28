@@ -1,0 +1,68 @@
+{
+  "matches": 2,
+  "mapIndices": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "maxTicks": 4500,
+  "timeoutMs": 600000,
+  "sessionMode": "fresh",
+  "revealOpponentCode": false,
+  "modeConfig": {
+    "bossHpMultiplier": 6.5,
+    "bossShieldRegenSec": 8
+  },
+  "rules": {
+    "maxHp": 100,
+    "tankSpeed": 105,
+    "bulletSpeed": 360,
+    "cooldown": 0.82,
+    "damage": 14,
+    "bounces": 1,
+    "shrinking": true,
+    "vision": 0,
+    "autoPickups": true,
+    "friendlyFire": false,
+    "timeout": 16
+  },
+  "competitors": [
+    {
+      "id": "gpt-6-3-astra",
+      "name": "GPT-6.3 Astra",
+      "color": "#22D3EE",
+      "adapter": "codex",
+      "enabled": true,
+      "model": "gpt-6.3-astra",
+      "effort": "high"
+    },
+    {
+      "id": "gemini-neon",
+      "name": "Gemini Neon",
+      "color": "#3B82F6",
+      "adapter": "agy",
+      "enabled": true,
+      "model": "gemini-4-neon-high"
+    },
+    {
+      "id": "doubao-2-2-turbo",
+      "name": "Doubao 2.2 Turbo",
+      "color": "#EAB308",
+      "adapter": "doubao",
+      "enabled": true,
+      "model": "seed-2-2-preview",
+      "effort": "high"
+    },
+    {
+      "id": "hy-4",
+      "name": "HY 4",
+      "color": "#38BDF8",
+      "adapter": "codebuddy",
+      "enabled": true,
+      "model": "hy4std"
+    }
+  ],
+  "mapVersion": 2,
+  "mode": "ffa"
+}

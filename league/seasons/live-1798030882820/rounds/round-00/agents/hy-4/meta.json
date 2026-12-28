@@ -1,0 +1,16 @@
+{
+  "botId": "hy-4",
+  "adapter": "mock",
+  "model": "hy4std",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "import",
+  "commandLine": "本地导入",
+  "exitCode": 0,
+  "thinkingSource": "none",
+  "durationMs": 0,
+  "speech": "",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

@@ -1,0 +1,14 @@
+{
+  "botId": "doubao",
+  "adapter": "mock",
+  "model": "seed-2-2-preview",
+  "round": 3,
+  "outputVersion": 4,
+  "source": "adapter",
+  "exitCode": 0,
+  "commandLine": "mock doubao",
+  "durationMs": 0.023,
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

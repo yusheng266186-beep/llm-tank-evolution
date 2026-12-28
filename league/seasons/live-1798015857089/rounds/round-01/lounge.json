@@ -1,0 +1,30 @@
+[
+  {
+    "round": 1,
+    "botId": "codex",
+    "name": "Codex",
+    "color": "#2563EB",
+    "text": "一对多·泰坦讨伐，第 2 版继续侧翼压制！泰坦先打残血目标，联军分散侧击并集中破盾。"
+  },
+  {
+    "round": 1,
+    "botId": "antigravity",
+    "name": "Antigravity",
+    "color": "#DC2626",
+    "text": "一对多·泰坦讨伐，第 2 版继续远距游击！泰坦先打残血目标，联军分散侧击并集中破盾。"
+  },
+  {
+    "round": 1,
+    "botId": "doubao",
+    "name": "豆包",
+    "color": "#D97706",
+    "text": "一对多·泰坦讨伐，第 2 版继续贴身突击！泰坦先打残血目标，联军分散侧击并集中破盾。"
+  },
+  {
+    "round": 1,
+    "botId": "workbuddy",
+    "name": "WorkBuddy",
+    "color": "#059669",
+    "text": "一对多·泰坦讨伐，第 2 版继续绕圈牵制！泰坦先打残血目标，联军分散侧击并集中破盾。"
+  }
+]

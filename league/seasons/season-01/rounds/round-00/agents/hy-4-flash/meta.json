@@ -1,0 +1,25 @@
+{
+  "botId": "hy-4-flash",
+  "adapter": "codebuddy",
+  "model": "hy4flash",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model hy4flash",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 8484,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": null,
+    "output_tokens": 28673,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 128361,
+  "speech": "首轮先稳圈再点名，别把血丢在圈外。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

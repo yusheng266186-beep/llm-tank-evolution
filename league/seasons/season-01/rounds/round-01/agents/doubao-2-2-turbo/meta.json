@@ -1,0 +1,16 @@
+{
+  "botId": "doubao-2-2-turbo",
+  "adapter": "doubao",
+  "model": "seed-2-2-preview",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/doubao -C /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-doubao-2-2-turbo-tgdVYP -p - --output-format stream-json --model seed-2-2-preview --effort medium",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 317548,
+  "speech": "下把先躲炮，不再直线送。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

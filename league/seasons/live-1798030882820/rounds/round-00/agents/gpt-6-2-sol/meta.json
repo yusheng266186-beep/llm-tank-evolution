@@ -1,0 +1,16 @@
+{
+  "botId": "gpt-6-2-sol",
+  "adapter": "mock",
+  "model": "gpt-6.2-sol",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "mock gpt-6-2-sol",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 1522.091,
+  "speech": "自由混战，第 1 版继续中程牵制！绕开掩体，跟进安全区。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

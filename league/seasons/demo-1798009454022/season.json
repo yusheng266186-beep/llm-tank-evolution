@@ -1,0 +1,1395 @@
+{
+  "id": "demo-1798009454022",
+  "config": {
+    "matches": 4,
+    "mapIndices": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "maxTicks": 4500,
+    "timeoutMs": 600000,
+    "sessionMode": "fresh",
+    "revealOpponentCode": false,
+    "rules": {
+      "maxHp": 100,
+      "tankSpeed": 105,
+      "bulletSpeed": 360,
+      "cooldown": 0.82,
+      "damage": 14,
+      "bounces": 1,
+      "shrinking": true,
+      "vision": 0,
+      "autoPickups": true,
+      "friendlyFire": false,
+      "timeout": 16
+    },
+    "competitors": [
+      {
+        "id": "codex",
+        "name": "Codex",
+        "color": "#2563EB",
+        "adapter": "mock",
+        "enabled": true,
+        "model": "gpt-6.3-astra",
+        "effort": "high"
+      },
+      {
+        "id": "antigravity",
+        "name": "Antigravity",
+        "color": "#DC2626",
+        "adapter": "mock",
+        "enabled": true,
+        "model": "gemini-4-neon-high"
+      },
+      {
+        "id": "doubao",
+        "name": "豆包",
+        "color": "#D97706",
+        "adapter": "mock",
+        "enabled": true,
+        "model": "seed-2-2-preview",
+        "effort": "high"
+      },
+      {
+        "id": "workbuddy",
+        "name": "WorkBuddy",
+        "color": "#059669",
+        "adapter": "mock",
+        "enabled": true,
+        "model": "hy4std"
+      }
+    ]
+  },
+  "createdAt": "2026-12-23T07:04:14.024Z",
+  "rounds": [
+    {
+      "round": 0,
+      "folder": "rounds/round-00",
+      "phase": "seed",
+      "iterations": [
+        {
+          "botId": "codex",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "antigravity",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "doubao",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "workbuddy",
+          "changed": true,
+          "fallback": false
+        }
+      ],
+      "metrics": [],
+      "matches": [],
+      "playedVersion": null,
+      "outputVersion": 1
+    },
+    {
+      "round": 1,
+      "folder": "rounds/round-01",
+      "phase": "evolution",
+      "iterations": [
+        {
+          "botId": "codex",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "antigravity",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "doubao",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "workbuddy",
+          "changed": true,
+          "fallback": false
+        }
+      ],
+      "metrics": [
+        {
+          "botId": "antigravity",
+          "rank": 1,
+          "wins": 2,
+          "points": 14,
+          "kills": 4,
+          "deaths": 2,
+          "avgSurvivalSec": 11.16,
+          "shotsFired": 54,
+          "shotsHit": 34,
+          "hitRate": 0.6296,
+          "damageDealt": 414,
+          "damageTaken": 368,
+          "bricksBroken": 0,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.0284,
+          "blockedShotRatio": 0.1111,
+          "mudRatio": 0,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 76.34,
+          "avgEngagementDistance": 226.98,
+          "avgMs": 0.00573,
+          "maxMs": 0.228,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "远距游击，第 1 版！"
+          ]
+        },
+        {
+          "botId": "codex",
+          "rank": 2,
+          "wins": 1,
+          "points": 12,
+          "kills": 4,
+          "deaths": 3,
+          "avgSurvivalSec": 11.16,
+          "shotsFired": 59,
+          "shotsHit": 30,
+          "hitRate": 0.5085,
+          "damageDealt": 372,
+          "damageTaken": 398,
+          "bricksBroken": 3,
+          "pickups": {
+            "heal": 0,
+            "rapid": 1,
+            "shield": 1
+          },
+          "stuckRatio": 0.0093,
+          "blockedShotRatio": 0.0678,
+          "mudRatio": 0.0847,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 88.6,
+          "avgEngagementDistance": 223.51,
+          "avgMs": 0.00498,
+          "maxMs": 0.2876,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "侧翼压制，第 1 版！"
+          ]
+        },
+        {
+          "botId": "doubao",
+          "rank": 3,
+          "wins": 1,
+          "points": 10,
+          "kills": 2,
+          "deaths": 3,
+          "avgSurvivalSec": 11.05,
+          "shotsFired": 54,
+          "shotsHit": 28,
+          "hitRate": 0.5185,
+          "damageDealt": 368,
+          "damageTaken": 398,
+          "bricksBroken": 4,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 1
+          },
+          "stuckRatio": 0.0618,
+          "blockedShotRatio": 0.1111,
+          "mudRatio": 0.0358,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 84.84,
+          "avgEngagementDistance": 233.81,
+          "avgMs": 0.00555,
+          "maxMs": 0.3213,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "贴身突击，第 1 版！"
+          ]
+        },
+        {
+          "botId": "workbuddy",
+          "rank": 4,
+          "wins": 0,
+          "points": 4,
+          "kills": 2,
+          "deaths": 4,
+          "avgSurvivalSec": 9.61,
+          "shotsFired": 47,
+          "shotsHit": 32,
+          "hitRate": 0.6809,
+          "damageDealt": 410,
+          "damageTaken": 400,
+          "bricksBroken": 1,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.0637,
+          "blockedShotRatio": 0.0638,
+          "mudRatio": 0.0572,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 70.41,
+          "avgEngagementDistance": 210.6,
+          "avgMs": 0.00536,
+          "maxMs": 0.2547,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "绕圈牵制，第 1 版！"
+          ]
+        }
+      ],
+      "matches": [
+        {
+          "matchIndex": 1,
+          "mapIndex": 0,
+          "mapName": "十字要塞",
+          "durationTicks": 952,
+          "winnerBotId": "antigravity",
+          "standings": [
+            {
+              "botId": "antigravity",
+              "rank": 1,
+              "points": 6,
+              "kills": 2,
+              "hp": 16,
+              "survivalTicks": 952
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 952
+            },
+            {
+              "botId": "codex",
+              "rank": 3,
+              "points": 1,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 694
+            },
+            {
+              "botId": "doubao",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 581
+            }
+          ]
+        },
+        {
+          "matchIndex": 2,
+          "mapIndex": 1,
+          "mapName": "砖墙迷宫",
+          "durationTicks": 546,
+          "winnerBotId": "doubao",
+          "standings": [
+            {
+              "botId": "doubao",
+              "rank": 1,
+              "points": 5,
+              "kills": 1,
+              "hp": 2,
+              "survivalTicks": 546
+            },
+            {
+              "botId": "codex",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 546
+            },
+            {
+              "botId": "antigravity",
+              "rank": 3,
+              "points": 2,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 544
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 484
+            }
+          ]
+        },
+        {
+          "matchIndex": 3,
+          "mapIndex": 2,
+          "mapName": "空旷狙击场",
+          "durationTicks": 531,
+          "winnerBotId": "antigravity",
+          "standings": [
+            {
+              "botId": "antigravity",
+              "rank": 1,
+              "points": 5,
+              "kills": 1,
+              "hp": 16,
+              "survivalTicks": 531
+            },
+            {
+              "botId": "doubao",
+              "rank": 2,
+              "points": 2,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 531
+            },
+            {
+              "botId": "codex",
+              "rank": 3,
+              "points": 2,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 445
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 4,
+              "points": 1,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 438
+            }
+          ]
+        },
+        {
+          "matchIndex": 4,
+          "mapIndex": 3,
+          "mapName": "四象限据点",
+          "durationTicks": 994,
+          "winnerBotId": "codex",
+          "standings": [
+            {
+              "botId": "codex",
+              "rank": 1,
+              "points": 6,
+              "kills": 2,
+              "hp": 2,
+              "survivalTicks": 994
+            },
+            {
+              "botId": "doubao",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 994
+            },
+            {
+              "botId": "antigravity",
+              "rank": 3,
+              "points": 1,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 652
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 433
+            }
+          ]
+        }
+      ],
+      "playedVersion": 1,
+      "outputVersion": 2
+    },
+    {
+      "round": 2,
+      "folder": "rounds/round-02",
+      "phase": "evolution",
+      "iterations": [
+        {
+          "botId": "codex",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "antigravity",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "doubao",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "workbuddy",
+          "changed": true,
+          "fallback": false
+        }
+      ],
+      "metrics": [
+        {
+          "botId": "codex",
+          "rank": 1,
+          "wins": 2,
+          "points": 14,
+          "kills": 4,
+          "deaths": 2,
+          "avgSurvivalSec": 21.03,
+          "shotsFired": 46,
+          "shotsHit": 26,
+          "hitRate": 0.5652,
+          "damageDealt": 316,
+          "damageTaken": 312,
+          "bricksBroken": 2,
+          "pickups": {
+            "heal": 1,
+            "rapid": 1,
+            "shield": 0
+          },
+          "stuckRatio": 0.0006,
+          "blockedShotRatio": 0,
+          "mudRatio": 0.0085,
+          "zoneDamageTaken": 100,
+          "avgSpeed": 102.35,
+          "avgEngagementDistance": 281.71,
+          "avgMs": 0.0105,
+          "maxMs": 0.3249,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "侧翼压制，第 2 版！"
+          ]
+        },
+        {
+          "botId": "antigravity",
+          "rank": 2,
+          "wins": 2,
+          "points": 14,
+          "kills": 2,
+          "deaths": 2,
+          "avgSurvivalSec": 21.93,
+          "shotsFired": 47,
+          "shotsHit": 22,
+          "hitRate": 0.4681,
+          "damageDealt": 270,
+          "damageTaken": 370,
+          "bricksBroken": 4,
+          "pickups": {
+            "heal": 1,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.0002,
+          "blockedShotRatio": 0,
+          "mudRatio": 0.0146,
+          "zoneDamageTaken": 86,
+          "avgSpeed": 98.55,
+          "avgEngagementDistance": 240.6,
+          "avgMs": 0.01143,
+          "maxMs": 0.3673,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "远距游击，第 2 版！"
+          ]
+        },
+        {
+          "botId": "doubao",
+          "rank": 3,
+          "wins": 0,
+          "points": 7,
+          "kills": 2,
+          "deaths": 4,
+          "avgSurvivalSec": 20.59,
+          "shotsFired": 46,
+          "shotsHit": 22,
+          "hitRate": 0.4783,
+          "damageDealt": 284,
+          "damageTaken": 400,
+          "bricksBroken": 2,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 1
+          },
+          "stuckRatio": 0,
+          "blockedShotRatio": 0.0217,
+          "mudRatio": 0.0235,
+          "zoneDamageTaken": 100,
+          "avgSpeed": 102.19,
+          "avgEngagementDistance": 266.57,
+          "avgMs": 0.01203,
+          "maxMs": 0.4115,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "贴身突击，第 2 版！"
+          ]
+        },
+        {
+          "botId": "workbuddy",
+          "rank": 4,
+          "wins": 0,
+          "points": 2,
+          "kills": 1,
+          "deaths": 4,
+          "avgSurvivalSec": 16.89,
+          "shotsFired": 35,
+          "shotsHit": 17,
+          "hitRate": 0.4857,
+          "damageDealt": 226,
+          "damageTaken": 400,
+          "bricksBroken": 2,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.0353,
+          "blockedShotRatio": 0,
+          "mudRatio": 0.0158,
+          "zoneDamageTaken": 100,
+          "avgSpeed": 95.66,
+          "avgEngagementDistance": 228.44,
+          "avgMs": 0.01297,
+          "maxMs": 0.3438,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "绕圈牵制，第 2 版！"
+          ]
+        }
+      ],
+      "matches": [
+        {
+          "matchIndex": 1,
+          "mapIndex": 0,
+          "mapName": "十字要塞",
+          "durationTicks": 790,
+          "winnerBotId": "antigravity",
+          "standings": [
+            {
+              "botId": "antigravity",
+              "rank": 1,
+              "points": 5,
+              "kills": 1,
+              "hp": 56,
+              "survivalTicks": 790
+            },
+            {
+              "botId": "doubao",
+              "rank": 2,
+              "points": 2,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 790
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 3,
+              "points": 2,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 577
+            },
+            {
+              "botId": "codex",
+              "rank": 4,
+              "points": 1,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 575
+            }
+          ]
+        },
+        {
+          "matchIndex": 2,
+          "mapIndex": 1,
+          "mapName": "砖墙迷宫",
+          "durationTicks": 2924,
+          "winnerBotId": "antigravity",
+          "standings": [
+            {
+              "botId": "antigravity",
+              "rank": 1,
+              "points": 4,
+              "kills": 0,
+              "hp": 14,
+              "survivalTicks": 2924
+            },
+            {
+              "botId": "codex",
+              "rank": 2,
+              "points": 2,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 2924
+            },
+            {
+              "botId": "doubao",
+              "rank": 3,
+              "points": 1,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 2889
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 2685
+            }
+          ]
+        },
+        {
+          "matchIndex": 3,
+          "mapIndex": 2,
+          "mapName": "空旷狙击场",
+          "durationTicks": 531,
+          "winnerBotId": "codex",
+          "standings": [
+            {
+              "botId": "codex",
+              "rank": 1,
+              "points": 5,
+              "kills": 1,
+              "hp": 58,
+              "survivalTicks": 531
+            },
+            {
+              "botId": "antigravity",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 531
+            },
+            {
+              "botId": "doubao",
+              "rank": 3,
+              "points": 2,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 530
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 366
+            }
+          ]
+        },
+        {
+          "matchIndex": 4,
+          "mapIndex": 3,
+          "mapName": "四象限据点",
+          "durationTicks": 1018,
+          "winnerBotId": "codex",
+          "standings": [
+            {
+              "botId": "codex",
+              "rank": 1,
+              "points": 6,
+              "kills": 2,
+              "hp": 70,
+              "survivalTicks": 1018
+            },
+            {
+              "botId": "antigravity",
+              "rank": 2,
+              "points": 2,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 1018
+            },
+            {
+              "botId": "doubao",
+              "rank": 3,
+              "points": 2,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 732
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 426
+            }
+          ]
+        }
+      ],
+      "playedVersion": 2,
+      "outputVersion": 3
+    },
+    {
+      "round": 3,
+      "folder": "rounds/round-03",
+      "phase": "evolution",
+      "iterations": [
+        {
+          "botId": "codex",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "antigravity",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "doubao",
+          "changed": true,
+          "fallback": false
+        },
+        {
+          "botId": "workbuddy",
+          "changed": true,
+          "fallback": false
+        }
+      ],
+      "metrics": [
+        {
+          "botId": "workbuddy",
+          "rank": 1,
+          "wins": 3,
+          "points": 19,
+          "kills": 6,
+          "deaths": 1,
+          "avgSurvivalSec": 40.92,
+          "shotsFired": 140,
+          "shotsHit": 34,
+          "hitRate": 0.2429,
+          "damageDealt": 414,
+          "damageTaken": 352,
+          "bricksBroken": 6,
+          "pickups": {
+            "heal": 3,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.0014,
+          "blockedShotRatio": 0.0429,
+          "mudRatio": 0.0938,
+          "zoneDamageTaken": 100,
+          "avgSpeed": 96.96,
+          "avgEngagementDistance": 302.89,
+          "avgMs": 0.01239,
+          "maxMs": 0.4283,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "绕圈牵制，第 3 版！"
+          ]
+        },
+        {
+          "botId": "codex",
+          "rank": 2,
+          "wins": 1,
+          "points": 8,
+          "kills": 1,
+          "deaths": 3,
+          "avgSurvivalSec": 26.34,
+          "shotsFired": 119,
+          "shotsHit": 27,
+          "hitRate": 0.2269,
+          "damageDealt": 366,
+          "damageTaken": 356,
+          "bricksBroken": 12,
+          "pickups": {
+            "heal": 0,
+            "rapid": 1,
+            "shield": 2
+          },
+          "stuckRatio": 0.0002,
+          "blockedShotRatio": 0.0084,
+          "mudRatio": 0.025,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 100.38,
+          "avgEngagementDistance": 401.92,
+          "avgMs": 0.01223,
+          "maxMs": 0.3835,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "侧翼压制，第 3 版！"
+          ]
+        },
+        {
+          "botId": "antigravity",
+          "rank": 3,
+          "wins": 0,
+          "points": 6,
+          "kills": 2,
+          "deaths": 4,
+          "avgSurvivalSec": 31.1,
+          "shotsFired": 128,
+          "shotsHit": 28,
+          "hitRate": 0.2188,
+          "damageDealt": 340,
+          "damageTaken": 440,
+          "bricksBroken": 14,
+          "pickups": {
+            "heal": 1,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0,
+          "blockedShotRatio": 0.0313,
+          "mudRatio": 0.0186,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 94.04,
+          "avgEngagementDistance": 273.83,
+          "avgMs": 0.01346,
+          "maxMs": 0.6394,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "远距游击，第 3 版！"
+          ]
+        },
+        {
+          "botId": "doubao",
+          "rank": 4,
+          "wins": 0,
+          "points": 5,
+          "kills": 1,
+          "deaths": 4,
+          "avgSurvivalSec": 26.32,
+          "shotsFired": 60,
+          "shotsHit": 20,
+          "hitRate": 0.3333,
+          "damageDealt": 268,
+          "damageTaken": 440,
+          "bricksBroken": 4,
+          "pickups": {
+            "heal": 1,
+            "rapid": 1,
+            "shield": 1
+          },
+          "stuckRatio": 0.0019,
+          "blockedShotRatio": 0.0333,
+          "mudRatio": 0.0184,
+          "zoneDamageTaken": 100,
+          "avgSpeed": 103.1,
+          "avgEngagementDistance": 289.91,
+          "avgMs": 0.01208,
+          "maxMs": 0.9218,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "贴身突击，第 3 版！"
+          ]
+        }
+      ],
+      "matches": [
+        {
+          "matchIndex": 1,
+          "mapIndex": 0,
+          "mapName": "十字要塞",
+          "durationTicks": 1605,
+          "winnerBotId": "workbuddy",
+          "standings": [
+            {
+              "botId": "workbuddy",
+              "rank": 1,
+              "points": 6,
+              "kills": 2,
+              "hp": 70,
+              "survivalTicks": 1605
+            },
+            {
+              "botId": "doubao",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 1605
+            },
+            {
+              "botId": "codex",
+              "rank": 3,
+              "points": 1,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 1036
+            },
+            {
+              "botId": "antigravity",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 642
+            }
+          ]
+        },
+        {
+          "matchIndex": 2,
+          "mapIndex": 1,
+          "mapName": "砖墙迷宫",
+          "durationTicks": 3085,
+          "winnerBotId": "codex",
+          "standings": [
+            {
+              "botId": "codex",
+              "rank": 1,
+              "points": 5,
+              "kills": 1,
+              "hp": 44,
+              "survivalTicks": 3085
+            },
+            {
+              "botId": "doubao",
+              "rank": 2,
+              "points": 2,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 3085
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 3,
+              "points": 1,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 2565
+            },
+            {
+              "botId": "antigravity",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 1172
+            }
+          ]
+        },
+        {
+          "matchIndex": 3,
+          "mapIndex": 2,
+          "mapName": "空旷狙击场",
+          "durationTicks": 2523,
+          "winnerBotId": "workbuddy",
+          "standings": [
+            {
+              "botId": "workbuddy",
+              "rank": 1,
+              "points": 6,
+              "kills": 2,
+              "hp": 42,
+              "survivalTicks": 2523
+            },
+            {
+              "botId": "antigravity",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 2523
+            },
+            {
+              "botId": "codex",
+              "rank": 3,
+              "points": 1,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 858
+            },
+            {
+              "botId": "doubao",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 529
+            }
+          ]
+        },
+        {
+          "matchIndex": 4,
+          "mapIndex": 3,
+          "mapName": "四象限据点",
+          "durationTicks": 3128,
+          "winnerBotId": "workbuddy",
+          "standings": [
+            {
+              "botId": "workbuddy",
+              "rank": 1,
+              "points": 6,
+              "kills": 2,
+              "hp": 56,
+              "survivalTicks": 3128
+            },
+            {
+              "botId": "antigravity",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 3128
+            },
+            {
+              "botId": "codex",
+              "rank": 3,
+              "points": 1,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 1343
+            },
+            {
+              "botId": "doubao",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 1099
+            }
+          ]
+        }
+      ],
+      "playedVersion": 3,
+      "outputVersion": 4
+    },
+    {
+      "round": 4,
+      "folder": "verification",
+      "phase": "verification",
+      "iterations": [],
+      "metrics": [
+        {
+          "botId": "codex",
+          "rank": 1,
+          "wins": 2,
+          "points": 14,
+          "kills": 4,
+          "deaths": 2,
+          "avgSurvivalSec": 38.13,
+          "shotsFired": 164,
+          "shotsHit": 35,
+          "hitRate": 0.2134,
+          "damageDealt": 454,
+          "damageTaken": 298,
+          "bricksBroken": 9,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 2
+          },
+          "stuckRatio": 0.0022,
+          "blockedShotRatio": 0.0427,
+          "mudRatio": 0.0799,
+          "zoneDamageTaken": 0,
+          "avgSpeed": 96.9,
+          "avgEngagementDistance": 207.17,
+          "avgMs": 0.01119,
+          "maxMs": 0.3887,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "侧翼压制，第 4 版！"
+          ]
+        },
+        {
+          "botId": "antigravity",
+          "rank": 2,
+          "wins": 1,
+          "points": 13,
+          "kills": 4,
+          "deaths": 3,
+          "avgSurvivalSec": 32.37,
+          "shotsFired": 148,
+          "shotsHit": 32,
+          "hitRate": 0.2162,
+          "damageDealt": 398,
+          "damageTaken": 426,
+          "bricksBroken": 15,
+          "pickups": {
+            "heal": 1,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0,
+          "blockedShotRatio": 0,
+          "mudRatio": 0.0019,
+          "zoneDamageTaken": 2,
+          "avgSpeed": 100.01,
+          "avgEngagementDistance": 325.17,
+          "avgMs": 0.01342,
+          "maxMs": 0.3619,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "远距游击，第 4 版！"
+          ]
+        },
+        {
+          "botId": "doubao",
+          "rank": 3,
+          "wins": 1,
+          "points": 9,
+          "kills": 2,
+          "deaths": 3,
+          "avgSurvivalSec": 32.69,
+          "shotsFired": 100,
+          "shotsHit": 32,
+          "hitRate": 0.32,
+          "damageDealt": 424,
+          "damageTaken": 449.33,
+          "bricksBroken": 9,
+          "pickups": {
+            "heal": 2,
+            "rapid": 2,
+            "shield": 0
+          },
+          "stuckRatio": 0,
+          "blockedShotRatio": 0.03,
+          "mudRatio": 0.0033,
+          "zoneDamageTaken": 69.33,
+          "avgSpeed": 104.11,
+          "avgEngagementDistance": 243.68,
+          "avgMs": 0.01059,
+          "maxMs": 0.3121,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "贴身突击，第 4 版！"
+          ]
+        },
+        {
+          "botId": "workbuddy",
+          "rank": 4,
+          "wins": 0,
+          "points": 2,
+          "kills": 0,
+          "deaths": 4,
+          "avgSurvivalSec": 21.47,
+          "shotsFired": 69,
+          "shotsHit": 10,
+          "hitRate": 0.1449,
+          "damageDealt": 126,
+          "damageTaken": 400,
+          "bricksBroken": 4,
+          "pickups": {
+            "heal": 0,
+            "rapid": 0,
+            "shield": 0
+          },
+          "stuckRatio": 0.0093,
+          "blockedShotRatio": 0,
+          "mudRatio": 0.0784,
+          "zoneDamageTaken": 100,
+          "avgSpeed": 96.17,
+          "avgEngagementDistance": 223.8,
+          "avgMs": 0.01301,
+          "maxMs": 0.3103,
+          "timeouts": 0,
+          "errors": [],
+          "say": [
+            "绕圈牵制，第 4 版！"
+          ]
+        }
+      ],
+      "matches": [
+        {
+          "matchIndex": 1,
+          "mapIndex": 0,
+          "mapName": "十字要塞",
+          "durationTicks": 3633,
+          "winnerBotId": "codex",
+          "standings": [
+            {
+              "botId": "codex",
+              "rank": 1,
+              "points": 6,
+              "kills": 2,
+              "hp": 30,
+              "survivalTicks": 3633
+            },
+            {
+              "botId": "doubao",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 3633
+            },
+            {
+              "botId": "antigravity",
+              "rank": 3,
+              "points": 1,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 977
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 950
+            }
+          ]
+        },
+        {
+          "matchIndex": 2,
+          "mapIndex": 1,
+          "mapName": "砖墙迷宫",
+          "durationTicks": 2835,
+          "winnerBotId": "doubao",
+          "standings": [
+            {
+              "botId": "doubao",
+              "rank": 1,
+              "points": 4,
+              "kills": 0,
+              "hp": 30.67,
+              "survivalTicks": 2835
+            },
+            {
+              "botId": "antigravity",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 2835
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 3,
+              "points": 1,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 2779
+            },
+            {
+              "botId": "codex",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 1560
+            }
+          ]
+        },
+        {
+          "matchIndex": 3,
+          "mapIndex": 2,
+          "mapName": "空旷狙击场",
+          "durationTicks": 1887,
+          "winnerBotId": "antigravity",
+          "standings": [
+            {
+              "botId": "antigravity",
+              "rank": 1,
+              "points": 6,
+              "kills": 2,
+              "hp": 14,
+              "survivalTicks": 1887
+            },
+            {
+              "botId": "codex",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 1887
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 3,
+              "points": 1,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 1092
+            },
+            {
+              "botId": "doubao",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 531
+            }
+          ]
+        },
+        {
+          "matchIndex": 4,
+          "mapIndex": 3,
+          "mapName": "四象限据点",
+          "durationTicks": 2070,
+          "winnerBotId": "codex",
+          "standings": [
+            {
+              "botId": "codex",
+              "rank": 1,
+              "points": 5,
+              "kills": 1,
+              "hp": 72,
+              "survivalTicks": 2070
+            },
+            {
+              "botId": "antigravity",
+              "rank": 2,
+              "points": 3,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 2070
+            },
+            {
+              "botId": "doubao",
+              "rank": 3,
+              "points": 2,
+              "kills": 1,
+              "hp": 0,
+              "survivalTicks": 847
+            },
+            {
+              "botId": "workbuddy",
+              "rank": 4,
+              "points": 0,
+              "kills": 0,
+              "hp": 0,
+              "survivalTicks": 332
+            }
+          ]
+        }
+      ],
+      "playedVersion": 4,
+      "outputVersion": null
+    }
+  ],
+  "finishedAt": "2026-12-23T07:04:16.317Z"
+}

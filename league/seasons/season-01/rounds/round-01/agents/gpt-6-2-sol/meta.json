@@ -1,0 +1,24 @@
+{
+  "botId": "gpt-6-2-sol",
+  "adapter": "codex",
+  "model": "gpt-6.2-sol",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.gemini/config/skills/codex-commander/scripts/dispatch-codex.sh -s read-only --allow-non-git -d /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-gpt-6-2-sol-UtJ3Ax -m gpt-6.2-sol -e high -f /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-gpt-6-2-sol-UtJ3Ax/prompt.md",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 44406,
+    "cached_input_tokens": 11264,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 18509,
+    "reasoning_output_tokens": 4986
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 4986,
+  "durationMs": 388102,
+  "speech": "Astra，两场决赛的账记着。下回维修包吃完，炮也得响。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

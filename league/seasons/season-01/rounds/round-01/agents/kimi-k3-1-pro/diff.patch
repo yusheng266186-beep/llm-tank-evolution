@@ -1,0 +1,678 @@
+--- a/bot.js
++++ b/bot.js
+@@ -9,24 +9,37 @@
+   const arena = state.arena || {};
+   const rules = state.rules || {};
+   const constants = state.constants || {};
++  const config = state.modeConfig || {};
++
+   const grid = arena.grid || [];
++  const durability = arena.durability || [];
+   const W = arena.width || 1120;
+   const H = arena.height || 720;
+   const T = arena.tileSize || 40;
+   const cols = arena.cols || 28;
+   const rows = arena.rows || 18;
++
+   const R = constants.tankRadius || self.radius || 18;
+   const speed = rules.tankSpeed || 105;
+   const bulletSpeed = rules.bulletSpeed || 360;
++  const turnRate = constants.chassisTurnRate || 3.8;
+   const zoneMin = constants.zoneMinRadius || 55;
+-  const shrinkRate = (state.modeConfig && state.modeConfig.zoneShrinkRate) || 6;
++  const shrinkRate = config.zoneShrinkRate !== undefined
++    ? config.zoneShrinkRate
++    : 10;
++
+   const enemies = (state.enemies || []).filter(e => e && e.hp > 0);
+   const bullets = state.bullets || [];
+   const pickups = state.pickups || [];
+-  const zone = state.zone || { active: false, x: W / 2, y: H / 2, radius: 9999 };
++  const zone = state.zone || {
++    active: false,
++    x: W / 2,
++    y: H / 2,
++    radius: 9999
++  };
+ 
+   const PI2 = Math.PI * 2;
+-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
++  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+   const hypot = Math.hypot;
+ 
+   function normAngle(a) {
+@@ -39,11 +52,22 @@
+     return normAngle(a - b);
+   }
+ 
++  function distance(a, b) {
++    return hypot(a.x - b.x, a.y - b.y);
++  }
++
+   function cellSolid(cx, cy) {
+     if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) return true;
+     const row = grid[cy];
+     if (!row) return false;
+-    return row[cx] === 1 || row[cx] === 2;
++    const tile = row[cx];
++    if (tile === 1) return true;
++    if (tile === 2) {
++      const drow = durability[cy];
++      if (drow && drow[cx] !== undefined) return drow[cx] > 0;
++      return true;
++    }
++    return false;
+   }
+ 
+   function terrainAt(x, y) {
+@@ -77,27 +101,14 @@
+     return false;
+   }
+ 
+-  function clearDriveLine(x1, y1, x2, y2, radius) {
++  function clearLine(x1, y1, x2, y2, radius) {
+     const d = hypot(x2 - x1, y2 - y1);
+-    const steps = Math.max(1, Math.ceil(d / 10));
++    const steps = Math.max(1, Math.ceil(d / 8));
+     for (let i = 1; i <= steps; i++) {
+       const q = i / steps;
+       if (blocked(x1 + (x2 - x1) * q, y1 + (y2 - y1) * q, radius)) {
+         return false;
+       }
+-    }
+-    return true;
+-  }
+-
+-  function directClear(angle, distance) {
+-    const cs = Math.cos(angle);
+-    const sn = Math.sin(angle);
+-    const mx = self.x + cs * (R + 2);
+-    const my = self.y + sn * (R + 2);
+-    const end = Math.max(0, distance - 14);
+-
+-    for (let d = 0; d <= end; d += 4) {
+-      if (blocked(mx + cs * d, my + sn * d, 2.5)) return false;
+     }
+     return true;
+   }
+@@ -108,59 +119,54 @@
+     hash = ((hash * 31) + idText.charCodeAt(i)) | 0;
+   }
+   const orbitSign = (hash & 1) ? 1 : -1;
+-  const orbitPhase = ((hash >>> 0) % 628) / 100;
++  const phase = ((hash >>> 0) % 628) / 100;
+ 
+-  function nearestEnemy() {
+-    let best = null;
+-    let bestD = Infinity;
+-    for (const e of enemies) {
+-      const d = hypot(e.x - self.x, e.y - self.y);
+-      if (d < bestD) {
+-        bestD = d;
+-        best = e;
+-      }
+-    }
+-    return best ? { enemy: best, distance: bestD } : null;
+-  }
++  const orderedEnemies = enemies.slice().sort((a, b) => {
++    return hypot(a.x - self.x, a.y - self.y) -
++           hypot(b.x - self.x, b.y - self.y);
++  });
++  const nearest = orderedEnemies.length ? orderedEnemies[0] : null;
++  const nearestDistance = nearest ? distance(self, nearest) : Infinity;
+ 
+-  const nearest = nearestEnemy();
+   const zoneDistance = hypot(self.x - zone.x, self.y - zone.y);
+-  const zoneMargin = Math.max(65, speed * 0.9);
+-  const zoneUrgent = zone.active && zoneDistance > zone.radius - zoneMargin;
++  const futureZoneRadius = zone.active
++    ? Math.max(zoneMin, zone.radius - shrinkRate * 0.9)
++    : 9999;
++  const zoneUrgent = zone.active &&
++    (zoneDistance > zone.radius - 105 ||
++     zoneDistance > futureZoneRadius - 62);
+ 
+   let goal = null;
+-  let bestPickupScore = 0;
+ 
+   if (zoneUrgent) {
+-    const offset = clamp((zone.radius - 75) * 0.16, 0, 42);
+-    goal = {
+-      x: zone.x + Math.cos(orbitPhase) * offset,
+-      y: zone.y + Math.sin(orbitPhase) * offset
+-    };
++    goal = { x: zone.x, y: zone.y };
+   } else {
++    let bestPickupScore = 0;
++
+     for (const p of pickups) {
+-      const d = hypot(p.x - self.x, p.y - self.y);
+-      if (d > 520) continue;
+-      if (zone.active && hypot(p.x - zone.x, p.y - zone.y) > zone.radius - 28) {
++      const d = distance(self, p);
++      if (d > 410) continue;
++      if (zone.active &&
++          hypot(p.x - zone.x, p.y - zone.y) > futureZoneRadius - 38) {
+         continue;
+       }
+ 
+-      let crowded = 0;
++      let crowd = 0;
+       for (const e of enemies) {
+-        if (hypot(e.x - p.x, e.y - p.y) < 155) crowded++;
++        if (distance(e, p) < 175) crowd++;
+       }
+-      if (crowded >= 2 && self.hp < 55) continue;
+ 
+       let score = 0;
+-      if (p.type === "heal" && self.hp < self.maxHp * 0.78) {
+-        score = 170 + (self.maxHp - self.hp) * 3 - d * 0.65;
+-        if (self.hp < 35) score += 180;
++      if (p.type === "heal" && self.hp < self.maxHp * 0.82) {
++        score = 230 + (self.maxHp - self.hp) * 2.2 - d * 0.75;
++        if (self.hp < 35) score += 190;
+       } else if (p.type === "shield" && !self.shield) {
+-        score = 150 - d * 0.55;
++        score = 165 - d * 0.58;
+       } else if (p.type === "rapid" && !self.rapid) {
+-        score = 110 - d * 0.5;
++        score = 112 - d * 0.48;
+       }
+ 
++      score -= crowd * (self.hp < 55 ? 85 : 45);
+       if (score > bestPickupScore) {
+         bestPickupScore = score;
+         goal = { x: p.x, y: p.y };
+@@ -169,30 +175,48 @@
+   }
+ 
+   if (!goal && nearest) {
+-    const e = nearest.enemy;
+-    const d = Math.max(1, nearest.distance);
++    const d = Math.max(1, nearestDistance);
+ 
+-    if (d > 340) {
++    if (d > 290) {
+       goal = {
+-        x: e.x + (e.vx || 0) * 0.35,
+-        y: e.y + (e.vy || 0) * 0.35
++        x: nearest.x + (nearest.vx || 0) * 0.3,
++        y: nearest.y + (nearest.vy || 0) * 0.3
+       };
+     } else {
+-      const rx = (self.x - e.x) / d;
+-      const ry = (self.y - e.y) / d;
+-      const retreat = d < 155 ? 95 : 0;
++      const rx = (self.x - nearest.x) / d;
++      const ry = (self.y - nearest.y) / d;
++      const radialStep = clamp(210 - d, -70, 95);
++
+       goal = {
+-        x: self.x + rx * retreat - ry * orbitSign * 105,
+-        y: self.y + ry * retreat + rx * orbitSign * 105
++        x: self.x + rx * radialStep - ry * orbitSign * 100,
++        y: self.y + ry * radialStep + rx * orbitSign * 100
+       };
++
++      let crowded = 0;
++      let cx = 0;
++      let cy = 0;
++      for (const e of enemies) {
++        if (distance(self, e) < 235) {
++          crowded++;
++          cx += e.x;
++          cy += e.y;
++        }
++      }
++      if (crowded > 1) {
++        cx /= crowded;
++        cy /= crowded;
++        const cd = Math.max(1, hypot(self.x - cx, self.y - cy));
++        goal.x += (self.x - cx) / cd * 65;
++        goal.y += (self.y - cy) / cd * 65;
++      }
+     }
+   }
+ 
+   if (!goal) {
+-    const offset = clamp(zone.radius * 0.22, 0, 120);
++    const offset = clamp(zone.radius * 0.16, 0, 90);
+     goal = {
+-      x: zone.x + Math.cos(orbitPhase + tick * 0.0008) * offset,
+-      y: zone.y + Math.sin(orbitPhase + tick * 0.0008) * offset
++      x: zone.x + Math.cos(phase) * offset,
++      y: zone.y + Math.sin(phase) * offset
+     };
+   }
+ 
+@@ -203,7 +227,7 @@
+     const dx = goal.x - zone.x;
+     const dy = goal.y - zone.y;
+     const d = hypot(dx, dy);
+-    const allowed = Math.max(0, zone.radius - 48);
++    const allowed = Math.max(0, Math.min(zone.radius, futureZoneRadius) - 48);
+     if (d > allowed && d > 0) {
+       goal.x = zone.x + dx / d * allowed;
+       goal.y = zone.y + dy / d * allowed;
+@@ -215,7 +239,7 @@
+     const cy = clamp(Math.floor(y / T), 0, rows - 1);
+     if (!cellSolid(cx, cy)) return { x: cx, y: cy };
+ 
+-    for (let r = 1; r <= 5; r++) {
++    for (let r = 1; r <= 6; r++) {
+       for (let yy = cy - r; yy <= cy + r; yy++) {
+         for (let xx = cx - r; xx <= cx + r; xx++) {
+           if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue;
+@@ -244,7 +268,6 @@
+     let head = 0;
+     let tail = 0;
+     queue[tail++] = startIndex;
+-
+     const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+ 
+     while (head < tail && previous[endIndex] === -2) {
+@@ -260,7 +283,6 @@
+         if (previous[ni] !== -2 || cellSolid(nx, ny)) continue;
+         previous[ni] = index;
+         queue[tail++] = ni;
+-        if (ni === endIndex) break;
+       }
+     }
+ 
+@@ -285,14 +307,15 @@
+ 
+   let moveTarget = goal;
+ 
+-  if (clearDriveLine(self.x, self.y, goal.x, goal.y, R)) {
++  if (clearLine(self.x, self.y, goal.x, goal.y, R)) {
+     m.path = null;
+     m.pathGoal = -1;
+   } else {
+     const endCell = nearestFreeCell(goal.x, goal.y);
+     const goalIndex = endCell ? endCell.y * cols + endCell.x : -1;
+ 
+-    if (!m.path || tick - (m.pathTick || 0) > 30 || m.pathGoal !== goalIndex) {
++    if (!m.path || tick - (m.pathTick || 0) > 18 ||
++        m.pathGoal !== goalIndex) {
+       m.path = findPath();
+       m.pathIndex = 1;
+       m.pathTick = tick;
+@@ -301,8 +324,7 @@
+ 
+     if (m.path && m.path.length) {
+       while (m.pathIndex < m.path.length &&
+-             hypot(self.x - m.path[m.pathIndex].x,
+-                   self.y - m.path[m.pathIndex].y) < 24) {
++             distance(self, m.path[m.pathIndex]) < 25) {
+         m.pathIndex++;
+       }
+ 
+@@ -312,7 +334,7 @@
+         let chosen = m.pathIndex;
+         const last = Math.min(m.path.length - 1, m.pathIndex + 4);
+         for (let i = last; i >= m.pathIndex; i--) {
+-          if (clearDriveLine(self.x, self.y, m.path[i].x, m.path[i].y, R)) {
++          if (clearLine(self.x, self.y, m.path[i].x, m.path[i].y, R)) {
+             chosen = i;
+             break;
+           }
+@@ -322,82 +344,97 @@
+     }
+   }
+ 
+-  const currentTerrain = terrainAt(self.x, self.y);
++  const terrain = terrainAt(self.x, self.y);
+   let terrainScale = 1;
+-  if (currentTerrain === 3) terrainScale = arena.mudSpeedScale || 0.55;
+-  if (currentTerrain === 4) terrainScale = arena.boostSpeedScale || 1.45;
++  if (terrain === 3) terrainScale = arena.mudSpeedScale || 0.55;
++  if (terrain === 4) terrainScale = arena.boostSpeedScale || 1.45;
+ 
+   const candidateSpeed = speed * terrainScale;
+   const horizon = 0.46;
+-  const currentGoalDistance = hypot(moveTarget.x - self.x, moveTarget.y - self.y);
++  const currentGoalDistance = distance(self, moveTarget);
++
+   let bestScore = -Infinity;
+   let bestMove = 1;
+-  let bestChassisAngle = self.angle;
++  let bestMotionAngle = Math.atan2(
++    moveTarget.y - self.y,
++    moveTarget.x - self.x
++  );
++  let bestChassisAngle = bestMotionAngle;
+ 
+-  for (let i = 0; i < 12; i++) {
+-    const motionAngle = i * PI2 / 12;
++  for (let i = 0; i < 16; i++) {
++    const motionAngle = i * PI2 / 16;
+     const cs = Math.cos(motionAngle);
+     const sn = Math.sin(motionAngle);
+ 
+     for (let direction = 1; direction >= -1; direction -= 2) {
+-      const chassisAngle = direction > 0 ? motionAngle : normAngle(motionAngle + Math.PI);
++      const chassisAngle = direction > 0
++        ? motionAngle
++        : normAngle(motionAngle + Math.PI);
+       const turnDifference = angleDiff(chassisAngle, self.angle);
+       const turnAmount = Math.abs(turnDifference);
+-      const turnFactor = turnAmount > 2.3 ? 0.2 : turnAmount > 1.4 ? 0.5 : 1;
++
++      let turnFactor = 1;
++      if (turnAmount > 2.2) turnFactor = 0.25;
++      else if (turnAmount > 1.2) turnFactor = 0.55;
++      else if (turnAmount > 0.6) turnFactor = 0.8;
++
+       const travel = candidateSpeed * horizon * turnFactor;
+       const px = self.x + cs * travel;
+       const py = self.y + sn * travel;
+ 
+       if (blocked(px, py, R + 0.5)) continue;
+-      if (!clearDriveLine(self.x, self.y, px, py, R - 0.5)) continue;
++      if (!clearLine(self.x, self.y, px, py, R - 0.5)) continue;
+ 
+       const vx = cs * candidateSpeed * turnFactor;
+       const vy = sn * candidateSpeed * turnFactor;
+       const goalDistance = hypot(moveTarget.x - px, moveTarget.y - py);
+ 
+-      let score = (currentGoalDistance - goalDistance) * 2.4;
+-      score -= goalDistance * 0.018;
+-      score -= turnAmount * 10;
+-      if (direction < 0) score -= 1.5;
+-      if (blocked(px, py, R + 5)) score -= 18;
++      let score = (currentGoalDistance - goalDistance) * 3.2;
++      score -= goalDistance * 0.012;
++      score -= turnAmount * 7;
++      if (direction < 0) score -= 4;
++      else score += 0.5;
+ 
+-      const terrain = terrainAt(px, py);
+-      if (terrain === 3) score -= 12;
+-      if (terrain === 4) score += 8;
++      if (m.lastMotionAngle !== undefined) {
++        score -= Math.abs(angleDiff(motionAngle, m.lastMotionAngle)) * 1.4;
++      }
+ 
++      const nextTerrain = terrainAt(px, py);
++      if (nextTerrain === 3) score -= 12;
++      if (nextTerrain === 4) score += 6;
++
+       if (zone.active) {
+-        const futureRadius = Math.max(
+-          zoneMin,
+-          zone.radius - (rules.shrinking ? shrinkRate * horizon : 0)
+-        );
+         const dz = hypot(px - zone.x, py - zone.y);
+-
+-        if (dz > futureRadius - 20) {
+-          score -= 5000 + (dz - futureRadius + 20) * 35;
+-        } else if (dz > futureRadius - 72) {
+-          score -= (dz - futureRadius + 72) * 4;
++        if (dz > futureZoneRadius - 16) {
++          score -= 10000 + (dz - futureZoneRadius + 16) * 45;
++        } else if (dz > futureZoneRadius - 68) {
++          score -= (dz - futureZoneRadius + 68) * 5;
+         }
+       }
+ 
+-      for (const e of enemies) {
++      for (const e of orderedEnemies) {
+         const d = hypot(e.x - px, e.y - py);
+ 
+-        if (d < 48) score -= (48 - d) * 15;
+-        else if (d < 115) score -= (115 - d) * 0.65;
++        if (d < 52) score -= (52 - d) * 22;
++        else if (d < 115) score -= (115 - d) * 0.8;
+ 
+-        if (nearest && e.id === nearest.enemy.id) {
+-          if (d < 145) score -= (145 - d) * 1.5;
+-          if (d > 450) score -= (d - 450) * 0.25;
++        if (nearest && e.id === nearest.id) {
++          if (d < 150) score -= (150 - d) * 2.2;
++          if (d > 400) score -= (d - 400) * 0.18;
+         }
++      }
+ 
+-        if (d < 520) {
+-          const enemyAim = Math.atan2(py - e.y, px - e.x);
+-          const aimError = Math.abs(angleDiff(enemyAim, e.turretAngle || 0));
+-          if (aimError < 0.18 &&
+-              clearDriveLine(e.x, e.y, px, py, 2)) {
+-            const ready = (e.cooldown || 0) < 0.2 ? 1.5 : 1;
+-            score -= (0.18 - aimError) * 270 * ready;
+-          }
++      const gunEnemies = Math.min(5, orderedEnemies.length);
++      for (let j = 0; j < gunEnemies; j++) {
++        const e = orderedEnemies[j];
++        const d = hypot(e.x - px, e.y - py);
++        if (d > 540) continue;
++
++        const enemyAim = Math.atan2(py - e.y, px - e.x);
++        const aimError = Math.abs(angleDiff(enemyAim, e.turretAngle || 0));
++        if (aimError < 0.23 && (e.cooldown || 0) < 0.3 &&
++            clearLine(e.x, e.y, px, py, 2)) {
++          score -= (0.23 - aimError) * 330;
+         }
+       }
+ 
+@@ -420,38 +457,51 @@
+         const d = hypot(dx, dy);
+ 
+         if (d < R + 8) {
+-          score -= 4000;
+-        } else if (d < 55) {
+-          score -= (55 - d) * 34;
++          score -= 10000;
++        } else if (d < 72) {
++          score -= (72 - d) * 32 / (0.25 + hitTime);
+         }
+       }
+ 
+       if (score > bestScore) {
+         bestScore = score;
+         bestMove = direction;
++        bestMotionAngle = motionAngle;
+         bestChassisAngle = chassisAngle;
+       }
+     }
+   }
+ 
+-  const track = Number(self.trackDistance) || 0;
+-  if (tick % 45 === 0) {
+-    if (m.lastTrack !== undefined && tick > 60 &&
+-        track - m.lastTrack < 3 && tick >= (m.unstickUntil || 0)) {
+-      m.unstickUntil = tick + 38;
+-      m.unstickTurn = orbitSign;
+-    }
+-    m.lastTrack = track;
+-  }
++  m.lastMotionAngle = bestMotionAngle;
+ 
+-  let turn = clamp(angleDiff(bestChassisAngle, self.angle) * 2.8, -1, 1);
++  let turn = clamp(angleDiff(bestChassisAngle, self.angle) * 3, -1, 1);
+   let move = bestMove;
+   const finalTurnError = Math.abs(angleDiff(bestChassisAngle, self.angle));
+-  if (finalTurnError > 1.7) move *= 0.25;
+-  else if (finalTurnError > 1.0) move *= 0.65;
+ 
++  if (finalTurnError > 1.8) move *= 0.2;
++  else if (finalTurnError > 1.1) move *= 0.55;
++  else if (finalTurnError > 0.65) move *= 0.8;
++
++  if (tick % 45 === 0) {
++    if (m.stuckCheckTick !== undefined &&
++        tick - m.stuckCheckTick >= 45 &&
++        tick > 90 && tick >= (m.unstickUntil || 0)) {
++      const actualTravel = hypot(
++        self.x - m.stuckCheckX,
++        self.y - m.stuckCheckY
++      );
++      if (actualTravel < 5 && currentGoalDistance > 45) {
++        m.unstickUntil = tick + 24;
++        m.unstickTurn = orbitSign;
++      }
++    }
++    m.stuckCheckTick = tick;
++    m.stuckCheckX = self.x;
++    m.stuckCheckY = self.y;
++  }
++
+   if (tick < (m.unstickUntil || 0)) {
+-    move = -0.85;
++    move = -1;
+     turn = m.unstickTurn || orbitSign;
+   }
+ 
+@@ -460,6 +510,7 @@
+     const ry = target.y - self.y;
+     const tvx = target.vx || 0;
+     const tvy = target.vy || 0;
++
+     const a = tvx * tvx + tvy * tvy - bulletSpeed * bulletSpeed;
+     const b = 2 * (rx * tvx + ry * tvy);
+     const c = rx * rx + ry * ry;
+@@ -491,16 +542,29 @@
+     };
+   }
+ 
++  function directClear(angle, shotDistance) {
++    const cs = Math.cos(angle);
++    const sn = Math.sin(angle);
++    const mx = self.x + cs * (R + 2);
++    const my = self.y + sn * (R + 2);
++    const end = Math.max(0, shotDistance - 10);
++
++    for (let d = 0; d <= end; d += 3) {
++      if (blocked(mx + cs * d, my + sn * d, 2.7)) return false;
++    }
++    return true;
++  }
++
+   let solution = null;
+   let bestShotScore = Infinity;
+ 
+   for (const e of enemies) {
+     const shot = intercept(e);
+-    if (shot.time > 3.3) continue;
++    if (shot.time > 2.6 || shot.distance > 570) continue;
+     if (!directClear(shot.angle, shot.distance)) continue;
+ 
+-    let score = shot.time + e.hp * 0.002 + shot.distance * 0.00025;
+-    if (e.hp <= 28) score -= 0.25;
++    let score = shot.time + e.hp * 0.0015 + shot.distance * 0.0002;
++    if (e.hp <= 28) score -= 0.3;
+ 
+     if (score < bestShotScore) {
+       bestShotScore = score;
+@@ -519,15 +583,16 @@
+     let y = self.y + Math.sin(angle) * (R + 2);
+     let vx = Math.cos(angle) * bulletSpeed;
+     let vy = Math.sin(angle) * bulletSpeed;
+-    const stepTime = 6 / bulletSpeed;
++    const stepTime = 5 / bulletSpeed;
+     let time = 0;
+     let bounces = 0;
+ 
+-    for (let step = 0; step < 290; step++) {
++    for (let step = 0; step < 230; step++) {
+       const oldX = x;
+       const oldY = y;
+       const nx = x + vx * stepTime;
+       const ny = y + vy * stepTime;
++
+       const oldCx = Math.floor(oldX / T);
+       const oldCy = Math.floor(oldY / T);
+       const newCx = Math.floor(nx / T);
+@@ -538,7 +603,7 @@
+       let wall = reflectX || reflectY;
+ 
+       if (!wall && cellSolid(newCx, newCy)) {
+-        if (grid[newCy][newCx] === 2) return null;
++        if (grid[newCy] && grid[newCy][newCx] === 2) return null;
+         wall = true;
+         reflectX = newCx !== oldCx;
+         reflectY = newCy !== oldCy;
+@@ -571,15 +636,12 @@
+   }
+ 
+   if (!solution) {
+-    if (!m.bounceSolution || tick - m.bounceSolution.tick >= 6) {
++    if (!m.bounceSolution || tick - m.bounceSolution.tick >= 8) {
+       m.bounceSolution = null;
+       const candidates = [];
+-      const ordered = enemies.slice().sort((a, b) => {
+-        return hypot(a.x - self.x, a.y - self.y) -
+-               hypot(b.x - self.x, b.y - self.y);
+-      }).slice(0, 5);
++      const targets = orderedEnemies.slice(0, 3);
+ 
+-      for (const e of ordered) {
++      for (const e of targets) {
+         const mirrors = [
+           { x: -e.x, y: e.y, vx: -(e.vx || 0), vy: e.vy || 0 },
+           { x: 2 * W - e.x, y: e.y, vx: -(e.vx || 0), vy: e.vy || 0 },
+@@ -590,15 +652,13 @@
+           candidates.push(intercept(reflected).angle);
+         }
+       }
+-
+-      for (let i = 0; i < 12; i++) candidates.push(i * PI2 / 12);
+ 
+       let best = null;
+       let score = Infinity;
+       for (const angle of candidates) {
+         const hit = traceBounce(angle);
+         if (!hit) continue;
+-        const candidateScore = hit.time + hit.bounces * 0.08 + hit.target.hp * 0.001;
++        const candidateScore = hit.time + hit.target.hp * 0.001;
+         if (candidateScore < score) {
+           score = candidateScore;
+           best = hit;
+@@ -607,36 +667,31 @@
+       m.bounceSolution = best;
+     }
+ 
+-    if (m.bounceSolution && tick - m.bounceSolution.tick < 6) {
++    if (m.bounceSolution && tick - m.bounceSolution.tick < 8) {
+       solution = m.bounceSolution;
+-      solution.distance = hypot(
+-        solution.target.x - self.x,
+-        solution.target.y - self.y
+-      );
++      solution.distance = distance(self, solution.target);
+     }
+   }
+ 
+   let aimAngle = self.turretAngle || self.angle;
+-  if (nearest) aimAngle = intercept(nearest.enemy).angle;
++  if (nearest) aimAngle = intercept(nearest).angle;
+   if (solution) aimAngle = solution.angle;
+ 
+   let fire = false;
+   if (solution) {
+     const tolerance = clamp(
+-      Math.atan2(15, Math.max(40, solution.distance || 200)) * 0.65,
+-      0.012,
+-      0.07
++      Math.atan2(16, Math.max(45, solution.distance || 200)) * 0.8,
++      0.022,
++      0.09
+     );
+-    const aligned = Math.abs(angleDiff(self.turretAngle || 0, aimAngle)) < tolerance;
+-    fire = aligned && (self.cooldown || 0) <= 0.02;
++    const aligned = Math.abs(
++      angleDiff(self.turretAngle || 0, aimAngle)
++    ) < tolerance;
+ 
+-    if (fire && tick - (m.lastFireTick || -100) > 10) {
+-      m.shots = (m.shots || 0) + 1;
+-      m.lastFireTick = tick;
+-    }
++    fire = aligned && (self.cooldown || 0) <= 0.025;
+   }
+ 
+   const result = { move, turn, aimAngle, fire };
+-  if (tick === 0) result.say = "先稳圈，再收人头。";
++  if (tick === 0) result.say = "别再画圈，进圈收残血。";
+   return result;
+ }

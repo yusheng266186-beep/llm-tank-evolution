@@ -1,0 +1,16 @@
+{
+  "botId": "gpt-6-3-astra",
+  "adapter": "mock",
+  "model": "gpt-6.3-astra",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "import",
+  "commandLine": "本地导入",
+  "exitCode": 0,
+  "thinkingSource": "none",
+  "durationMs": 0,
+  "speech": "",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

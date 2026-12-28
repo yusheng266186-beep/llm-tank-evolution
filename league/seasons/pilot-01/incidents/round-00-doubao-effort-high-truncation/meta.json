@@ -1,0 +1,20 @@
+{
+  "botId": "doubao-2-2-turbo",
+  "adapter": "doubao",
+  "model": "seed-2-2-preview",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/doubao -C /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-doubao-2-2-turbo-CUNTrr -p - --output-format stream-json --model seed-2-2-preview --effort high",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 1040715,
+  "fixAttempted": true,
+  "fixSucceeded": false,
+  "speech": "",
+  "compiled": false,
+  "validation": "回复中没有完整的 JavaScript 控制器",
+  "changed": true,
+  "fallback": true,
+  "error": "回复中没有完整的 JavaScript 控制器"
+}

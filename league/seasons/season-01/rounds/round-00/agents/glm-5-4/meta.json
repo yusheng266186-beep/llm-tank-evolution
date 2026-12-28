@@ -1,0 +1,25 @@
+{
+  "botId": "glm-5-4",
+  "adapter": "codebuddy",
+  "model": "glm-5.4",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model glm-5.4",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 49661,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 8384,
+    "cache_creation": null,
+    "output_tokens": 40137,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 361060,
+  "speech": "",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

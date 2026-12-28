@@ -1,0 +1,16 @@
+{
+  "botId": "kimi-k3-1-pro",
+  "adapter": "mock",
+  "model": "person-kimi-k3-1-pro-261111",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "mock kimi-k3-1-pro",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 1523.329,
+  "speech": "自由混战，第 1 版继续长距封锁！绕开掩体，跟进安全区。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

@@ -1,0 +1,14 @@
+{
+  "botId": "codex",
+  "adapter": "mock",
+  "model": "gpt-6.3-astra",
+  "round": 2,
+  "outputVersion": 3,
+  "source": "adapter",
+  "exitCode": 0,
+  "commandLine": "mock codex",
+  "durationMs": 0.033,
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

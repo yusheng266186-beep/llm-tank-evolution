@@ -1,0 +1,14 @@
+{
+  "botId": "antigravity",
+  "adapter": "mock",
+  "model": "gemini-4-neon-high",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "exitCode": 0,
+  "commandLine": "mock antigravity",
+  "durationMs": 0.017,
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

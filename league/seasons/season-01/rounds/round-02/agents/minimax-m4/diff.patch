@@ -1,0 +1,518 @@
+--- a/bot.js
++++ b/bot.js
+@@ -6,21 +6,24 @@
+ function think(state, memory) {
+   const A = state.arena;
+   const grid = A.grid, ts = A.tileSize, cols = A.cols, rows = A.rows;
+-  const dur = A.durability;
+-  const me = state.self, rules = state.rules, K = state.constants;
++  const me = state.self, rules = state.rules, K = state.constants || {};
+   const sc = state.scenario || {};
+   const tick = state.tick || 0;
+   const BS = rules.bulletSpeed || 360;
+   const TS = rules.tankSpeed || 105;
+   const R = me.radius || K.tankRadius || 18;
++  const MB = rules.bounces === undefined ? 3 : rules.bounces;
++  const BONUS = (state.modeConfig && state.modeConfig.ricochetDamageBonus) || 0;
++  const STEP = K.bulletStep || 4;
++  const DTS = STEP / BS;
++  const W = A.width, H = A.height;
+   const enemies = state.enemies || [];
+   const bullets = state.bullets || [];
+   const pickups = state.pickups || [];
+ 
+-  // 安全区先声明，避免 TDZ
+   const zone = state.zone && state.zone.active
+     ? state.zone
+-    : { x: A.width / 2, y: A.height / 2, radius: 4000 };
++    : { x: W / 2, y: H / 2, radius: 4000 };
+   const dZ = Math.hypot(me.x - zone.x, me.y - zone.y);
+   const safeR = Math.max(12, zone.radius - 45);
+   const cd = me.cooldown || 0;
+@@ -35,9 +38,9 @@
+     memory.pathT = -999;
+     memory.cgoal = null;
+     memory.evalT = -999;
+-    memory.tgt = null;
+     memory.tgtId = null;
+-    memory.tgtT = -999;
++    memory.plan = null;
++    memory.planT = -999;
+     memory.lastPos = { x: me.x, y: me.y };
+     memory.stuckT = tick;
+     memory.wantHist = [];
+@@ -46,12 +49,21 @@
+     memory.escMove = -1;
+     memory.rev = false;
+     memory.strafe = 1;
+-    memory.kills = me.kills;
++    memory.kills = me.kills || 0;
+     memory.said = false;
+     memory.g = new Float32Array(rows * cols);
+     memory.f = new Float32Array(rows * cols);
+     memory.came = new Int16Array(rows * cols);
+     memory.st = new Uint8Array(rows * cols);
++    memory.T = [];
++    for (let i = 0; i < 32; i++) {
++      memory.T.push({
++        x: new Float32Array(200),
++        y: new Float32Array(200),
++        b: new Uint8Array(200),
++        n: 0
++      });
++    }
+   }
+ 
+   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+@@ -87,44 +99,102 @@
+     return true;
+   }
+ 
+-  // t: 0 通畅, 1 砖, 2 钢/边界
+-  function scanRay(x0, y0, ang, maxD, acc) {
+-    const dx = Math.cos(ang), dy = Math.sin(ang);
+-    for (let d = 6; d <= maxD; d += 4) {
+-      const x = x0 + dx * d, y = y0 + dy * d;
+-      const c = Math.floor(x / ts), r = Math.floor(y / ts);
+-      if (r < 0 || c < 0 || r >= rows || c >= cols) return { t: 2, d };
+-      const v = grid[r][c];
+-      if (v === 1) return { t: 2, d };
+-      if (v === 2) {
+-        if (acc && acc.indexOf(r * cols + c) < 0) acc.push(r * cols + c);
+-        return { t: 1, d };
++  function losClear(x0, y0, x1, y1) {
++    const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
++    if (d < 1) return true;
++    const n = Math.ceil(d / 8);
++    for (let i = 1; i < n; i++) {
++      const t = i / n, x = x0 + dx * t, y = y0 + dy * t;
++      if (x < 0 || y < 0 || x >= W || y >= H) return false;
++      const v = grid[Math.floor(y / ts)][Math.floor(x / ts)];
++      if (v === 1 || v === 2) return false;
++    }
++    return true;
++  }
++
++  // 按引擎规则模拟一发炮弹：钢墙/边界反射，砖墙吸收，超过 maxBounces 消失
++  function trace(x0, y0, ang, maxT, buf) {
++    const px = buf.x, py = buf.y, pb = buf.b;
++    const cap = buf.x.length;
++    const maxN = Math.min(cap, Math.max(1, Math.round(maxT / DTS)));
++    let x = x0, y = y0;
++    let dx = Math.cos(ang), dy = Math.sin(ang);
++    let b = 0, n = 0;
++    let pc = Math.floor(x / ts), pr = Math.floor(y / ts);
++    for (let i = 0; i < maxN; i++) {
++      const nx = x + dx * STEP, ny = y + dy * STEP;
++      let fx = false, fy = false;
++      if (nx < 2 || nx > W - 2) fx = true;
++      if (ny < 2 || ny > H - 2) fy = true;
++      if (!fx && !fy) {
++        const c = Math.floor(nx / ts), r = Math.floor(ny / ts);
++        const v = grid[r][c];
++        if (v === 2) break;
++        if (v === 1) {
++          if (c !== pc) fx = true;
++          if (r !== pr) fy = true;
++          if (!fx && !fy) fx = true;
++        } else {
++          pc = c;
++          pr = r;
++        }
+       }
++      if (fx || fy) {
++        if (fx) dx = -dx;
++        if (fy) dy = -dy;
++        b++;
++        if (b > MB) break;
++        px[n] = x; py[n] = y; pb[n] = b; n++;
++        continue;
++      }
++      x = nx; y = ny;
++      px[n] = x; py[n] = y; pb[n] = b; n++;
+     }
+-    return { t: 0, d: maxD };
++    buf.n = n;
++    return n;
+   }
+ 
+-  function shotInfo(x0, y0, ang, dist) {
+-    const bricks = [];
+-    const c = scanRay(x0, y0, ang, dist + 12, bricks);
+-    if (c.t === 2) return { ok: false, steel: true, bricks, hp: 0 };
+-    const px = -Math.sin(ang) * 3.5, py = Math.cos(ang) * 3.5;
+-    if (scanRay(x0 + px, y0 + py, ang, dist, null).t === 2) return { ok: false, steel: true, bricks, hp: 0 };
+-    if (scanRay(x0 - px, y0 - py, ang, dist, null).t === 2) return { ok: false, steel: true, bricks, hp: 0 };
+-    let hp = 0;
+-    for (const k of bricks) {
+-      const br = (k / cols) | 0, bc = k % cols;
+-      hp += dur ? (dur[br][bc] || 1) : 1;
++  // 路径上是否落进目标（目标按当前速度外推）
++  function hitScan(buf, e, slack, maxT) {
++    const n = buf.n;
++    if (!n) return null;
++    const evx = e.vx || 0, evy = e.vy || 0;
++    const hr = (e.radius || 18) + 3 + slack;
++    const hr2 = hr * hr;
++    const lim = Math.min(n, Math.max(1, Math.round(maxT / DTS)));
++    let bm = 1e9, bi = -1;
++    for (let i = 0; i < lim; i++) {
++      const t = (i + 1) * DTS;
++      const ex = e.x + evx * t, ey = e.y + evy * t;
++      const ddx = buf.x[i] - ex, ddy = buf.y[i] - ey;
++      const d2 = ddx * ddx + ddy * ddy;
++      if (d2 < hr2) {
++        const d = Math.sqrt(d2);
++        if (d < bm) { bm = d; bi = i; }
++      }
+     }
+-    return { ok: true, steel: false, bricks, hp };
++    if (bi < 0) return null;
++    return { t: (bi + 1) * DTS, b: buf.b[bi], m: bm, hr };
+   }
+ 
+-  function losClear(x0, y0, x1, y1) {
+-    const d = Math.hypot(x1 - x0, y1 - y0);
+-    if (d < 1) return true;
+-    return shotInfo(x0, y0, Math.atan2(y1 - y0, x1 - x0), Math.min(d, 640)).ok;
++  function tgtValue(e) {
++    const d = Math.hypot(e.x - me.x, e.y - me.y);
++    let v = 100 - d * 0.08;
++    if (e.hp <= 28) v += 60;
++    else if (e.hp <= 50) v += 25;
++    if ((e.shield || 0) > 0) v -= 40;
++    if (Math.hypot(e.x - zone.x, e.y - zone.y) > zone.radius) v -= 15;
++    return v;
+   }
+ 
++  let lead = null, lv = -1e9;
++  for (const e of enemies) {
++    let v = tgtValue(e);
++    if (e.id === memory.tgtId) v += 25;
++    if (v > lv) { lv = v; lead = e; }
++  }
++  memory.tgtId = lead ? lead.id : null;
++
+   function nearestFree(r, c) {
+     if (!solid(r, c)) return [r, c];
+     for (let rad = 1; rad < 8; rad++) {
+@@ -226,33 +296,49 @@
+     return { x: dx / d, y: dy / d, d };
+   }
+ 
+-  // ---------- 目标选择 ----------
+-  if (memory.tgt && !enemies.some((e) => e.id === memory.tgt.id)) memory.tgtT = -999;
+-  if (tick - memory.tgtT >= 3 || !memory.tgt) {
+-    let best = null, bs = -1e9;
+-    for (const e of enemies) {
+-      const d = Math.hypot(e.x - me.x, e.y - me.y);
+-      let s = -d * 0.6 + (100 - e.hp) * 1.2;
+-      if ((e.shield || 0) > 0) s -= 70;
+-      if (d < 240) s += 35;
+-      if (e.hp <= 28) s += 110;
+-      if ((e.flash || 0) > 0 || (e.hit || 0) > 0) s += 30;
+-      if (Math.hypot(e.x - zone.x, e.y - zone.y) > zone.radius) s += 40;
+-      if (e.id === memory.tgtId) s += 40;
+-      if (losClear(me.x, me.y, e.x, e.y)) s += 120;
+-      const ta = Math.atan2(me.y - e.y, me.x - e.x);
+-      if (Math.abs(wrap(ta - (e.turretAngle || 0))) < 0.25 && (e.cooldown || 0) < 0.3) s += 25;
+-      if (s > bs) { bs = s; best = e; }
++  // ---------- 射击方案：直击 + 反弹 ----------
++  function searchPlan() {
++    const buf = memory.T[0];
++    let best = null;
++    const cands = enemies.slice().sort((p, q) => tgtValue(q) - tgtValue(p)).slice(0, 4);
++    const evalAngle = (ang, slack, maxT) => {
++      trace(me.x, me.y, ang, maxT, buf);
++      for (const e of cands) {
++        const h = hitScan(buf, e, slack, maxT);
++        if (!h) continue;
++        const s2 = tgtValue(e) + 60 * (1 + BONUS * h.b) - h.t * 45 + (h.hr - h.m) * 1.2;
++        if (!best || s2 > best.s) best = { a: wrap(ang), e, t: h.t, b: h.b, m: h.m, s: s2 };
++      }
++    };
++    for (const e of cands) {
++      const tvx = e.vx || 0, tvy = e.vy || 0;
++      const d0 = Math.hypot(e.x - me.x, e.y - me.y);
++      let tt = d0 / BS, sx = e.x, sy = e.y;
++      for (let i = 0; i < 5; i++) {
++        sx = e.x + tvx * tt;
++        sy = e.y + tvy * tt;
++        tt = Math.hypot(sx - me.x, sy - me.y) / BS;
++      }
++      const base = Math.atan2(sy - me.y, sx - me.x);
++      for (let k = -3; k <= 3; k++) evalAngle(base + k * 0.008, 3, 1.2);
+     }
+-    memory.tgt = best;
+-    memory.tgtId = best ? best.id : null;
+-    memory.tgtT = tick;
++    for (let i = 0; i < 96; i++) evalAngle((i / 96) * Math.PI * 2 - Math.PI, 7, 1.8);
++    if (best) {
++      const c = best.a;
++      for (let k = -8; k <= 8; k++) evalAngle(c + k * 0.012, 4, 1.8);
++    }
++    memory.plan = best;
+   }
+-  const tgt = memory.tgt;
+ 
++  if (enemies.length && (tick - memory.planT >= 4 || !memory.plan) && cd <= 0.35) {
++    searchPlan();
++    memory.planT = tick;
++  }
++  const plan = memory.plan && tick - memory.planT <= 12 ? memory.plan : null;
++
+   function prefRange() {
+-    let p = sc.mapIndex === 2 ? 230 : 195;
+-    if (me.hp < 45) p = Math.min(p, 185);
++    let p = 200;
++    if (me.hp < 45) p = 240;
+     if ((me.shield || 0) > 0) p -= 15;
+     return p;
+   }
+@@ -269,6 +355,15 @@
+     return n / 8;
+   }
+ 
++  function openness(x, y) {
++    let n = 0;
++    for (let k = 0; k < 8; k++) {
++      const a = (k / 8) * Math.PI * 2;
++      if (circleFree(x + Math.cos(a) * 60, y + Math.sin(a) * 60, R)) n++;
++    }
++    return n / 8;
++  }
++
+   // ---------- 站位评估 ----------
+   function evalPos() {
+     const pref = prefRange();
+@@ -294,8 +389,9 @@
+         if (de < 120) s -= (120 - de) * 2.0;
+         if (grid[r][c] === 3) s -= 40;
+         if (dz < safeR * 0.4) s += 10;
+-        s -= wallAdj(x, y) * 22;
+-        if (x < 50 || x > A.width - 50 || y < 50 || y > A.height - 50) s -= 30;
++        s -= wallAdj(x, y) * 14;
++        s += openness(x, y) * 14;
++        if (x < 50 || x > W - 50 || y < 50 || y > H - 50) s -= 30;
+         if (memory.cgoal && Math.hypot(x - memory.cgoal.x, y - memory.cgoal.y) < 32) s += 30;
+         cands.push({ x, y, s });
+       }
+@@ -303,13 +399,13 @@
+     if (!cands.length) return null;
+     cands.sort((a, b) => b.s - a.s);
+     let best = null, bs = -1e9;
++    const ready = plan && cd <= 0.4;
+     for (let i = 0; i < Math.min(6, cands.length); i++) {
+       const c = cands[i];
+       let bonus = 0;
+-      if (tgt) {
+-        const los = losClear(c.x, c.y, tgt.x, tgt.y);
+-        if (cd > 0.4) bonus += los ? -8 : 26;
+-        else bonus += los ? 70 : -40;
++      if (lead) {
++        const los = losClear(c.x, c.y, lead.x, lead.y);
++        bonus += ready ? (los ? 35 : -10) : (los ? -8 : 22);
+       }
+       if (c.s + bonus > bs) { bs = c.s + bonus; best = c; }
+     }
+@@ -322,19 +418,21 @@
+     const k = dZ > 1 ? Math.min(0.6, (safeR * 0.55) / dZ) : 0;
+     goal = { x: zone.x + (me.x - zone.x) * k, y: zone.y + (me.y - zone.y) * k };
+   } else {
+-    let bp = null, bps = 10;
++    let bp = null, bps = 0;
+     for (const p of pickups) {
+       const dp = Math.hypot(p.x - me.x, p.y - me.y);
+-      if (Math.hypot(p.x - zone.x, p.y - zone.y) > zone.radius - 25) continue;
+-      if (dp > 460) continue;
++      if (Math.hypot(p.x - zone.x, p.y - zone.y) > zone.radius - 20) continue;
++      if (dp > 720) continue;
+       let val;
+-      if (p.type === 'shield') val = (me.shield || 0) > 0 ? 20 : 130;
+-      else if (p.type === 'heal') val = me.hp < 50 ? 150 : me.hp < 75 ? 90 : 10;
+-      else val = (me.rapid || 0) > 0 ? 15 : 75;
+-      val -= dp * 0.45;
++      if (p.type === 'shield') val = (me.shield || 0) > 0 ? 30 : 190;
++      else if (p.type === 'heal') val = me.hp < 45 ? 200 : me.hp < 70 ? 150 : me.hp < 90 ? 70 : 25;
++      else val = (me.rapid || 0) > 0 ? 25 : 110;
++      val -= dp * 0.32;
++      let closer = false;
+       for (const e of enemies) {
+-        if (Math.hypot(e.x - p.x, e.y - p.y) < dp - 40) { val -= 90; break; }
++        if (Math.hypot(e.x - p.x, e.y - p.y) < dp - 50) { closer = true; break; }
+       }
++      if (closer) val -= me.hp < 50 ? 60 : 110;
+       if (val > bps) { bps = val; bp = p; }
+     }
+     if (bp) goal = { x: bp.x, y: bp.y };
+@@ -351,50 +449,52 @@
+ 
+   const dir = goal ? dirTo(goal) : { x: 0, y: 0, d: 0 };
+ 
+-  // ---------- 躲弹：威胁弹 + 16 方向候选 ----------
++  // ---------- 躲弹：来袭弹按反射规则追踪 ----------
+   const threats = [];
++  let ti = 2;
+   for (const b of bullets) {
+     if (b.owner === me.id) continue;
++    if (ti >= memory.T.length) break;
+     const sp = Math.hypot(b.vx, b.vy);
+     if (sp < 20) continue;
+-    const rx = me.x - b.x, ry = me.y - b.y;
+-    const tca = (rx * b.vx + ry * b.vy) / (sp * sp);
+-    if (tca < -0.05 || tca > 1.1) continue;
+-    const miss = Math.hypot(b.x + b.vx * tca - me.x, b.y + b.vy * tca - me.y);
+-    if (miss > R + 3 + 22) continue;
+-    threats.push(b);
++    if (Math.hypot(b.x - me.x, b.y - me.y) > 520) continue;
++    const buf = memory.T[ti++];
++    trace(b.x, b.y, Math.atan2(b.vy, b.vx), 1.0, buf);
++    if (buf.n) threats.push(buf);
+   }
+ 
+   let wantX = dir.x, wantY = dir.y;
+   if (threats.length) {
+     let bestS = -1e9, bx = dir.x, by = dir.y;
+-    const N = 16;
+-    for (let i = 0; i < N; i++) {
+-      const a = (i / N) * Math.PI * 2;
+-      const ux = Math.cos(a), uy = Math.sin(a);
++    for (let i = 0; i <= 16; i++) {
++      const stay = i === 16;
++      const a = (i / 16) * Math.PI * 2;
++      const ux = stay ? 0 : Math.cos(a), uy = stay ? 0 : Math.sin(a);
+       let pen = 0, blocked = false, ex = me.x, ey = me.y;
+-      for (let k = 1; k <= 5; k++) {
++      for (let k = 1; k <= 6; k++) {
+         const t = k * 0.1;
+         const nx = me.x + ux * TS * t, ny = me.y + uy * TS * t;
+-        if (!circleFree(nx, ny, R)) { blocked = true; break; }
++        if (!stay && !circleFree(nx, ny, R)) { blocked = true; break; }
+         ex = nx; ey = ny;
+-        for (const b of threats) {
+-          const d = Math.hypot(b.x + b.vx * t - nx, b.y + b.vy * t - ny);
+-          const lim = R + 3 + 6;
+-          if (d < lim) pen += ((lim - d) * 30) / (0.6 + t);
++        const idx = Math.round(t / DTS) - 1;
++        for (const tb of threats) {
++          if (idx >= tb.n) continue;
++          const d = Math.hypot(tb.x[idx] - nx, tb.y[idx] - ny);
++          const lim = R + 3 + 8;
++          if (d < lim) pen += ((lim - d) * 30) / (0.5 + t);
+         }
+       }
+       if (blocked) pen += 25;
+       if (Math.hypot(ex - zone.x, ey - zone.y) > zone.radius - 15) pen += 60;
+       let s = -pen + (ux * dir.x + uy * dir.y) * 22;
+-      if (!circleFree(me.x + ux * 60, me.y + uy * 60, R)) s -= 18;
++      if (!stay && !circleFree(me.x + ux * 60, me.y + uy * 60, R)) s -= 18;
+       if (s > bestS) { bestS = s; bx = ux; by = uy; }
+     }
+     wantX = bx;
+     wantY = by;
+   } else if (Math.hypot(wantX, wantY) < 0.1) {
+-    if (tgt) {
+-      const a = Math.atan2(tgt.y - me.y, tgt.x - me.x);
++    if (lead) {
++      const a = Math.atan2(lead.y - me.y, lead.x - me.x);
+       wantX = -Math.sin(a) * memory.strafe;
+       wantY = Math.cos(a) * memory.strafe;
+     } else {
+@@ -407,7 +507,7 @@
+     if (!circleFree(me.x + wantX * 30, me.y + wantY * 30, R)) memory.strafe = -memory.strafe;
+   }
+ 
+-  // ---------- 底盘（带前进/倒车滞回） ----------
++  // ---------- 底盘（前进/倒车滞回） ----------
+   const want = Math.atan2(wantY, wantX);
+   const diff = wrap(want - me.angle);
+   let rev = memory.rev;
+@@ -424,7 +524,7 @@
+     turn = clamp(d2 * 3.2, -1, 1);
+   }
+ 
+-  // ---------- 脱困（只在真堵且航向稳定时触发） ----------
++  // ---------- 脱困 ----------
+   memory.wantHist.push(want);
+   if (memory.wantHist.length > 24) memory.wantHist.shift();
+   if (tick - memory.stuckT >= 24) {
+@@ -447,63 +547,32 @@
+   if (tick < memory.escUntil) {
+     move = memory.escMove * 0.9;
+     turn = memory.escTurn;
+-  }
+-
+-  // ---------- 火控 ----------
+-  function solveShot(e) {
+-    const tvx = e.vx || 0, tvy = e.vy || 0;
+-    const tsp = Math.hypot(tvx, tvy);
+-    const d0 = Math.hypot(e.x - me.x, e.y - me.y);
+-    let tt = d0 / BS, sx = e.x, sy = e.y;
+-    for (let i = 0; i < 6; i++) {
+-      sx = e.x + tvx * tt;
+-      sy = e.y + tvy * tt;
+-      tt = Math.hypot(sx - me.x, sy - me.y) / BS;
+-    }
+-    const maxT = tsp < 30 ? 1.7 : 0.95;
+-    const tries = [{ x: sx, y: sy, t: tt }];
+-    if (tsp >= 30) tries.push({ x: e.x, y: e.y, t: d0 / BS });
+-    for (const c of tries) {
+-      const d = Math.hypot(c.x - me.x, c.y - me.y);
+-      if (d > 640 || c.t > maxT) continue;
+-      const a = Math.atan2(c.y - me.y, c.x - me.x);
+-      const info = shotInfo(me.x, me.y, a, d);
+-      let ok = info.ok;
+-      if (!ok && !info.steel && info.bricks.length <= 2 && info.hp <= 3 && d < 300 && me.hp > 30) ok = true;
+-      if (ok) return { a, d, sx, sy };
+-    }
+-    return null;
+   }
+ 
++  // ---------- 火控：用当前炮塔角现追一次，命中预测成立才开火 ----------
+   let aimAngle = me.turretAngle, fire = false;
+-  if (enemies.length) {
+-    let sol = tgt ? solveShot(tgt) : null;
+-    if (!sol) {
+-      const sorted = enemies.slice().sort((p, q) =>
+-        Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y));
+-      for (let i = 0; i < Math.min(3, sorted.length); i++) {
+-        if (sorted[i] === tgt) continue;
+-        sol = solveShot(sorted[i]);
+-        if (sol) break;
+-      }
+-    }
+-    if (sol) {
+-      aimAngle = sol.a;
+-      const err = Math.abs(wrap(sol.a - me.turretAngle));
+-      const tol = clamp(10 / Math.max(40, sol.d), 0.03, 0.09);
+-      if (cd <= 0.02 && err < tol) fire = true;
+-    } else if (tgt) {
+-      aimAngle = Math.atan2(tgt.y - me.y, tgt.x - me.x);
++  if (plan) aimAngle = plan.a;
++  else if (lead) aimAngle = Math.atan2(lead.y - me.y, lead.x - me.x);
++  if (cd <= 0.02 && enemies.length) {
++    const fb = memory.T[1];
++    trace(me.x, me.y, me.turretAngle, 1.8, fb);
++    let bv = -1e9;
++    for (const e of enemies) {
++      const sp = Math.hypot(e.vx || 0, e.vy || 0);
++      const h = hitScan(fb, e, sp < 30 ? 5 : 2, sp < 30 ? 1.7 : 1.0);
++      if (!h) continue;
++      const v = tgtValue(e) + 60 * (1 + BONUS * h.b) - h.t * 45;
++      if (v > bv) { bv = v; fire = true; }
+     }
+   }
+ 
+   let say;
+   if (!memory.said && tick < 5) {
+     memory.said = true;
+-    say = '带炮进圈，残血不停火';
+-  } else if (me.kills > memory.kills) {
++    say = '隔墙反弹，输出不停';
++  } else if ((me.kills || 0) > memory.kills) {
+     memory.kills = me.kills;
+-    say = '收一个，继续开火';
++    say = '反弹收人头，下一个';
+   }
+ 
+   const out = { move, turn, aimAngle, fire };

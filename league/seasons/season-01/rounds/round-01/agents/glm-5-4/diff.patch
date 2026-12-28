@@ -1,0 +1,173 @@
+--- a/bot.js
++++ b/bot.js
+@@ -45,6 +45,7 @@
+     return false;
+   }
+   function solidAt(x, y) { return solid(Math.floor(x / TS), Math.floor(y / TS)); }
++  function muddy(x, y) { return tile(Math.floor(x / TS), Math.floor(y / TS)) === TL.mud; }
+   function pass(c, r) { return c >= 0 && r >= 0 && c < COLS && r < ROWS && !solid(c, r); }
+   function clearLine(x0, y0, x1, y1, rad) {
+     const dx = x1 - x0, dy = y1 - y0, d = hyp(dx, dy);
+@@ -134,7 +135,7 @@
+     walk(b.x, b.y, dx, dy, b.bounces || 0, (b.maxBounces === undefined ? BMAX : b.maxBounces), 60, (x, y, i) => {
+       const t = (i + 1) * dt;
+       const px = S.x + (S.vx || 0) * t * 0.7, py = S.y + (S.vy || 0) * t * 0.7;
+-      const d = hyp(x - px, y - py), need = TR + BR + 3 + t * 55;
++      const d = hyp(x - px, y - py), need = TR + BR + 4 + t * 45;
+       if (d < need) { ev = { d, need, t }; return true; }
+       return false;
+     });
+@@ -148,12 +149,18 @@
+     const cross = dodge.dx * (S.y - dodge.by) - dodge.dy * (S.x - dodge.bx);
+     let s = cross < 0 ? 1 : -1;
+     if (Math.abs(cross) < 6) s = (dodge.dy * (zx - S.x) - dodge.dx * (zy - S.y)) > 0 ? 1 : -1;
++    // keep the same side for a short while so the tank does not jitter between bullets
++    if (m.dodgeSide !== undefined && tick - (m.dodgeTick || -999) < 25) s = m.dodgeSide;
++    const inMud = muddy(S.x, S.y);
++    const bad = (x, y) => solidAt(x, y) || (!inMud && muddy(x, y));
++    if (bad(S.x + dodge.dy * s * 55, S.y - dodge.dx * s * 55) || bad(S.x + dodge.dy * s * 30, S.y - dodge.dx * s * 30)) s = -s;
++    m.dodgeSide = s; m.dodgeTick = tick;
+     dnx = dodge.dy * s; dny = -dodge.dx * s;
+-    if (solidAt(S.x + dnx * 55, S.y + dny * 55) || solidAt(S.x + dnx * 30, S.y + dny * 30)) { dnx = -dnx; dny = -dny; }
+   }
+ 
+   // ---------- fire control ----------
+   let bestDirect = null, bestBlocked = null, nearest = null, aimed = false;
++  const byId = {};
+   for (const e of enemies) {
+     if (!(e.hp > 0)) continue;
+     const d = hyp(e.x - S.x, e.y - S.y);
+@@ -176,9 +183,17 @@
+     if (allyHit) continue;
+     const cand = { e, d, t, aim, px, py, res };
+     cand.score = 1000 - d - t * 150 + (e.hp <= 14 ? 250 : 0) + (e.hp <= 28 ? 80 : 0) - (e.shield ? 50 : 0);
++    byId[e.id] = cand;
+     if (res.end === 'cb') { if (!bestDirect || cand.score > bestDirect.score) bestDirect = cand; }
+     else if (!bestBlocked || cand.score > bestBlocked.score) bestBlocked = cand;
+   }
++  // target stickiness: keep the current target unless it dies, loses its line, or a clearly better one appears
++  if (bestDirect) {
++    const keep = m.tgtId !== undefined ? byId[m.tgtId] : null;
++    if (keep && (m.tgtHold || 0) < 150 && keep.score > bestDirect.score - 120) bestDirect = keep;
++    if (m.tgtId !== bestDirect.e.id) { m.tgtId = bestDirect.e.id; m.tgtHold = 0; }
++    else m.tgtHold = (m.tgtHold || 0) + 1;
++  }
+ 
+   function tryBounce(cand) {
+     const e = cand.e;
+@@ -207,19 +222,23 @@
+   }
+ 
+   const ready = !(S.cooldown > 0.05);
+-  let fireAim = null;
+-  if (bestDirect) fireAim = bestDirect.aim;
+-  else if (ready) {
++  let fireAim = null, fireTol = 0.025;
++  if (bestDirect) {
++    fireAim = bestDirect.aim;
++    // aim tolerance scales with the target's angular size (about 12px of lateral error)
++    fireTol = Math.min(0.07, 12 / Math.max(bestDirect.d, 40));
++  } else if (ready) {
+     const src = bestBlocked || nearest;
+     const b = (src && src.d < 500) ? tryBounce(src) : null;
+-    if (b) fireAim = b.aim;
++    if (b) { fireAim = b.aim; fireTol = 0.025; }
+     else if (bestBlocked && bestBlocked.res.end === 'brick' && bestBlocked.d < 420) {
+       fireAim = Math.atan2(bestBlocked.res.y - S.y, bestBlocked.res.x - S.x);
++      fireTol = 0.05;
+     }
+   }
+   if (fireAim !== null) {
+     out.aimAngle = fireAim;
+-    if (ready && Math.abs(na(fireAim - turret)) < 0.025) out.fire = true;
++    if (ready && Math.abs(na(fireAim - turret)) < fireTol) out.fire = true;
+   } else if (nearest) {
+     const e = nearest.e, evx = (e.vx || 0) * 0.9, evy = (e.vy || 0) * 0.9;
+     const t = intercept(S.x, S.y, e.x, e.y, evx, evy);
+@@ -262,6 +281,7 @@
+         let sc = -Math.abs(med - pref);
+         if (m.anchor && hyp(m.anchor.x - px, m.anchor.y - py) < 60) sc += 25;
+         if (clearLine(S.x, S.y, px, py, TR - 3)) sc += 30;
++        if (muddy(px, py)) sc -= 20;
+         if (sc > bst) { bst = sc; bp = { x: px, y: py }; }
+       }
+     }
+@@ -297,7 +317,7 @@
+           if (!pass(c, r)) continue;
+           if (dc && dr && (!pass(bc + dc, br) || !pass(bc, br + dr))) continue;
+           const t = tile(c, r);
+-          let cost = t === TL.mud ? 2.2 : (t === TL.boost ? 0.6 : 1);
++          let cost = t === TL.mud ? 3.0 : (t === TL.boost ? 0.6 : 1);
+           if (dc && dr) cost *= 1.414;
+           const ni = r * COLS + c, nd = bd + cost;
+           if (nd < D[ni]) D[ni] = nd;
+@@ -352,15 +372,28 @@
+   }
+   if (m.strafeDir === undefined) m.strafeDir = 1;
+ 
++  let threats = 0;
++  for (const e of enemies) {
++    if (e.hp > 0 && hyp(e.x - S.x, e.y - S.y) < 300 && clearLine(S.x, S.y, e.x, e.y, 0)) threats++;
++  }
++
+   const combat = (nearest && nearest.d < 420 && clearLine(S.x, S.y, nearest.e.x, nearest.e.y, 0)) ? nearest : null;
+   if (combat && !pickup) {
+-    const d = combat.d, pref = lowHp ? 360 : 250;
++    const d = combat.d, pref = (lowHp ? 360 : 250) + Math.max(0, threats - 1) * 50;
+     const ux = (combat.e.x - S.x) / d, uy = (combat.e.y - S.y) / d;
+     const radial = clamp((d - pref) / 120, -1, 1);
+     add(ux * radial, uy * radial, 1.2);
+-    const sx = -uy * m.strafeDir, sy = ux * m.strafeDir;
+-    if (solidAt(S.x + sx * 45, S.y + sy * 45)) m.strafeDir = -m.strafeDir;
+-    else add(sx, sy, 1.0);
++    let sx = -uy * m.strafeDir, sy = ux * m.strafeDir;
++    // avoid strafing into walls, and into mud when standing on normal ground
++    const inMud = muddy(S.x, S.y);
++    const bad = (x, y) => solidAt(x, y) || (!inMud && muddy(x, y));
++    if (bad(S.x + sx * 50, S.y + sy * 50)) {
++      const ox = S.x - sx * 50, oy = S.y - sy * 50;
++      if (!bad(ox, oy) && (m.mudFlip === undefined || tick - m.mudFlip > 20)) {
++        m.strafeDir = -m.strafeDir; m.mudFlip = tick; sx = -sx; sy = -sy;
++        add(sx, sy, 1.0);
++      }
++    } else add(sx, sy, 1.0);
+   } else {
+     const goal = pickup ? { x: pickup.x, y: pickup.y } : followPath(m.anchor.x, m.anchor.y);
+     const gd = hyp(goal.x - S.x, goal.y - S.y);
+@@ -372,7 +405,9 @@
+       m.lastAimFlip = tick;
+     }
+     const d = Math.max(nearest.d, 1), ux = (nearest.e.x - S.x) / d, uy = (nearest.e.y - S.y) / d;
+-    add(-uy * m.strafeDir, ux * m.strafeDir, 1.6);
++    let sx = -uy * m.strafeDir, sy = ux * m.strafeDir;
++    if (solidAt(S.x + sx * 45, S.y + sy * 45)) { sx = -sx; sy = -sy; }
++    add(sx, sy, 1.6);
+   }
+   for (let r = r0 - 2; r <= r0 + 2; r++) {
+     for (let c = c0 - 2; c <= c0 + 2; c++) {
+@@ -400,18 +435,20 @@
+ 
+   // ---------- drive ----------
+   const ang = S.angle || 0;
++  const spd = hyp(S.vx || 0, S.vy || 0);
+   if (hyp(vx, vy) > 0.05) {
+     let e = na(Math.atan2(vy, vx) - ang), rev = false;
+     if (Math.abs(e) > 2.25) { rev = true; e = na(e - PI); }
+     out.turn = clamp(e * 2.5, -1, 1);
+     out.move = rev ? -1 : 1;
+-    if (Math.abs(e) > 1.2) out.move *= 0.5;
++    // only slow down for a near-reversal; ordinary turns keep full speed
++    if (Math.abs(e) > 1.9) out.move *= 0.6;
+     const fx = rev ? -1 : 1;
+-    const hx = S.x + Math.cos(ang) * fx * 36, hy = S.y + Math.sin(ang) * fx * 36;
+-    const pxp = -Math.sin(ang) * 14, pyp = Math.cos(ang) * 14;
+-    if (solidAt(hx, hy) || solidAt(hx + pxp, hy + pyp) || solidAt(hx - pxp, hy - pyp)) out.move *= 0.15;
++    const look = 26 + Math.min(spd, 105) * 0.2;
++    const hx = S.x + Math.cos(ang) * fx * look, hy = S.y + Math.sin(ang) * fx * look;
++    // brake only for a wall straight ahead; side scraping is handled by the repulsion field
++    if (solidAt(hx, hy)) out.move *= 0.45;
+   }
+-  const spd = hyp(S.vx || 0, S.vy || 0);
+   if (Math.abs(out.move) > 0.4 && spd < 12) m.stuckT = (m.stuckT || 0) + dt;
+   else m.stuckT = Math.max(0, (m.stuckT || 0) - dt * 2);
+   if (m.stuckT > 0.5 && !(m.unstick > 0)) { m.unstick = 0.6; m.unstickTurn = rnd() < 0.5 ? -1 : 1; m.stuckT = 0; }

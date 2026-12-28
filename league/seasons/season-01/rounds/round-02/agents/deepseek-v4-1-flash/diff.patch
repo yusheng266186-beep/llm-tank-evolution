@@ -1,0 +1,401 @@
+--- a/bot.js
++++ b/bot.js
+@@ -36,13 +36,17 @@
+   const bulletSpd = rules.bulletSpeed || 360;
+   const maxHp = me.maxHp || rules.maxHp || 100;
+   const healRatio = consts.healRatio || 0.4;
+-  const maxBounces = rules.bounces !== undefined ? rules.bounces : 1;
++  const maxBounces = rules.bounces !== undefined ? rules.bounces : 3;
++  const bounceBonus = rules.ricochetDamageBonus !== undefined
++    ? rules.ricochetDamageBonus
++    : ((state.modeConfig && state.modeConfig.ricochetDamageBonus) || 0);
++  const baseDamage = rules.damage || 14;
+ 
+   const zone = state.zone || {};
+   const zx = (zone.x !== undefined && zone.x !== null) ? zone.x : W / 2;
+   const zy = (zone.y !== undefined && zone.y !== null) ? zone.y : H / 2;
+   const zr = Math.max(1, (zone.radius !== undefined && zone.radius !== null) ? zone.radius : Math.hypot(W, H));
+-  const safeMargin = Math.min(48, zr * 0.36);
++  const safeMargin = Math.min(46, Math.max(9, zr * 0.22));
+   const safeR = Math.max(0, zr - safeMargin);
+ 
+   const enemies = state.enemies || [];
+@@ -74,10 +78,13 @@
+     }
+   }
+ 
++  const scenario = state.scenario || {};
++  const mapIndex = scenario.mapIndex !== undefined ? scenario.mapIndex : -1;
+   const rulesVersion = state.rulesVersion !== undefined
+     ? state.rulesVersion
+     : (rules.rulesVersion !== undefined ? rules.rulesVersion : 0);
+-  if (memory.rulesVersion !== undefined && memory.rulesVersion !== rulesVersion) {
++
++  function resetTransient() {
+     memory.path = null;
+     memory.goal = null;
+     memory.pathIdx = 0;
+@@ -85,6 +92,7 @@
+     memory.forceReplan = true;
+     memory.faces = null;
+     memory.targetId = null;
++    memory.aimTargetId = null;
+     memory.evadeHeading = null;
+     memory.evadeMode = undefined;
+     memory.unstickUntil = 0;
+@@ -92,9 +100,15 @@
+     memory.unstickReverse = false;
+     memory.stuckFrames = 0;
+     memory.lastMove = 0;
++    memory.lastTurn = 0;
+     memory.prevX = undefined;
+     memory.prevY = undefined;
+   }
++
++  if (tick === 0) resetTransient();
++  if (memory.mapIndex !== undefined && memory.mapIndex !== mapIndex) resetTransient();
++  if (memory.rulesVersion !== undefined && memory.rulesVersion !== rulesVersion) resetTransient();
++  memory.mapIndex = mapIndex;
+   memory.rulesVersion = rulesVersion;
+ 
+   function terrainSpeedAt(px, py) {
+@@ -205,8 +219,8 @@
+     return p;
+   }
+ 
+-  const SIM_DT = 0.025;
+-  const SIM_N = 34;
++  const SIM_DT = 0.0225;
++  const SIM_N = 40;
+ 
+   function traceBullet(b) {
+     const xs = new Array(SIM_N + 1);
+@@ -279,7 +293,7 @@
+   }
+ 
+   const threats = [];
+-  const threatRange = bulletSpd * SIM_N * SIM_DT + tankSpeed * SIM_N * SIM_DT + 80;
++  const threatRange = bulletSpd * SIM_N * SIM_DT + tankSpeed * SIM_N * SIM_DT + 90;
+   for (let i = 0; i < bullets.length; i++) {
+     const b = bullets[i];
+     if (!b) continue;
+@@ -297,7 +311,10 @@
+       const d2 = dx * dx + dy * dy;
+       if (d2 < min2) min2 = d2;
+     }
+-    if (min2 < 155 * 155) threats.push(tr);
++    if (min2 < 160 * 160) {
++      tr.dmg = (b.damage !== undefined && b.damage > 0) ? b.damage : baseDamage;
++      threats.push(tr);
++    }
+   }
+ 
+   const danger = new Float32Array(n);
+@@ -309,9 +326,10 @@
+   }
+   for (let ti = 0; ti < threats.length; ti++) {
+     const tr = threats[ti];
++    const w0 = (tr.dmg || baseDamage) / baseDamage;
+     for (let k = 1; k <= SIM_N; k++) {
+       if (!tr.al[k]) continue;
+-      addDanger(tr.xs[k], tr.ys[k], 1.25 * (1 - k / (SIM_N + 2)));
++      addDanger(tr.xs[k], tr.ys[k], w0 * 1.25 * (1 - k / (SIM_N + 2)));
+     }
+   }
+   for (let ei = 0; ei < enemies.length; ei++) {
+@@ -337,7 +355,7 @@
+       if (hp < maxHp * 0.45) v += 18;
+       return v;
+     }
+-    if (type === 'shield') return (me.shield || 0) > 0 ? 0 : 30;
++    if (type === 'shield') return (me.shield || 0) > 0 ? 0 : (bounceBonus > 0 ? 34 : 30);
+     if (type === 'rapid') {
+       let rem = 0;
+       if (typeof me.rapid === 'number') rem = me.rapid;
+@@ -1038,7 +1056,7 @@
+       const v = tankSpeed * ss * mag * sign;
+       const nx = x + Math.cos(th) * v * SIM_DT;
+       const ny = y + Math.sin(th) * v * SIM_DT;
+-      if (circleBlocked(nx, ny, tankR - 2)) {
++      if (circleBlocked(nx, ny, tankR - 1.2)) {
+         if (!wallAt) wallAt = i;
+         xs[i] = x; ys[i] = y;
+       } else {
+@@ -1050,20 +1068,21 @@
+   }
+ 
+   function evalTrajectory(tr) {
+-    let minGlobal = 70;
++    let minGlobal = 76;
+     let expoPen = 0;
+     for (let ti = 0; ti < threats.length; ti++) {
+       const bt = threats[ti];
+-      let minD = 70;
++      const margin = (bt.dmg || baseDamage) > 19 ? 54 : 46;
++      let minD = 76;
+       for (let i = 0; i <= SIM_N; i++) {
+         if (!bt.al[i]) continue;
+         const dx = tr.xs[i] - bt.xs[i];
+         const dy = tr.ys[i] - bt.ys[i];
+-        const d = Math.sqrt(dx * dx + dy * dy);
+-        if (d < minD) minD = d;
++        const d2 = dx * dx + dy * dy;
++        if (d2 < minD * minD) minD = Math.sqrt(d2);
+       }
+       if (minD < minGlobal) minGlobal = minD;
+-      if (minD < 46) expoPen += (46 - minD) * 0.35;
++      if (minD < margin) expoPen += (margin - minD) * 0.45;
+     }
+     let maxZoneEx = 0;
+     for (let i = 0; i <= SIM_N; i++) {
+@@ -1072,8 +1091,8 @@
+       const ex = d - (zr - 4);
+       if (ex > maxZoneEx) maxZoneEx = ex;
+     }
+-    let sc = Math.min(minGlobal, 70);
+-    if (minGlobal < 38) sc -= (38 - minGlobal) * 1.6;
++    let sc = Math.min(minGlobal, 76);
++    if (minGlobal < 44) sc -= (44 - minGlobal) * 1.7;
+     sc -= expoPen;
+     if (maxZoneEx > 0) sc -= maxZoneEx * 5 + 14;
+     if (tr.wallAt > 0) sc -= 45 + (SIM_N - tr.wallAt) * 0.8;
+@@ -1089,7 +1108,7 @@
+       baseTr = simTank(navDesired, 1, 'nav');
+     }
+     const baseEv = evalTrajectory(baseTr);
+-    if (baseEv.clear < 42) {
++    if (baseEv.clear < 46) {
+       let best = null;
+       const candAngles = [];
+       for (let k = 0; k < 16; k++) candAngles.push(k * Math.PI / 8);
+@@ -1105,7 +1124,7 @@
+           if (memory.evadeHeading !== undefined &&
+               Math.abs(_normAng(ang - memory.evadeHeading)) < 0.14 &&
+               (memory.evadeMode === 1) === rev) {
+-            sc += 2.5;
++            sc += 3.0;
+           }
+           if (!best || sc > best.score) {
+             best = { angle: ang, reverse: rev, score: sc, eval: ev };
+@@ -1115,9 +1134,9 @@
+       if (best) {
+         const navClear = baseEv.clear;
+         let take = false;
+-        if (navClear < 38 && best.eval.score > baseEv.score + 3.5) take = true;
+-        if (navClear < 26 && best.eval.clear > navClear + 1.0) take = true;
+-        if (navClear < 24 && best.eval.clear > navClear + 2.5) take = true;
++        if (navClear < 30 && best.eval.clear > navClear + 1.0) take = true;
++        if (best.eval.score > baseEv.score + 3.5) take = true;
++        if (best.eval.clear > navClear + 8) take = true;
+         if (take) evadeInfo = best;
+       }
+     }
+@@ -1141,13 +1160,15 @@
+   memory.lastTurn = turn;
+ 
+   if (!memory.faces) memory.faces = buildFaces();
+-  const ready = (me.cooldown === undefined ? 0 : me.cooldown) <= 0.025;
++  const ready = (me.cooldown === undefined ? 0 : me.cooldown) <= 0.06;
+   const turretA = me.turretAngle !== undefined ? me.turretAngle : me.angle;
+   let aimAngle = me.angle;
+   let fire = false;
+-  let bestDirect = null;
+-  const noLos = [];
+ 
++  const bankDmg = baseDamage * (1 + bounceBonus);
++  const directOpts = [];
++  const bankCands = [];
++
+   for (let i = 0; i < enemies.length; i++) {
+     const e = enemies[i];
+     if (!e || (e.hp !== undefined && e.hp <= 0)) continue;
+@@ -1157,89 +1178,118 @@
+     let evx = e.vx || 0, evy = e.vy || 0;
+     const esp = Math.hypot(evx, evy);
+     if (esp > 170) { evx *= 170 / esp; evy *= 170 / esp; }
+-
+-    const toMe = Math.atan2(me.y - e.y, me.x - e.x);
+-    const etA = e.turretAngle !== undefined ? e.turretAngle : e.angle;
+-    const threat = Math.abs(_normAng(etA - toMe)) < 0.24;
++    const lat = Math.abs(evx * dy - evy * dx) / dist;
+     const ehp = e.hp !== undefined ? e.hp : maxHp;
+     const emax = e.maxHp || maxHp;
+-    let base = 42 - dist * 0.075 + Math.max(0, emax - ehp) * 0.35;
+-    if (ehp <= 14) base += 22;
+-    else if (ehp <= 28) base += 12;
+-    else if (ehp <= 42) base += 6;
+-    if ((e.shield || 0) > 0) base -= 7;
+-    if (e.rapid) base += 3;
+-    if (threat) base += 12;
+-    if (threat && (e.cooldown || 0) <= 0.12) base += 6;
+-    if (memory.targetId !== undefined && memory.targetId === e.id) base += 7;
+-    if (dist < 130) base += 5;
+-    else if (dist > 520) base -= 8;
++    const eShield = e.shield || 0;
++    const toMe = Math.atan2(me.y - e.y, me.x - e.x);
++    const etA = e.turretAngle !== undefined ? e.turretAngle : e.angle;
++    const threat = Math.abs(_normAng(etA - toMe)) < 0.26;
+ 
++    let value = 38 - dist * 0.06 + Math.max(0, emax - ehp) * 0.24;
++    if (ehp <= 14) value += 24;
++    else if (ehp <= 28) value += 12;
++    else if (ehp <= 42) value += 5;
++    if (eShield > 0) value -= 5;
++    if (e.rapid) value += 3;
++    if (threat) value += 11;
++    if (threat && (e.cooldown === undefined || e.cooldown <= 0.12)) value += 5;
++    if (dist < 140) value += 7;
++    if (memory.aimTargetId !== undefined && memory.aimTargetId === e.id) value += 14;
++
+     const t = interceptTime(e.x, e.y, evx, evy, me.x, me.y);
+-    let directOk = false;
+-    let ang = Math.atan2(dy, dx);
+-    let prob = 0;
+-    if (t > 0.02 && t < 1.45) {
+-      const tx = e.x + evx * t;
+-      const ty = e.y + evy * t;
+-      if (bulletClear(me.x, me.y, tx, ty)) {
+-        directOk = true;
+-        ang = Math.atan2(ty - me.y, tx - me.x);
+-        prob = Math.max(0.15, 1 - t / 1.6);
+-      }
++    let kLead = 1.0;
++    if (t > 0.75) kLead = 0.70;
++    else if (t > 0.35) kLead = 0.86;
++    const tx = e.x + evx * t * kLead;
++    const ty = e.y + evy * t * kLead;
++    const spread = (1 - kLead) * lat * t + 60 * t * t + 6;
++    const p = _clamp(21 / (21 + spread), 0.03, 0.93);
++
++    const clear = (t > 0.02 && t < 1.45 && dist < 468) && bulletClear(me.x, me.y, tx, ty);
++    if (clear) {
++      const kill = eShield <= 0 && ehp <= baseDamage;
++      let score = value * p;
++      if (kill) score += 8 * p + 4;
++      directOpts.push({
++        kind: 'direct', e: e, angle: Math.atan2(ty - me.y, tx - me.x),
++        p: p, t: t, dist: dist, score: score, kill: kill, value: value, threat: threat
++      });
+     }
+-    if (directOk) {
+-      const err = Math.abs(_normAng(ang - turretA));
+-      const sc = base + prob * 24 - err * 7;
+-      const item = { e: e, score: sc, dist: dist, t: t, angle: ang };
+-      if (!bestDirect || sc > bestDirect.score) bestDirect = item;
+-    } else {
+-      noLos.push({ e: e, score: base, dist: dist, t: t, angle: ang });
++    if (!clear || (p < 0.16 && dist > 150)) {
++      bankCands.push({ e: e, value: value, ehp: ehp, eShield: eShield, dist: dist, lat: lat });
+     }
+   }
+ 
+-  if (bestDirect) {
+-    aimAngle = bestDirect.angle;
+-    const tol = Math.max(0.025, Math.min(0.09, Math.atan2(15, Math.max(70, bestDirect.dist))));
+-    if (ready && Math.abs(_normAng(aimAngle - turretA)) <= tol) fire = true;
+-    memory.targetId = bestDirect.e.id;
++  bankCands.sort(function (a, b) { return b.value - a.value; });
++  const bankOpts = [];
++  const bn = Math.min(2, bankCands.length);
++  for (let i = 0; i < bn; i++) {
++    const bc = bankCands[i];
++    const b = findBankShot(bc.e);
++    if (!b) continue;
++    const t = b.t;
++    if (!(t > 0.05) || t > 1.3) continue;
++    const spread = bc.lat * t * 0.15 + 80 * t * t + 12;
++    const p = _clamp(21 / (21 + spread), 0.03, 0.9);
++    const kill = bc.eShield <= 0 && bc.ehp <= bankDmg;
++    let score = bc.value * p * (bankDmg / baseDamage);
++    if (kill) score += 8 * p + 4;
++    bankOpts.push({
++      kind: 'bank', e: bc.e, angle: b.angle, p: p, t: t, dist: bc.dist,
++      score: score, kill: kill, value: bc.value, threat: false, d1: b.d1
++    });
++  }
++
++  let best = null;
++  for (let i = 0; i < directOpts.length; i++) {
++    const o = directOpts[i];
++    if (!best || o.score > best.score) best = o;
++  }
++  for (let i = 0; i < bankOpts.length; i++) {
++    const o = bankOpts[i];
++    if (!best || o.score > best.score) best = o;
++  }
++
++  if (best) {
++    aimAngle = best.angle;
++    memory.aimTargetId = best.e.id;
++    let pMin = 0.29;
++    if (best.kind === 'bank') pMin = best.kill ? 0.16 : 0.25;
++    else if (best.kill) pMin = 0.15;
++    else if (best.threat && best.dist < 190) pMin = 0.20;
++    let tol;
++    if (best.kind === 'bank') {
++      tol = Math.max(0.02, Math.min(0.055, Math.atan2(7, Math.max(60, best.d1))));
++    } else {
++      tol = Math.max(0.022, Math.min(0.08, Math.atan2(15, Math.max(70, best.dist))));
++    }
++    if (ready && best.p >= pMin && Math.abs(_normAng(aimAngle - turretA)) <= tol) {
++      fire = true;
++    }
+   } else {
+-    noLos.sort(function (a, b) { return b.score - a.score; });
+-    let bank = null;
+-    let brick = null;
+-    const bcount = Math.min(2, noLos.length);
+-    for (let i = 0; i < bcount; i++) {
+-      const b = findBankShot(noLos[i].e);
+-      if (b && (!bank || b.t < bank.t)) bank = b;
++    memory.aimTargetId = null;
++    const cands = [];
++    for (let i = 0; i < enemies.length; i++) {
++      const e = enemies[i];
++      if (!e || (e.hp !== undefined && e.hp <= 0)) continue;
++      const d = Math.hypot(e.x - me.x, e.y - me.y);
++      if (d > 420) continue;
++      cands.push({ e: e, d: d, hp: e.hp !== undefined ? e.hp : maxHp });
+     }
+-    const brcount = Math.min(3, noLos.length);
+-    for (let i = 0; i < brcount; i++) {
+-      const br = findBrickAttack(noLos[i].e);
+-      if (br && (!brick || br.dist < brick.dist)) brick = br;
++    cands.sort(function (a, b) { return (a.hp - b.hp) || (a.d - b.d); });
++    let brickOpt = null;
++    const cn = Math.min(2, cands.length);
++    for (let i = 0; i < cn; i++) {
++      const br = findBrickAttack(cands[i].e);
++      if (br && (!brickOpt || br.dist < brickOpt.dist)) brickOpt = br;
+     }
+-
+-    let action = null;
+-    if (bank && (!brick || (bank.t < 1.05 && bank.total < 600))) action = bank;
+-    else if (brick) action = brick;
+-    else if (bank) action = bank;
+-
+-    if (action) {
+-      aimAngle = action.angle;
+-      let tol;
+-      if (action.type === 'brick') {
+-        tol = Math.max(0.045, Math.min(0.11, Math.atan2(14, Math.max(50, action.dist))));
+-      } else {
+-        tol = Math.max(0.025, Math.min(0.06, Math.atan2(7, Math.max(60, action.d1))));
+-      }
++    if (brickOpt) {
++      aimAngle = brickOpt.angle;
++      const tol = Math.max(0.045, Math.min(0.11, Math.atan2(14, Math.max(50, brickOpt.dist))));
+       if (ready && Math.abs(_normAng(aimAngle - turretA)) <= tol) fire = true;
+-      memory.targetId = action.targetId;
+-    } else if (noLos.length) {
+-      const f = noLos[0].e;
+-      aimAngle = Math.atan2(f.y - me.y, f.x - me.x);
+-      memory.targetId = f.id;
+-    } else {
+-      memory.targetId = undefined;
+-      aimAngle = me.angle;
++      memory.targetId = brickOpt.targetId;
++      memory.aimTargetId = brickOpt.targetId;
+     }
+   }
+ 

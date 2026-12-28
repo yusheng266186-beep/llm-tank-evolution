@@ -1,0 +1,16 @@
+{
+  "botId": "gemini-neon",
+  "adapter": "mock",
+  "model": "gemini-4-neon-high",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "import",
+  "commandLine": "本地导入",
+  "exitCode": 0,
+  "thinkingSource": "none",
+  "durationMs": 0,
+  "speech": "",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

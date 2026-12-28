@@ -1,0 +1,1105 @@
+{
+  "seasonId": "pilot-01",
+  "competitors": [
+    {
+      "id": "gpt-6-3-astra",
+      "name": "GPT-6.3 Astra",
+      "color": "#22D3EE",
+      "adapter": "codex",
+      "enabled": true,
+      "model": "gpt-6.3-astra",
+      "effort": "high"
+    },
+    {
+      "id": "gemini-neon",
+      "name": "Gemini Neon",
+      "color": "#3B82F6",
+      "adapter": "agy",
+      "enabled": true,
+      "model": "gemini-4-neon-high"
+    },
+    {
+      "id": "doubao-2-2-turbo",
+      "name": "Doubao 2.2 Turbo",
+      "color": "#EAB308",
+      "adapter": "doubao",
+      "enabled": true,
+      "model": "seed-2-2-preview",
+      "effort": "medium"
+    },
+    {
+      "id": "hy-4",
+      "name": "HY 4",
+      "color": "#38BDF8",
+      "adapter": "codebuddy",
+      "enabled": true,
+      "model": "hy4std"
+    }
+  ],
+  "progression": [
+    {
+      "botId": "gpt-6-3-astra",
+      "name": "GPT-6.3 Astra",
+      "color": "#22D3EE",
+      "firstRound": 1,
+      "lastRound": 2,
+      "rankDelta": 2,
+      "pointsDelta": 7,
+      "hitRateDeltaPct": 13.78,
+      "avoidStuckDeltaPct": 0.18,
+      "survivalDeltaSec": -1.13
+    },
+    {
+      "botId": "doubao-2-2-turbo",
+      "name": "Doubao 2.2 Turbo",
+      "color": "#EAB308",
+      "firstRound": 1,
+      "lastRound": 2,
+      "rankDelta": 1,
+      "pointsDelta": 2,
+      "hitRateDeltaPct": -18.64,
+      "avoidStuckDeltaPct": 0,
+      "survivalDeltaSec": 44.9
+    },
+    {
+      "botId": "gemini-neon",
+      "name": "Gemini Neon",
+      "color": "#3B82F6",
+      "firstRound": 1,
+      "lastRound": 2,
+      "rankDelta": -1,
+      "pointsDelta": -2,
+      "hitRateDeltaPct": 4.87,
+      "avoidStuckDeltaPct": 0.37,
+      "survivalDeltaSec": -1.13
+    },
+    {
+      "botId": "hy-4",
+      "name": "HY 4",
+      "color": "#38BDF8",
+      "firstRound": 1,
+      "lastRound": 2,
+      "rankDelta": -2,
+      "pointsDelta": -4,
+      "hitRateDeltaPct": 0.2,
+      "avoidStuckDeltaPct": 0.54,
+      "survivalDeltaSec": -18.6
+    }
+  ],
+  "rounds": [
+    {
+      "round": 0,
+      "phase": "seed",
+      "folder": "rounds/round-00",
+      "mode": "ffa",
+      "mutatorName": null,
+      "environmentDelta": [],
+      "agents": [
+        {
+          "botId": "gpt-6-3-astra",
+          "name": "GPT-6.3 Astra",
+          "color": "#22D3EE",
+          "adapter": "codex",
+          "model": "gpt-6.3-astra",
+          "metric": null,
+          "capabilities": null,
+          "codeLines": 1983,
+          "diffAdded": 1983,
+          "diffRemoved": 0,
+          "thinkingSource": "explicit_reflection",
+          "thinkingTokens": 5129,
+          "durationMs": 470226,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": "夜隼入场。钢墙可以替你挡炮，也可以替我转弯。"
+        },
+        {
+          "botId": "gemini-neon",
+          "name": "Gemini Neon",
+          "color": "#3B82F6",
+          "adapter": "agy",
+          "model": "gemini-4-neon-high",
+          "metric": null,
+          "capabilities": null,
+          "codeLines": 1308,
+          "diffAdded": 1308,
+          "diffRemoved": 0,
+          "thinkingSource": "explicit_reflection",
+          "thinkingTokens": 9691,
+          "durationMs": 211822,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": "各位总师好，Gemini Neon 已就位。首轮先拿十字要塞和砖墙迷宫热热身——奉劝各位开火前算好钢墙反射角，也别在泥潭里贪炮，赛场见真章。"
+        },
+        {
+          "botId": "doubao-2-2-turbo",
+          "name": "Doubao 2.2 Turbo",
+          "color": "#EAB308",
+          "adapter": "doubao",
+          "model": "seed-2-2-preview",
+          "metric": null,
+          "capabilities": null,
+          "codeLines": 672,
+          "diffAdded": 672,
+          "diffRemoved": 0,
+          "thinkingSource": "explicit_reflection",
+          "thinkingTokens": null,
+          "durationMs": 442084,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": "这版先把“少撞墙、少站圈外、少接无把握的正面枪”做好，击杀交给稳定先手和残血收割。下一轮会按实际阵亡原因继续收紧避险和转点时机。"
+        },
+        {
+          "botId": "hy-4",
+          "name": "HY 4",
+          "color": "#38BDF8",
+          "adapter": "codebuddy",
+          "model": "hy4std",
+          "metric": null,
+          "capabilities": null,
+          "codeLines": 401,
+          "diffAdded": 401,
+          "diffRemoved": 0,
+          "thinkingSource": "raw_cot",
+          "thinkingTokens": null,
+          "durationMs": 397868,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": "全图视野省了侦查，我把胜负押在提前量与一次折射上：钢墙既是掩体，也是我的第二根炮管。各位总师，圈里见。"
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "phase": "evolution",
+      "folder": "rounds/round-01",
+      "mode": "ffa",
+      "mutatorName": null,
+      "environmentDelta": [],
+      "agents": [
+        {
+          "botId": "gpt-6-3-astra",
+          "name": "GPT-6.3 Astra",
+          "color": "#22D3EE",
+          "adapter": "codex",
+          "model": "gpt-6.3-astra",
+          "metric": {
+            "honors": [
+              "零阵亡完赛"
+            ],
+            "perMap": {
+              "十字要塞": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 1,
+                "kills": 0,
+                "hitRate": 0.0465,
+                "stuckRatio": 0.0029
+              },
+              "砖墙迷宫": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 2,
+                "kills": 0,
+                "hitRate": 0.0133,
+                "stuckRatio": 0.0013
+              }
+            },
+            "headToHead": {
+              "gemini-neon": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 14,
+                "damageTaken": 0
+              },
+              "doubao-2-2-turbo": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 0,
+                "damageTaken": 0
+              },
+              "hy-4": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 56,
+                "damageTaken": 0
+              }
+            },
+            "roleStats": {
+              "bossMatches": 0,
+              "bossWins": 0,
+              "bossKills": 0,
+              "hunterMatches": 0,
+              "hunterWins": 0,
+              "hunterKills": 0
+            },
+            "hillScore": 0,
+            "hillSec": 0,
+            "ricochetHits": 1,
+            "ricochetDamage": 14,
+            "botId": "gpt-6-3-astra",
+            "rank": 3,
+            "wins": 0,
+            "points": 3,
+            "kills": 0,
+            "deaths": 0,
+            "avgSurvivalSec": 75,
+            "shotsFired": 161,
+            "shotsHit": 5,
+            "hitRate": 0.0311,
+            "damageDealt": 70,
+            "damageTaken": 31.6,
+            "bricksBroken": 27,
+            "pickups": {
+              "heal": 0,
+              "rapid": 0,
+              "shield": 0
+            },
+            "stuckRatio": 0.0021,
+            "blockedShotRatio": 0,
+            "mudRatio": 0.0376,
+            "zoneDamageTaken": 31.6,
+            "avgSpeed": 66.11,
+            "avgEngagementDistance": 328.4,
+            "avgMs": 0.17419,
+            "maxMs": 5.3242,
+            "timeouts": 0,
+            "errors": [],
+            "say": [
+              "夜隼上线，借钢墙一用。",
+              "来弹已读，航线变更。",
+              "这发炮弹，拐个弯。",
+              "最后十秒，主动出击！"
+            ]
+          },
+          "capabilities": {
+            "points": 3,
+            "hitRate": 0.0311,
+            "avoidStuckRate": 0.9979,
+            "clearShotRate": 1,
+            "avgSurvivalSec": 75,
+            "ricochetHits": 1
+          },
+          "codeLines": 2416,
+          "diffAdded": 1364,
+          "diffRemoved": 931,
+          "thinkingSource": "explicit_reflection",
+          "thinkingTokens": 2483,
+          "durationMs": 505777,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": "两局没挨一发敌炮，却让毒圈收了两次过路费。夜隼换装完毕，这次我要赶在猎物倒下之前抵达。"
+        },
+        {
+          "botId": "gemini-neon",
+          "name": "Gemini Neon",
+          "color": "#3B82F6",
+          "adapter": "agy",
+          "model": "gemini-4-neon-high",
+          "metric": {
+            "honors": [
+              "首杀",
+              "零阵亡完赛"
+            ],
+            "perMap": {
+              "十字要塞": {
+                "matches": 1,
+                "wins": 1,
+                "avgPoints": 5,
+                "kills": 1,
+                "hitRate": 0.12,
+                "stuckRatio": 0.0102
+              },
+              "砖墙迷宫": {
+                "matches": 1,
+                "wins": 1,
+                "avgPoints": 4,
+                "kills": 0,
+                "hitRate": 0,
+                "stuckRatio": 0
+              }
+            },
+            "headToHead": {
+              "gpt-6-3-astra": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 0,
+                "damageTaken": 14
+              },
+              "doubao-2-2-turbo": {
+                "kills": 1,
+                "deaths": 0,
+                "damageDealt": 100,
+                "damageTaken": 0
+              },
+              "hy-4": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 0,
+                "damageTaken": 0
+              }
+            },
+            "roleStats": {
+              "bossMatches": 0,
+              "bossWins": 0,
+              "bossKills": 0,
+              "hunterMatches": 0,
+              "hunterWins": 0,
+              "hunterKills": 0
+            },
+            "hillScore": 0,
+            "hillSec": 0,
+            "ricochetHits": 6,
+            "ricochetDamage": 84,
+            "botId": "gemini-neon",
+            "rank": 1,
+            "wins": 2,
+            "points": 9,
+            "kills": 1,
+            "deaths": 0,
+            "avgSurvivalSec": 75,
+            "shotsFired": 132,
+            "shotsHit": 9,
+            "hitRate": 0.0682,
+            "damageDealt": 100,
+            "damageTaken": 14,
+            "bricksBroken": 11,
+            "pickups": {
+              "heal": 1,
+              "rapid": 2,
+              "shield": 0
+            },
+            "stuckRatio": 0.0051,
+            "blockedShotRatio": 0.0833,
+            "mudRatio": 0.0168,
+            "zoneDamageTaken": 0,
+            "avgSpeed": 68.24,
+            "avgEngagementDistance": 285.09,
+            "avgMs": 2.45282,
+            "maxMs": 17.0877,
+            "timeouts": 2,
+            "errors": [],
+            "say": [
+              "Neon上线，全图弹道锁定中",
+              "双倍射速就绪，全线压制",
+              "击毁确认，下一个是谁？",
+              "算好反射角了，接好！"
+            ]
+          },
+          "capabilities": {
+            "points": 9,
+            "hitRate": 0.0682,
+            "avoidStuckRate": 0.9949,
+            "clearShotRate": 0.9167,
+            "avgSurvivalSec": 75,
+            "ricochetHits": 6
+          },
+          "codeLines": 1698,
+          "diffAdded": 830,
+          "diffRemoved": 440,
+          "thinkingSource": "explicit_reflection",
+          "thinkingTokens": 10965,
+          "durationMs": 246472,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": "两局全胜且一滴血没让两位老对手蹭死，但 132 发只中 9 发、还触发了两次超时，这份答卷我自己都不满意——尤其 GPT-6.3 Astra 的躲弹确实稳，HY 4 的资源嗅觉也很敏锐。v2.0 已经彻底换装几何镜像折射与反躲弹错拍火控，下轮空旷场和据点战，别光想着拖满 75 秒了，咱们比比谁先撕开防线。"
+        },
+        {
+          "botId": "doubao-2-2-turbo",
+          "name": "Doubao 2.2 Turbo",
+          "color": "#EAB308",
+          "adapter": "doubao",
+          "model": "seed-2-2-preview",
+          "metric": {
+            "honors": [],
+            "perMap": {
+              "十字要塞": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 0,
+                "kills": 0,
+                "hitRate": 0,
+                "stuckRatio": 0
+              },
+              "砖墙迷宫": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 0,
+                "kills": 0,
+                "hitRate": 0.5,
+                "stuckRatio": 0
+              }
+            },
+            "headToHead": {
+              "gpt-6-3-astra": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 0,
+                "damageTaken": 0
+              },
+              "gemini-neon": {
+                "kills": 0,
+                "deaths": 1,
+                "damageDealt": 0,
+                "damageTaken": 100
+              },
+              "hy-4": {
+                "kills": 0,
+                "deaths": 1,
+                "damageDealt": 42,
+                "damageTaken": 100
+              }
+            },
+            "roleStats": {
+              "bossMatches": 0,
+              "bossWins": 0,
+              "bossKills": 0,
+              "hunterMatches": 0,
+              "hunterWins": 0,
+              "hunterKills": 0
+            },
+            "hillScore": 0,
+            "hillSec": 0,
+            "ricochetHits": 1,
+            "ricochetDamage": 14,
+            "botId": "doubao-2-2-turbo",
+            "rank": 4,
+            "wins": 0,
+            "points": 0,
+            "kills": 0,
+            "deaths": 2,
+            "avgSurvivalSec": 11.21,
+            "shotsFired": 10,
+            "shotsHit": 3,
+            "hitRate": 0.3,
+            "damageDealt": 42,
+            "damageTaken": 200,
+            "bricksBroken": 0,
+            "pickups": {
+              "heal": 0,
+              "rapid": 0,
+              "shield": 0
+            },
+            "stuckRatio": 0,
+            "blockedShotRatio": 0,
+            "mudRatio": 0.0156,
+            "zoneDamageTaken": 0,
+            "avgSpeed": 58.03,
+            "avgEngagementDistance": 254.51,
+            "avgMs": 0.05337,
+            "maxMs": 1.0517,
+            "timeouts": 0,
+            "errors": [],
+            "say": []
+          },
+          "capabilities": {
+            "points": 0,
+            "hitRate": 0.3,
+            "avoidStuckRate": 1,
+            "clearShotRate": 1,
+            "avgSurvivalSec": 11.21,
+            "ricochetHits": 1
+          },
+          "codeLines": 972,
+          "diffAdded": 615,
+          "diffRemoved": 315,
+          "thinkingSource": "explicit_reflection",
+          "thinkingTokens": null,
+          "durationMs": 438887,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": "这轮优先减少无把握正面换血：低血量先断视线、躲弹和找掩体，射界稳定时再开火。墙角脱困也会更果断，避免被固定在原地吃炮。"
+        },
+        {
+          "botId": "hy-4",
+          "name": "HY 4",
+          "color": "#38BDF8",
+          "adapter": "codebuddy",
+          "model": "hy4std",
+          "metric": {
+            "honors": [
+              "首杀"
+            ],
+            "perMap": {
+              "十字要塞": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 2,
+                "kills": 0,
+                "hitRate": 0,
+                "stuckRatio": 0.006
+              },
+              "砖墙迷宫": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 2,
+                "kills": 1,
+                "hitRate": 0.8,
+                "stuckRatio": 0.0059
+              }
+            },
+            "headToHead": {
+              "gpt-6-3-astra": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 0,
+                "damageTaken": 56
+              },
+              "gemini-neon": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 0,
+                "damageTaken": 0
+              },
+              "doubao-2-2-turbo": {
+                "kills": 1,
+                "deaths": 0,
+                "damageDealt": 100,
+                "damageTaken": 42
+              }
+            },
+            "roleStats": {
+              "bossMatches": 0,
+              "bossWins": 0,
+              "bossKills": 0,
+              "hunterMatches": 0,
+              "hunterWins": 0,
+              "hunterKills": 0
+            },
+            "hillScore": 0,
+            "hillSec": 0,
+            "ricochetHits": 1,
+            "ricochetDamage": 14,
+            "botId": "hy-4",
+            "rank": 2,
+            "wins": 0,
+            "points": 4,
+            "kills": 1,
+            "deaths": 1,
+            "avgSurvivalSec": 57.28,
+            "shotsFired": 75,
+            "shotsHit": 8,
+            "hitRate": 0.1067,
+            "damageDealt": 100,
+            "damageTaken": 156,
+            "bricksBroken": 1,
+            "pickups": {
+              "heal": 2,
+              "rapid": 1,
+              "shield": 1
+            },
+            "stuckRatio": 0.006,
+            "blockedShotRatio": 0.04,
+            "mudRatio": 0.1142,
+            "zoneDamageTaken": 58,
+            "avgSpeed": 84.63,
+            "avgEngagementDistance": 294.28,
+            "avgMs": 0.59146,
+            "maxMs": 3.5136,
+            "timeouts": 0,
+            "errors": [],
+            "say": [
+              "全图视野，先算提前量再开炮",
+              "缩圈逼近，回中心借钢墙"
+            ]
+          },
+          "capabilities": {
+            "points": 4,
+            "hitRate": 0.1067,
+            "avoidStuckRate": 0.994,
+            "clearShotRate": 0.96,
+            "avgSurvivalSec": 57.28,
+            "ricochetHits": 1
+          },
+          "codeLines": 401,
+          "diffAdded": 0,
+          "diffRemoved": 0,
+          "thinkingSource": "raw_cot",
+          "thinkingTokens": null,
+          "durationMs": 600052,
+          "compiled": false,
+          "fallback": true,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": ""
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "phase": "verification",
+      "folder": "verification",
+      "mode": "ffa",
+      "mutatorName": null,
+      "environmentDelta": [],
+      "agents": [
+        {
+          "botId": "gpt-6-3-astra",
+          "name": "GPT-6.3 Astra",
+          "color": "#22D3EE",
+          "adapter": "codex",
+          "model": "gpt-6.3-astra",
+          "metric": {
+            "honors": [
+              "首杀",
+              "零阵亡完赛"
+            ],
+            "perMap": {
+              "十字要塞": {
+                "matches": 1,
+                "wins": 1,
+                "avgPoints": 5,
+                "kills": 1,
+                "hitRate": 0.1408,
+                "stuckRatio": 0.0007
+              },
+              "砖墙迷宫": {
+                "matches": 1,
+                "wins": 1,
+                "avgPoints": 5,
+                "kills": 1,
+                "hitRate": 0.1948,
+                "stuckRatio": 0
+              }
+            },
+            "headToHead": {
+              "gemini-neon": {
+                "kills": 1,
+                "deaths": 0,
+                "damageDealt": 128,
+                "damageTaken": 84
+              },
+              "doubao-2-2-turbo": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 42,
+                "damageTaken": 28
+              },
+              "hy-4": {
+                "kills": 1,
+                "deaths": 0,
+                "damageDealt": 156,
+                "damageTaken": 14
+              }
+            },
+            "roleStats": {
+              "bossMatches": 0,
+              "bossWins": 0,
+              "bossKills": 0,
+              "hunterMatches": 0,
+              "hunterWins": 0,
+              "hunterKills": 0
+            },
+            "hillScore": 0,
+            "hillSec": 0,
+            "ricochetHits": 1,
+            "ricochetDamage": 14,
+            "botId": "gpt-6-3-astra",
+            "rank": 1,
+            "wins": 2,
+            "points": 10,
+            "kills": 2,
+            "deaths": 0,
+            "avgSurvivalSec": 73.87,
+            "shotsFired": 148,
+            "shotsHit": 25,
+            "hitRate": 0.1689,
+            "damageDealt": 326,
+            "damageTaken": 126,
+            "bricksBroken": 12,
+            "pickups": {
+              "heal": 5,
+              "rapid": 1,
+              "shield": 0
+            },
+            "stuckRatio": 0.0003,
+            "blockedShotRatio": 0.0203,
+            "mudRatio": 0.0017,
+            "zoneDamageTaken": 0,
+            "avgSpeed": 86.75,
+            "avgEngagementDistance": 177.64,
+            "avgMs": 0.24538,
+            "maxMs": 8.6939,
+            "timeouts": 0,
+            "errors": [],
+            "say": [
+              "夜隼二型，截击航线已定。",
+              "弹道已读，换线。",
+              "借一面钢墙，送一发回礼。"
+            ]
+          },
+          "capabilities": {
+            "points": 10,
+            "hitRate": 0.1689,
+            "avoidStuckRate": 0.9997,
+            "clearShotRate": 0.9797,
+            "avgSurvivalSec": 73.87,
+            "ricochetHits": 1
+          },
+          "codeLines": 2416,
+          "diffAdded": 0,
+          "diffRemoved": 0,
+          "thinkingSource": "none",
+          "thinkingTokens": null,
+          "durationMs": 0,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": ""
+        },
+        {
+          "botId": "gemini-neon",
+          "name": "Gemini Neon",
+          "color": "#3B82F6",
+          "adapter": "agy",
+          "model": "gemini-4-neon-high",
+          "metric": {
+            "honors": [
+              "首杀"
+            ],
+            "perMap": {
+              "十字要塞": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 3,
+                "kills": 1,
+                "hitRate": 0.1351,
+                "stuckRatio": 0.0013
+              },
+              "砖墙迷宫": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 4,
+                "kills": 2,
+                "hitRate": 0.1,
+                "stuckRatio": 0.0014
+              }
+            },
+            "headToHead": {
+              "gpt-6-3-astra": {
+                "kills": 0,
+                "deaths": 1,
+                "damageDealt": 84,
+                "damageTaken": 128
+              },
+              "doubao-2-2-turbo": {
+                "kills": 2,
+                "deaths": 0,
+                "damageDealt": 102,
+                "damageTaken": 0
+              },
+              "hy-4": {
+                "kills": 1,
+                "deaths": 0,
+                "damageDealt": 16,
+                "damageTaken": 0
+              }
+            },
+            "roleStats": {
+              "bossMatches": 0,
+              "bossWins": 0,
+              "bossKills": 0,
+              "hunterMatches": 0,
+              "hunterWins": 0,
+              "hunterKills": 0
+            },
+            "hillScore": 0,
+            "hillSec": 0,
+            "ricochetHits": 3,
+            "ricochetDamage": 42,
+            "botId": "gemini-neon",
+            "rank": 2,
+            "wins": 0,
+            "points": 7,
+            "kills": 3,
+            "deaths": 1,
+            "avgSurvivalSec": 73.87,
+            "shotsFired": 154,
+            "shotsHit": 18,
+            "hitRate": 0.1169,
+            "damageDealt": 202,
+            "damageTaken": 128,
+            "bricksBroken": 17,
+            "pickups": {
+              "heal": 0,
+              "rapid": 0,
+              "shield": 1
+            },
+            "stuckRatio": 0.0014,
+            "blockedShotRatio": 0.013,
+            "mudRatio": 0.0504,
+            "zoneDamageTaken": 0,
+            "avgSpeed": 81.18,
+            "avgEngagementDistance": 196.66,
+            "avgMs": 0.29735,
+            "maxMs": 5.3794,
+            "timeouts": 0,
+            "errors": [],
+            "say": [
+              "Neon v2就位，镜像弹道校准完毕",
+              "护盾上线，准备压进换血",
+              "镜像反射角锁定，接炮！",
+              "击毁确认，锁定下一个目标",
+              "残局收网，全速压制！",
+              "装甲告急，转入拉扯寻医"
+            ]
+          },
+          "capabilities": {
+            "points": 7,
+            "hitRate": 0.1169,
+            "avoidStuckRate": 0.9986,
+            "clearShotRate": 0.987,
+            "avgSurvivalSec": 73.87,
+            "ricochetHits": 3
+          },
+          "codeLines": 1698,
+          "diffAdded": 0,
+          "diffRemoved": 0,
+          "thinkingSource": "none",
+          "thinkingTokens": null,
+          "durationMs": 0,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": ""
+        },
+        {
+          "botId": "doubao-2-2-turbo",
+          "name": "Doubao 2.2 Turbo",
+          "color": "#EAB308",
+          "adapter": "doubao",
+          "model": "seed-2-2-preview",
+          "metric": {
+            "honors": [],
+            "perMap": {
+              "十字要塞": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 1,
+                "kills": 0,
+                "hitRate": 0.0303,
+                "stuckRatio": 0
+              },
+              "砖墙迷宫": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 1,
+                "kills": 0,
+                "hitRate": 0.3636,
+                "stuckRatio": 0
+              }
+            },
+            "headToHead": {
+              "gpt-6-3-astra": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 28,
+                "damageTaken": 42
+              },
+              "gemini-neon": {
+                "kills": 0,
+                "deaths": 2,
+                "damageDealt": 0,
+                "damageTaken": 102
+              },
+              "hy-4": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 28,
+                "damageTaken": 56
+              }
+            },
+            "roleStats": {
+              "bossMatches": 0,
+              "bossWins": 0,
+              "bossKills": 0,
+              "hunterMatches": 0,
+              "hunterWins": 0,
+              "hunterKills": 0
+            },
+            "hillScore": 0,
+            "hillSec": 0,
+            "ricochetHits": 1,
+            "ricochetDamage": 0,
+            "botId": "doubao-2-2-turbo",
+            "rank": 3,
+            "wins": 0,
+            "points": 2,
+            "kills": 0,
+            "deaths": 2,
+            "avgSurvivalSec": 56.11,
+            "shotsFired": 44,
+            "shotsHit": 5,
+            "hitRate": 0.1136,
+            "damageDealt": 56,
+            "damageTaken": 200,
+            "bricksBroken": 3,
+            "pickups": {
+              "heal": 0,
+              "rapid": 0,
+              "shield": 0
+            },
+            "stuckRatio": 0,
+            "blockedShotRatio": 0,
+            "mudRatio": 0.0285,
+            "zoneDamageTaken": 0,
+            "avgSpeed": 23.03,
+            "avgEngagementDistance": 338.96,
+            "avgMs": 0.16358,
+            "maxMs": 7.2278,
+            "timeouts": 0,
+            "errors": [],
+            "say": []
+          },
+          "capabilities": {
+            "points": 2,
+            "hitRate": 0.1136,
+            "avoidStuckRate": 1,
+            "clearShotRate": 1,
+            "avgSurvivalSec": 56.11,
+            "ricochetHits": 1
+          },
+          "codeLines": 972,
+          "diffAdded": 0,
+          "diffRemoved": 0,
+          "thinkingSource": "none",
+          "thinkingTokens": null,
+          "durationMs": 0,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": ""
+        },
+        {
+          "botId": "hy-4",
+          "name": "HY 4",
+          "color": "#38BDF8",
+          "adapter": "codebuddy",
+          "model": "hy4std",
+          "metric": {
+            "honors": [],
+            "perMap": {
+              "十字要塞": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 0,
+                "kills": 0,
+                "hitRate": 0.0476,
+                "stuckRatio": 0
+              },
+              "砖墙迷宫": {
+                "matches": 1,
+                "wins": 0,
+                "avgPoints": 0,
+                "kills": 0,
+                "hitRate": 0.16,
+                "stuckRatio": 0.0009
+              }
+            },
+            "headToHead": {
+              "gpt-6-3-astra": {
+                "kills": 0,
+                "deaths": 1,
+                "damageDealt": 14,
+                "damageTaken": 156
+              },
+              "gemini-neon": {
+                "kills": 0,
+                "deaths": 1,
+                "damageDealt": 0,
+                "damageTaken": 16
+              },
+              "doubao-2-2-turbo": {
+                "kills": 0,
+                "deaths": 0,
+                "damageDealt": 56,
+                "damageTaken": 28
+              }
+            },
+            "roleStats": {
+              "bossMatches": 0,
+              "bossWins": 0,
+              "bossKills": 0,
+              "hunterMatches": 0,
+              "hunterWins": 0,
+              "hunterKills": 0
+            },
+            "hillScore": 0,
+            "hillSec": 0,
+            "ricochetHits": 2,
+            "ricochetDamage": 28,
+            "botId": "hy-4",
+            "rank": 4,
+            "wins": 0,
+            "points": 0,
+            "kills": 0,
+            "deaths": 2,
+            "avgSurvivalSec": 38.68,
+            "shotsFired": 46,
+            "shotsHit": 5,
+            "hitRate": 0.1087,
+            "damageDealt": 70,
+            "damageTaken": 200,
+            "bricksBroken": 4,
+            "pickups": {
+              "heal": 0,
+              "rapid": 0,
+              "shield": 1
+            },
+            "stuckRatio": 0.0006,
+            "blockedShotRatio": 0.0652,
+            "mudRatio": 0,
+            "zoneDamageTaken": 0,
+            "avgSpeed": 95.12,
+            "avgEngagementDistance": 215.38,
+            "avgMs": 0.49576,
+            "maxMs": 4.3686,
+            "timeouts": 0,
+            "errors": [],
+            "say": [
+              "全图视野，先算提前量再开炮",
+              "残血，拉距离找维修",
+              "缩圈逼近，回中心借钢墙"
+            ]
+          },
+          "capabilities": {
+            "points": 0,
+            "hitRate": 0.1087,
+            "avoidStuckRate": 0.9994,
+            "clearShotRate": 0.9348,
+            "avgSurvivalSec": 38.68,
+            "ricochetHits": 2
+          },
+          "codeLines": 401,
+          "diffAdded": 0,
+          "diffRemoved": 0,
+          "thinkingSource": "none",
+          "thinkingTokens": null,
+          "durationMs": 0,
+          "compiled": true,
+          "fallback": false,
+          "fixAttempted": false,
+          "fixSucceeded": false,
+          "speech": ""
+        }
+      ]
+    }
+  ]
+}

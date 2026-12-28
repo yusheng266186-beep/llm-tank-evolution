@@ -1,0 +1,531 @@
+--- a/bot.js
++++ b/bot.js
+@@ -1,24 +1,29 @@
+-const DIRS = [
++const D8 = [
+   [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+   [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]
+ ];
+ 
+ function think(state, memory) {
+-  const A = state.arena, grid = A.grid, ts = A.tileSize, cols = A.cols, rows = A.rows;
++  const A = state.arena;
++  const grid = A.grid, ts = A.tileSize, cols = A.cols, rows = A.rows;
+   const dur = A.durability;
+   const me = state.self, rules = state.rules, K = state.constants;
+-  const tick = state.tick;
++  const sc = state.scenario || {};
++  const tick = state.tick || 0;
+   const BS = rules.bulletSpeed || 360;
+-  const R = me.radius || K.tankRadius;
++  const TS = rules.tankSpeed || 105;
++  const R = me.radius || K.tankRadius || 18;
+   const enemies = state.enemies || [];
+   const bullets = state.bullets || [];
+   const pickups = state.pickups || [];
+-  const sc = state.scenario || {};
+ 
+-  // 安全区必须先于目标选择/站位评估声明，避免 TDZ
+-  const zone = state.zone && state.zone.active ? state.zone : { x: 560, y: 360, radius: 2000 };
++  // 安全区先声明，避免 TDZ
++  const zone = state.zone && state.zone.active
++    ? state.zone
++    : { x: A.width / 2, y: A.height / 2, radius: 4000 };
+   const dZ = Math.hypot(me.x - zone.x, me.y - zone.y);
+-  const safeR = Math.max(15, zone.radius - 50);
++  const safeR = Math.max(12, zone.radius - 45);
++  const cd = me.cooldown || 0;
+ 
+   if (!memory.init || memory.mid !== sc.matchIndex || memory.rv !== state.rulesVersion) {
+     memory.init = true;
+@@ -30,14 +35,16 @@
+     memory.pathT = -999;
+     memory.cgoal = null;
+     memory.evalT = -999;
+-    memory.tgtId = null;
+     memory.tgt = null;
++    memory.tgtId = null;
+     memory.tgtT = -999;
+     memory.lastPos = { x: me.x, y: me.y };
+     memory.stuckT = tick;
++    memory.wantHist = [];
+     memory.escUntil = 0;
+     memory.escTurn = 1;
+-    memory.lastMove = 0;
++    memory.escMove = -1;
++    memory.rev = false;
+     memory.strafe = 1;
+     memory.kills = me.kills;
+     memory.said = false;
+@@ -80,40 +87,42 @@
+     return true;
+   }
+ 
+-  // 0 = 通畅, 1 = 砖, 2 = 钢/边界
+-  function scan(x0, y0, ang, maxD, acc) {
++  // t: 0 通畅, 1 砖, 2 钢/边界
++  function scanRay(x0, y0, ang, maxD, acc) {
+     const dx = Math.cos(ang), dy = Math.sin(ang);
+-    for (let d = 8; d <= maxD; d += 4) {
++    for (let d = 6; d <= maxD; d += 4) {
+       const x = x0 + dx * d, y = y0 + dy * d;
+       const c = Math.floor(x / ts), r = Math.floor(y / ts);
+-      if (r < 0 || c < 0 || r >= rows || c >= cols) return 2;
++      if (r < 0 || c < 0 || r >= rows || c >= cols) return { t: 2, d };
+       const v = grid[r][c];
+-      if (v === 1) return 2;
++      if (v === 1) return { t: 2, d };
+       if (v === 2) {
+-        if (acc) {
+-          const k = r * cols + c;
+-          if (acc.indexOf(k) < 0) acc.push(k);
+-        }
+-        return 1;
++        if (acc && acc.indexOf(r * cols + c) < 0) acc.push(r * cols + c);
++        return { t: 1, d };
+       }
+     }
+-    return 0;
++    return { t: 0, d: maxD };
+   }
+ 
+-  function shotClear(x0, y0, ang, dist) {
++  function shotInfo(x0, y0, ang, dist) {
+     const bricks = [];
+-    const a = scan(x0, y0, ang, dist + 10, bricks);
+-    if (a === 2) return { ok: false, bricks, steel: true };
++    const c = scanRay(x0, y0, ang, dist + 12, bricks);
++    if (c.t === 2) return { ok: false, steel: true, bricks, hp: 0 };
+     const px = -Math.sin(ang) * 3.5, py = Math.cos(ang) * 3.5;
+-    if (scan(x0 + px, y0 + py, ang, dist, null) === 2) return { ok: false, bricks, steel: true };
+-    if (scan(x0 - px, y0 - py, ang, dist, null) === 2) return { ok: false, bricks, steel: true };
+-    return { ok: true, bricks, steel: false };
++    if (scanRay(x0 + px, y0 + py, ang, dist, null).t === 2) return { ok: false, steel: true, bricks, hp: 0 };
++    if (scanRay(x0 - px, y0 - py, ang, dist, null).t === 2) return { ok: false, steel: true, bricks, hp: 0 };
++    let hp = 0;
++    for (const k of bricks) {
++      const br = (k / cols) | 0, bc = k % cols;
++      hp += dur ? (dur[br][bc] || 1) : 1;
++    }
++    return { ok: true, steel: false, bricks, hp };
+   }
+ 
+   function losClear(x0, y0, x1, y1) {
+     const d = Math.hypot(x1 - x0, y1 - y0);
+     if (d < 1) return true;
+-    return shotClear(x0, y0, Math.atan2(y1 - y0, x1 - x0), Math.min(d, 640)).ok;
++    return shotInfo(x0, y0, Math.atan2(y1 - y0, x1 - x0), Math.min(d, 640)).ok;
+   }
+ 
+   function nearestFree(r, c) {
+@@ -137,13 +146,13 @@
+ 
+   const gA = memory.g, fA = memory.f, came = memory.came, st = memory.st;
+ 
+-  function astar(sr, sc, gr, gc) {
++  function astar(sr, sc0, gr, gc) {
+     st.fill(0);
+-    const start = sr * cols + sc, goal = gr * cols + gc;
++    const start = sr * cols + sc0, goal = gr * cols + gc;
+     const open = [start];
+     gA[start] = 0; fA[start] = 0; came[start] = -1; st[start] = 1;
+     let found = false, iter = 0;
+-    while (open.length && iter++ < 800) {
++    while (open.length && iter++ < 900) {
+       let bi = 0, bf = fA[open[0]];
+       for (let i = 1; i < open.length; i++) {
+         const f = fA[open[i]];
+@@ -156,7 +165,7 @@
+       st[cur] = 2;
+       const cr = (cur / cols) | 0, cc = cur % cols;
+       for (let k = 0; k < 8; k++) {
+-        const dr = DIRS[k][0], dc = DIRS[k][1];
++        const dr = D8[k][0], dc = D8[k][1];
+         const nr = cr + dr, nc = cc + dc;
+         if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) continue;
+         if (solid(nr, nc)) continue;
+@@ -165,7 +174,7 @@
+         if (st[ni] === 2) continue;
+         const v = grid[nr][nc];
+         const mult = v === 3 ? 1.7 : v === 4 ? 0.75 : 1;
+-        const ng = gA[cur] + DIRS[k][2] * mult;
++        const ng = gA[cur] + D8[k][2] * mult;
+         if (st[ni] === 0 || ng < gA[ni]) {
+           gA[ni] = ng;
+           came[ni] = cur;
+@@ -194,8 +203,8 @@
+     if (!tg) return { x: 0, y: 0, d: 0 };
+     if (!memory.path || memory.pgr !== tg[0] || memory.pgc !== tg[1] || tick - memory.pathT > 18) {
+       const sr = clamp(Math.floor(me.y / ts), 0, rows - 1);
+-      const scc = clamp(Math.floor(me.x / ts), 0, cols - 1);
+-      memory.path = astar(sr, scc, tg[0], tg[1]);
++      const sc0 = clamp(Math.floor(me.x / ts), 0, cols - 1);
++      memory.path = astar(sr, sc0, tg[0], tg[1]);
+       memory.pgr = tg[0];
+       memory.pgc = tg[1];
+       memory.pathT = tick;
+@@ -218,18 +227,21 @@
+   }
+ 
+   // ---------- 目标选择 ----------
++  if (memory.tgt && !enemies.some((e) => e.id === memory.tgt.id)) memory.tgtT = -999;
+   if (tick - memory.tgtT >= 3 || !memory.tgt) {
+     let best = null, bs = -1e9;
+     for (const e of enemies) {
+       const d = Math.hypot(e.x - me.x, e.y - me.y);
+-      let s = -d * 0.55 + (100 - e.hp) * 1.1;
+-      if (e.shield > 0) s -= 55;
+-      if (d < 260) s += 40;
+-      if (e.hp <= 28) s += 90;
+-      const ez = Math.hypot(e.x - zone.x, e.y - zone.y);
+-      if (ez > zone.radius) s += 45;
+-      if (e.id === memory.tgtId) s += 45;
+-      if (losClear(me.x, me.y, e.x, e.y)) s += 130;
++      let s = -d * 0.6 + (100 - e.hp) * 1.2;
++      if ((e.shield || 0) > 0) s -= 70;
++      if (d < 240) s += 35;
++      if (e.hp <= 28) s += 110;
++      if ((e.flash || 0) > 0 || (e.hit || 0) > 0) s += 30;
++      if (Math.hypot(e.x - zone.x, e.y - zone.y) > zone.radius) s += 40;
++      if (e.id === memory.tgtId) s += 40;
++      if (losClear(me.x, me.y, e.x, e.y)) s += 120;
++      const ta = Math.atan2(me.y - e.y, me.x - e.x);
++      if (Math.abs(wrap(ta - (e.turretAngle || 0))) < 0.25 && (e.cooldown || 0) < 0.3) s += 25;
+       if (s > bs) { bs = s; best = e; }
+     }
+     memory.tgt = best;
+@@ -239,13 +251,24 @@
+   const tgt = memory.tgt;
+ 
+   function prefRange() {
+-    let p = sc.mapIndex === 2 ? 320 : 250;
+-    if (me.hp < 40) p += 80;
+-    else if (tgt && tgt.hp < 45 && me.hp > 60) p -= 60;
+-    if (me.shield > 0) p -= 30;
++    let p = sc.mapIndex === 2 ? 230 : 195;
++    if (me.hp < 45) p = Math.min(p, 185);
++    if ((me.shield || 0) > 0) p -= 15;
+     return p;
+   }
+ 
++  function wallAdj(x, y) {
++    const c = Math.floor(x / ts), r = Math.floor(y / ts);
++    let n = 0;
++    for (let dr = -1; dr <= 1; dr++) {
++      for (let dc = -1; dc <= 1; dc++) {
++        if (!dr && !dc) continue;
++        if (solid(r + dr, c + dc)) n++;
++      }
++    }
++    return n / 8;
++  }
++
+   // ---------- 站位评估 ----------
+   function evalPos() {
+     const pref = prefRange();
+@@ -260,30 +283,33 @@
+         const x = c * ts + ts / 2, y = r * ts + ts / 2;
+         const dz = Math.hypot(x - zone.x, y - zone.y);
+         if (dz > safeR) continue;
++        if (!circleFree(x, y, R)) continue;
+         let de = 1e9, crowd = 0;
+         for (const e of enemies) {
+           const d = Math.hypot(e.x - x, e.y - y);
+           if (d < de) de = d;
+-          if (d < 230) crowd += (230 - d) * 0.25;
++          if (d < 200) crowd += (200 - d) * 0.3;
+         }
+-        let s = -Math.abs(de - pref) * 0.7 - crowd - Math.hypot(x - me.x, y - me.y) * 0.28;
+-        if (de < 140) s -= (140 - de) * 1.6;
+-        if (grid[r][c] === 3) s -= 30;
+-        if (dz < safeR * 0.35) s += 12;
+-        if (memory.cgoal && Math.hypot(x - memory.cgoal.x, y - memory.cgoal.y) < 30) s += 28;
++        let s = -Math.abs(de - pref) * 0.8 - crowd - Math.hypot(x - me.x, y - me.y) * 0.3;
++        if (de < 120) s -= (120 - de) * 2.0;
++        if (grid[r][c] === 3) s -= 40;
++        if (dz < safeR * 0.4) s += 10;
++        s -= wallAdj(x, y) * 22;
++        if (x < 50 || x > A.width - 50 || y < 50 || y > A.height - 50) s -= 30;
++        if (memory.cgoal && Math.hypot(x - memory.cgoal.x, y - memory.cgoal.y) < 32) s += 30;
+         cands.push({ x, y, s });
+       }
+     }
+     if (!cands.length) return null;
+     cands.sort((a, b) => b.s - a.s);
+     let best = null, bs = -1e9;
+-    for (let i = 0; i < Math.min(5, cands.length); i++) {
++    for (let i = 0; i < Math.min(6, cands.length); i++) {
+       const c = cands[i];
+       let bonus = 0;
+       if (tgt) {
+         const los = losClear(c.x, c.y, tgt.x, tgt.y);
+-        bonus += los ? 55 : -35;
+-        if (me.hp < 40 && !los) bonus += 30;
++        if (cd > 0.4) bonus += los ? -8 : 26;
++        else bonus += los ? 70 : -40;
+       }
+       if (c.s + bonus > bs) { bs = c.s + bonus; best = c; }
+     }
+@@ -302,9 +328,9 @@
+       if (Math.hypot(p.x - zone.x, p.y - zone.y) > zone.radius - 25) continue;
+       if (dp > 460) continue;
+       let val;
+-      if (p.type === 'shield') val = me.shield > 0 ? 20 : 120;
+-      else if (p.type === 'heal') val = me.hp < 50 ? 140 : me.hp < 80 ? 80 : 15;
+-      else val = me.rapid > 0 ? 15 : 70;
++      if (p.type === 'shield') val = (me.shield || 0) > 0 ? 20 : 130;
++      else if (p.type === 'heal') val = me.hp < 50 ? 150 : me.hp < 75 ? 90 : 10;
++      else val = (me.rapid || 0) > 0 ? 15 : 75;
+       val -= dp * 0.45;
+       for (const e of enemies) {
+         if (Math.hypot(e.x - p.x, e.y - p.y) < dp - 40) { val -= 90; break; }
+@@ -314,7 +340,7 @@
+     if (bp) goal = { x: bp.x, y: bp.y };
+     else if (!enemies.length) goal = { x: zone.x, y: zone.y };
+     else {
+-      if (tick - memory.evalT >= 10) {
++      if (tick - memory.evalT >= 8) {
+         const c = evalPos();
+         memory.evalT = tick;
+         if (c) memory.cgoal = { x: c.x, y: c.y };
+@@ -325,127 +351,161 @@
+ 
+   const dir = goal ? dirTo(goal) : { x: 0, y: 0, d: 0 };
+ 
+-  // ---------- 躲弹 ----------
+-  let dodgeX = 0, dodgeY = 0, threatened = false;
++  // ---------- 躲弹：威胁弹 + 16 方向候选 ----------
++  const threats = [];
+   for (const b of bullets) {
+     if (b.owner === me.id) continue;
+-    const sp2 = b.vx * b.vx + b.vy * b.vy;
+-    if (sp2 < 1) continue;
++    const sp = Math.hypot(b.vx, b.vy);
++    if (sp < 20) continue;
+     const rx = me.x - b.x, ry = me.y - b.y;
+-    const t = (rx * b.vx + ry * b.vy) / sp2;
+-    if (t < 0 || t > 0.9) continue;
+-    const cx = b.x + b.vx * t - me.x, cy = b.y + b.vy * t - me.y;
+-    const d = Math.hypot(cx, cy);
+-    const danger = R + 3 + 9;
+-    if (d >= danger) continue;
+-    let px, py;
+-    if (d > 0.5) { px = -cx / d; py = -cy / d; }
+-    else { const s = Math.sqrt(sp2); px = -b.vy / s; py = b.vx / s; }
+-    const w = (danger - d) / danger + 0.4;
+-    if (!circleFree(me.x + px * 26, me.y + py * 26, R)) {
+-      if (circleFree(me.x - px * 26, me.y - py * 26, R)) { px = -px; py = -py; }
+-      else { px = 0; py = 0; }
+-    }
+-    dodgeX += px * w;
+-    dodgeY += py * w;
+-    threatened = true;
++    const tca = (rx * b.vx + ry * b.vy) / (sp * sp);
++    if (tca < -0.05 || tca > 1.1) continue;
++    const miss = Math.hypot(b.x + b.vx * tca - me.x, b.y + b.vy * tca - me.y);
++    if (miss > R + 3 + 22) continue;
++    threats.push(b);
+   }
+ 
+-  let vx = dir.x, vy = dir.y;
+-  if (threatened) { vx += dodgeX * 1.8; vy += dodgeY * 1.8; }
+-  let vm = Math.hypot(vx, vy);
+-  if (vm < 0.15) {
++  let wantX = dir.x, wantY = dir.y;
++  if (threats.length) {
++    let bestS = -1e9, bx = dir.x, by = dir.y;
++    const N = 16;
++    for (let i = 0; i < N; i++) {
++      const a = (i / N) * Math.PI * 2;
++      const ux = Math.cos(a), uy = Math.sin(a);
++      let pen = 0, blocked = false, ex = me.x, ey = me.y;
++      for (let k = 1; k <= 5; k++) {
++        const t = k * 0.1;
++        const nx = me.x + ux * TS * t, ny = me.y + uy * TS * t;
++        if (!circleFree(nx, ny, R)) { blocked = true; break; }
++        ex = nx; ey = ny;
++        for (const b of threats) {
++          const d = Math.hypot(b.x + b.vx * t - nx, b.y + b.vy * t - ny);
++          const lim = R + 3 + 6;
++          if (d < lim) pen += ((lim - d) * 30) / (0.6 + t);
++        }
++      }
++      if (blocked) pen += 25;
++      if (Math.hypot(ex - zone.x, ey - zone.y) > zone.radius - 15) pen += 60;
++      let s = -pen + (ux * dir.x + uy * dir.y) * 22;
++      if (!circleFree(me.x + ux * 60, me.y + uy * 60, R)) s -= 18;
++      if (s > bestS) { bestS = s; bx = ux; by = uy; }
++    }
++    wantX = bx;
++    wantY = by;
++  } else if (Math.hypot(wantX, wantY) < 0.1) {
+     if (tgt) {
+       const a = Math.atan2(tgt.y - me.y, tgt.x - me.x);
+-      vx = -Math.sin(a) * memory.strafe;
+-      vy = Math.cos(a) * memory.strafe;
++      wantX = -Math.sin(a) * memory.strafe;
++      wantY = Math.cos(a) * memory.strafe;
+     } else {
+-      vx = -(me.y - zone.y);
+-      vy = me.x - zone.x;
++      wantX = -(me.y - zone.y);
++      wantY = me.x - zone.x;
+     }
+-    const n = Math.hypot(vx, vy) || 1;
+-    vx /= n; vy /= n;
+-    if (!circleFree(me.x + vx * 30, me.y + vy * 30, R)) memory.strafe = -memory.strafe;
+-    vm = 1;
++    const n = Math.hypot(wantX, wantY) || 1;
++    wantX /= n;
++    wantY /= n;
++    if (!circleFree(me.x + wantX * 30, me.y + wantY * 30, R)) memory.strafe = -memory.strafe;
+   }
+ 
+-  // ---------- 底盘 ----------
+-  let move = 0, turn = 0;
+-  const want = Math.atan2(vy, vx);
++  // ---------- 底盘（带前进/倒车滞回） ----------
++  const want = Math.atan2(wantY, wantX);
+   const diff = wrap(want - me.angle);
+-  if (Math.abs(diff) <= 1.75) {
+-    move = Math.max(0.35, Math.cos(diff));
+-    turn = clamp(diff * 3, -1, 1);
++  let rev = memory.rev;
++  if (Math.abs(diff) > 1.95) rev = true;
++  else if (Math.abs(diff) < 1.55) rev = false;
++  memory.rev = rev;
++  let move, turn;
++  if (!rev) {
++    move = Math.max(0.4, Math.cos(diff));
++    turn = clamp(diff * 3.2, -1, 1);
+   } else {
+     const d2 = wrap(want + Math.PI - me.angle);
+     move = -1;
+-    turn = clamp(d2 * 3, -1, 1);
++    turn = clamp(d2 * 3.2, -1, 1);
+   }
+ 
+-  if (tick - memory.stuckT >= 20) {
++  // ---------- 脱困（只在真堵且航向稳定时触发） ----------
++  memory.wantHist.push(want);
++  if (memory.wantHist.length > 24) memory.wantHist.shift();
++  if (tick - memory.stuckT >= 24) {
+     const moved = Math.hypot(me.x - memory.lastPos.x, me.y - memory.lastPos.y);
+-    if (moved < 8 && memory.lastMove > 0.3) {
+-      memory.escUntil = tick + 22;
++    let spread = 0;
++    for (const w of memory.wantHist) spread = Math.max(spread, Math.abs(wrap(w - want)));
++    const blockedF = !circleFree(me.x + Math.cos(me.angle) * 26, me.y + Math.sin(me.angle) * 26, R);
++    const blockedB = !circleFree(me.x - Math.cos(me.angle) * 26, me.y - Math.sin(me.angle) * 26, R);
++    if (moved < 7 && spread < 0.7 && (blockedF || blockedB)) {
++      memory.escUntil = tick + 20;
++      memory.escMove = blockedF ? -1 : 1;
+       memory.escTurn = tick % 2 ? 1 : -1;
+       memory.path = null;
+       memory.evalT = -999;
+     }
+     memory.lastPos = { x: me.x, y: me.y };
+     memory.stuckT = tick;
++    memory.wantHist.length = 0;
+   }
+   if (tick < memory.escUntil) {
+-    move = -0.9;
++    move = memory.escMove * 0.9;
+     turn = memory.escTurn;
+   }
+ 
+   // ---------- 火控 ----------
+-  let aimAngle = me.turretAngle, fire = false;
+-  if (tgt) {
+-    const mx = me.x, my = me.y;
+-    let tt = Math.hypot(tgt.x - mx, tgt.y - my) / BS;
+-    let sx = tgt.x, sy = tgt.y;
+-    for (let i = 0; i < 5; i++) {
+-      sx = tgt.x + (tgt.vx || 0) * tt;
+-      sy = tgt.y + (tgt.vy || 0) * tt;
+-      tt = Math.hypot(sx - mx, sy - my) / BS;
++  function solveShot(e) {
++    const tvx = e.vx || 0, tvy = e.vy || 0;
++    const tsp = Math.hypot(tvx, tvy);
++    const d0 = Math.hypot(e.x - me.x, e.y - me.y);
++    let tt = d0 / BS, sx = e.x, sy = e.y;
++    for (let i = 0; i < 6; i++) {
++      sx = e.x + tvx * tt;
++      sy = e.y + tvy * tt;
++      tt = Math.hypot(sx - me.x, sy - me.y) / BS;
+     }
+-    const cand = [
+-      { x: sx, y: sy, lead: true },
+-      { x: tgt.x, y: tgt.y, lead: false }
+-    ];
+-    aimAngle = Math.atan2(sy - my, sx - mx);
+-    for (let i = 0; i < 2; i++) {
+-      const c = cand[i];
+-      const d = Math.hypot(c.x - mx, c.y - my);
+-      if (d > 620) continue;
+-      const a = Math.atan2(c.y - my, c.x - mx);
+-      const r = shotClear(mx, my, a, d);
+-      let ok = r.ok;
+-      if (!ok && !r.steel && r.bricks.length > 0 && r.bricks.length <= 2 && d < 280 && me.hp > 35) {
+-        let total = 0;
+-        for (const k of r.bricks) {
+-          const br = (k / cols) | 0, bc = k % cols;
+-          total += dur ? dur[br][bc] || 1 : 1;
+-        }
+-        if (total <= 3) ok = true;
++    const maxT = tsp < 30 ? 1.7 : 0.95;
++    const tries = [{ x: sx, y: sy, t: tt }];
++    if (tsp >= 30) tries.push({ x: e.x, y: e.y, t: d0 / BS });
++    for (const c of tries) {
++      const d = Math.hypot(c.x - me.x, c.y - me.y);
++      if (d > 640 || c.t > maxT) continue;
++      const a = Math.atan2(c.y - me.y, c.x - me.x);
++      const info = shotInfo(me.x, me.y, a, d);
++      let ok = info.ok;
++      if (!ok && !info.steel && info.bricks.length <= 2 && info.hp <= 3 && d < 300 && me.hp > 30) ok = true;
++      if (ok) return { a, d, sx, sy };
++    }
++    return null;
++  }
++
++  let aimAngle = me.turretAngle, fire = false;
++  if (enemies.length) {
++    let sol = tgt ? solveShot(tgt) : null;
++    if (!sol) {
++      const sorted = enemies.slice().sort((p, q) =>
++        Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y));
++      for (let i = 0; i < Math.min(3, sorted.length); i++) {
++        if (sorted[i] === tgt) continue;
++        sol = solveShot(sorted[i]);
++        if (sol) break;
+       }
+-      if (!ok) continue;
+-      aimAngle = a;
+-      if (me.cooldown <= 0.02 && Math.abs(wrap(a - me.turretAngle)) < 0.08) fire = true;
+-      break;
+     }
++    if (sol) {
++      aimAngle = sol.a;
++      const err = Math.abs(wrap(sol.a - me.turretAngle));
++      const tol = clamp(10 / Math.max(40, sol.d), 0.03, 0.09);
++      if (cd <= 0.02 && err < tol) fire = true;
++    } else if (tgt) {
++      aimAngle = Math.atan2(tgt.y - me.y, tgt.x - me.x);
++    }
+   }
+ 
+   let say;
+   if (!memory.said && tick < 5) {
+     memory.said = true;
+-    say = 'M4入场：护盾先拿，圈里见';
++    say = '带炮进圈，残血不停火';
+   } else if (me.kills > memory.kills) {
+     memory.kills = me.kills;
+-    say = '收一个，圈里继续';
++    say = '收一个，继续开火';
+   }
+ 
+-  memory.lastMove = Math.abs(move);
+   const out = { move, turn, aimAngle, fire };
+   if (say) out.say = say;
+   return out;

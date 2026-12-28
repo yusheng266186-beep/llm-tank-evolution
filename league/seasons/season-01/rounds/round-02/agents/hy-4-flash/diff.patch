@@ -1,0 +1,440 @@
+--- a/bot.js
++++ b/bot.js
+@@ -9,10 +9,20 @@
+   const bulletR = C.bulletRadius || 3;
+   const bSpeed = R.bulletSpeed || 360;
+   const maxBounces = R.bounces != null ? R.bounces : 1;
+-  const cdSec = (R.cooldown || 0.82) * (me.rapid ? (C.rapidCooldownScale || 0.5) : 1);
++  const bounceBonus = R.ricochetDamageBonus != null
++    ? R.ricochetDamageBonus
++    : ((S.modeConfig && S.modeConfig.ricochetDamageBonus) || 0);
++  const baseDmg = R.damage || 14;
++  const traceLen = 1600;
++  const cdSec = cdFramesFrom(R, me, C, dt);
+   const cdFrames = Math.max(6, Math.ceil(cdSec / dt));
+   const Z = S.zone || { x: W / 2, y: H / 2, radius: 700, active: false };
+ 
++  function cdFramesFrom(rules, self, cons, d) {
++    const cd = (rules.cooldown || 0.82) * (self.rapid ? (cons.rapidCooldownScale || 0.5) : 1);
++    return cd;
++  }
++
+   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+   const wrap = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+   const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+@@ -26,6 +36,8 @@
+     M.aim = null; M.lockId = null; M.lockTick = -1e9;
+     M.hist = []; M.stuck = 0; M.escape = 0; M.escapeDir = 0;
+     M.strafeSign = 1; M.strafeTick = -1e9;
++    M.steerAngle = null;
++    M.dodgeX = 0; M.dodgeY = 0;
+     M.said = false;
+   }
+ 
+@@ -68,7 +80,6 @@
+     return true;
+   }
+ 
+-  // DDA 射线：钢墙/边界反弹，砖墙吸收
+   function castRay(ox, oy, dx, dy, maxDist) {
+     let tb = Infinity, bnx = 0, bny = 0;
+     if (dx > 1e-9) { tb = (W - ox) / dx; bnx = -1; }
+@@ -87,7 +98,7 @@
+     let tmy = sy > 0 ? ((r + 1) * TS - oy) / dy : (sy < 0 ? (r * TS - oy) / dy : Infinity);
+     const tdx = sx !== 0 ? Math.abs(TS / dx) : Infinity;
+     const tdy = sy !== 0 ? Math.abs(TS / dy) : Infinity;
+-    for (let i = 0; i < 80; i++) {
++    for (let i = 0; i < 90; i++) {
+       let t, nx, ny;
+       if (tmx < tmy) { t = tmx; tmx += tdx; c += sx; nx = -sx; ny = 0; }
+       else { t = tmy; tmy += tdy; r += sy; nx = 0; ny = -sy; }
+@@ -147,15 +158,15 @@
+     return { d: bestD, s: bestS };
+   }
+ 
+-  // 沿弹道弧长迭代求解真实飞行时间，再比较「届时弹丸位置」与「届时敌人位置」
++  const tMax = Math.min(2.6, traceLen / bSpeed);
+   function evalAngle(angle, e) {
+-    const tr = traceShot(me.x, me.y, Math.cos(angle), Math.sin(angle), maxBounces, 1180);
++    const tr = traceShot(me.x, me.y, Math.cos(angle), Math.sin(angle), maxBounces, traceLen);
+     const tol = (e.radius || tankR) + bulletR - 1;
+-    let t = clamp(dist(me.x, me.y, e.x, e.y) / bSpeed, 0.02, 1.8);
+-    for (let k = 0; k < 3; k++) {
++    let t = clamp(dist(me.x, me.y, e.x, e.y) / bSpeed, 0.02, tMax);
++    for (let k = 0; k < 4; k++) {
+       const px = e.x + (e.vx || 0) * t, py = e.y + (e.vy || 0) * t;
+       const c = closestOnTraj(tr, px, py);
+-      t = clamp(c.s / bSpeed, 0.02, 1.8);
++      t = clamp(c.s / bSpeed, 0.02, tMax);
+     }
+     const px = e.x + (e.vx || 0) * t, py = e.y + (e.vy || 0) * t;
+     const pt = trajPoint(tr, bSpeed * t);
+@@ -166,7 +177,7 @@
+   function mirrorAngle(fn, e) {
+     const m0 = fn(e.x, e.y);
+     const len = dist(me.x, me.y, m0.x, m0.y);
+-    const t = Math.min(1.6, len / bSpeed);
++    const t = Math.min(1.8, len / bSpeed);
+     const m = fn(e.x + (e.vx || 0) * t, e.y + (e.vy || 0) * t);
+     return Math.atan2(m.y - me.y, m.x - me.x);
+   }
+@@ -180,14 +191,14 @@
+       for (let c = 0; c < A.cols; c++) {
+         if (cellVal(c, r) !== 1) continue;
+         const cx = (c + 0.5) * TS, cy = (r + 0.5) * TS;
+-        if (dist(me.x, me.y, cx, cy) > 330 || dist(e.x, e.y, cx, cy) > 430) continue;
++        if (dist(me.x, me.y, cx, cy) > 350 || dist(e.x, e.y, cx, cy) > 450) continue;
+         const perp = Math.abs((cx - mx) * (-ey / el) + (cy - my) * (ex / el));
+-        if (perp > 175) continue;
++        if (perp > 190) continue;
+         cands.push({ c, r, perp });
+       }
+     }
+     cands.sort((a, b) => a.perp - b.perp);
+-    for (let k = 0; k < Math.min(8, cands.length); k++) {
++    for (let k = 0; k < Math.min(6, cands.length); k++) {
+       const { c, r } = cands[k];
+       const x0 = c * TS, x1 = x0 + TS, y0 = r * TS, y1 = y0 + TS;
+       const faces = [
+@@ -216,11 +227,20 @@
+       + (e.hp <= 14 ? 65 : 0) + (e.role === 'boss' ? 20 : 0);
+     return { e, d, base };
+   }).sort((a, b) => b.base - a.base);
+-  const deep = ranked.slice(0, 5);
++  const deep = ranked.slice(0, 4);
+   if (M.lockId && !deep.some(r => r.e.id === M.lockId)) {
+     const lr = ranked.find(r => r.e.id === M.lockId);
+     if (lr) deep.push(lr);
+   }
++
++  function scoreRes(e, base, res) {
++    const nb = res.tr.bounces;
++    const dmg = baseDmg * (1 + nb * bounceBonus);
++    return base + (e.id === M.lockId ? lockBonus : 0)
++      + (res.hit ? 140 + (dmg - baseDmg) * 5.5 : 0)
++      - res.err * 3.2 - res.len * 0.012 - nb * 2.5;
++  }
++
+   for (const r of deep) {
+     const e = r.e, d = r.d, base = r.base;
+     const seen = new Set();
+@@ -229,20 +249,18 @@
+       const key = Math.round(wrap(res.angle) * 55);
+       if (seen.has(key)) return;
+       seen.add(key);
+-      const q = base + (e.id === M.lockId ? lockBonus : 0)
+-        + (res.hit ? 140 : 0) - res.err * 3.5
+-        - res.len * 0.025 - res.tr.bounces * 14;
++      const q = scoreRes(e, base, res);
+       if (!best || q > best.q) best = { q, e, d, angle: res.angle, res };
+     };
+-    const t0 = clamp(d / bSpeed, 0.02, 1.8);
++    const t0 = clamp(d / bSpeed, 0.02, tMax);
+     const a0 = Math.atan2(e.y + (e.vy || 0) * t0 - me.y,
+                           e.x + (e.vx || 0) * t0 - me.x);
+     const r0 = evalAngle(a0, e);
+     const a1 = Math.atan2(r0.py - me.y, r0.px - me.x);
+     consider(r0);
+     consider(evalAngle(a1, e));
+-    consider(evalAngle(a1 + 0.018, e));
+-    consider(evalAngle(a1 - 0.018, e));
++    consider(evalAngle(a1 + 0.022, e));
++    consider(evalAngle(a1 - 0.022, e));
+     consider(evalAngle(mirrorAngle((x, y) => ({ x: -x, y }), e), e));
+     consider(evalAngle(mirrorAngle((x, y) => ({ x: 2 * W - x, y }), e), e));
+     consider(evalAngle(mirrorAngle((x, y) => ({ x, y: -y }), e), e));
+@@ -251,44 +269,57 @@
+     for (const a of sm) consider(evalAngle(a, e));
+   }
+ 
++  // 最优角附近精修，压掉 3 弹分支的擦墙/擦边
+   if (best) {
++    const base = best.e === ranked[0].e ? ranked[0].base : 130;
++    for (const off of [-0.04, -0.025, -0.012, -0.006, 0.006, 0.012, 0.025, 0.04]) {
++      const r = evalAngle(best.angle + off, best.e);
++      const q = scoreRes(best.e, base, r);
++      if (q > best.q) best = { q, e: best.e, d: best.d, angle: r.angle, res: r };
++    }
++  }
++
++  if (best) {
+     if (best.e.id !== M.lockId) { M.lockId = best.e.id; M.lockTick = S.tick; }
+   } else M.lockId = null;
+ 
+-  // 炮塔按角速度限幅，稳定后再开火
++  // 炮塔按角速度限幅，稳定后开火（门槛比上版放松）
+   const ideal = best ? best.angle : (enemies.length
+     ? Math.atan2(enemies[0].y - me.y, enemies[0].x - me.x)
+     : (me.turretAngle || 0));
+   if (M.aim == null) M.aim = me.turretAngle || 0;
+-  const slew = (C.turretTurnRate || 6.5) * dt * 0.92;
++  const slew = (C.turretTurnRate || 6.5) * dt * 0.96;
+   M.aim = wrap(M.aim + clamp(wrap(ideal - M.aim), -slew, slew));
+   const aimAngle = M.aim;
+-  const settled = Math.abs(wrap(ideal - M.aim)) < 0.035;
++  const settled = Math.abs(wrap(ideal - M.aim)) < 0.065;
+ 
+   let fire = false;
+   if (best && best.res.hit && settled && S.tick - M.lastFireTick >= cdFrames) {
+-    let dup = false, ownLive = 0;
+-    for (const b of S.bullets || []) {
+-      if (b.owner !== me.id) continue;
+-      if (b.life > 0.1) ownLive++;
+-      if (Math.abs(wrap(Math.atan2(b.vy, b.vx) - aimAngle)) < 0.055 &&
+-          dist(b.x, b.y, me.x, me.y) < 420) dup = true;
+-    }
+-    if (!dup && ownLive < 3) {
+-      fire = true;
+-      M.lastFireTick = S.tick;
++    const close = best.d < 130;
++    if (best.res.err <= (close ? 3 : -1)) {
++      let dup = false, ownLive = 0;
++      for (const b of S.bullets || []) {
++        if (b.owner !== me.id) continue;
++        if (b.life > 0.1) ownLive++;
++        if (Math.abs(wrap(Math.atan2(b.vy, b.vx) - aimAngle)) < 0.035 &&
++            dist(b.x, b.y, me.x, me.y) < 260) dup = true;
++      }
++      if (!dup && ownLive < 4) {
++        fire = true;
++        M.lastFireTick = S.tick;
++      }
+     }
+   }
+ 
+-  // 躲避来弹（含其剩余反弹），并采样短时弹道供走位评分
++  // 躲避来弹（跟进 3 次反弹）并采样短时弹道供走位评分
+   let dxD = 0, dyD = 0, dodgeUrg = 0;
+   const bulletSamples = [];
+   for (const b of S.bullets || []) {
+     if (b.owner === me.id) continue;
+     const spd = Math.hypot(b.vx, b.vy);
+     if (spd < 1) continue;
+-    const rem = clamp((b.maxBounces != null ? b.maxBounces : maxBounces) - (b.bounces || 0), 0, 2);
+-    const tr = traceShot(b.x, b.y, b.vx / spd, b.vy / spd, rem, 430);
++    const rem = clamp((b.maxBounces != null ? b.maxBounces : maxBounces) - (b.bounces || 0), 0, 3);
++    const tr = traceShot(b.x, b.y, b.vx / spd, b.vy / spd, rem, 520);
+     let acc = 0, bestD = Infinity, bs = null, btt = 0, bcx = 0, bcy = 0;
+     for (const s of tr.segs) {
+       const l2 = s.len * s.len;
+@@ -302,12 +333,12 @@
+       for (let i = 1; i <= steps; i++) {
+         const uu = i / steps;
+         const t = (acc + uu * s.len) / spd;
+-        if (t > 0.6) break;
++        if (t > 0.7) break;
+         bulletSamples.push({ x: s.x0 + (s.x1 - s.x0) * uu, y: s.y0 + (s.y1 - s.y0) * uu, t });
+       }
+       acc += s.len;
+     }
+-    const danger = tankR + bulletR + 15;
++    const danger = tankR + bulletR + 18;
+     if (bs && bestD < danger) {
+       const w = (1 - bestD / danger) * (1 - btt / 0.85);
+       let px = -bs.dirY, py = bs.dirX;
+@@ -316,6 +347,8 @@
+       dodgeUrg = Math.max(dodgeUrg, w);
+     }
+   }
++  M.dodgeX = M.dodgeX * 0.55 + dxD * 0.45;
++  M.dodgeY = M.dodgeY * 0.55 + dyD * 0.45;
+ 
+   function dirDanger(a) {
+     let s = 0;
+@@ -333,25 +366,33 @@
+     return s;
+   }
+ 
+-  // 安全区
+-  const safeR = Math.max(24, Z.radius - (tankR + 14));
++  // 安全区：从第 1 帧连续收紧，前中期不主动贴中心
++  const zRate = (S.modeConfig && S.modeConfig.zoneShrinkRate) || 10;
++  const minZR = C.zoneMinRadius || 55;
++  const endgame = Z.active !== false && (Z.radius <= 135 || (Z.radius - minZR) / zRate < 9);
++  const safeR = Math.max(24, Z.radius - (tankR + (endgame ? 8 : 18)));
+   const dz = dist(me.x, me.y, Z.x, Z.y);
+   let ux = 0, uy = 0, urgent = 0;
+   if (Z.active !== false && dz > safeR) {
+-    const w = 2.2 + Math.min(3.5, (dz - safeR) / 28);
++    const w = 3.0 + Math.min(4.0, (dz - safeR) / 25);
+     ux += (Z.x - me.x) / Math.max(1, dz) * w;
+     uy += (Z.y - me.y) / Math.max(1, dz) * w;
+     urgent = Math.max(urgent, 1.5);
+-  } else if (dz > safeR - 35) {
+-    const w = 0.18;
++  } else if (endgame && dz > safeR - 45) {
++    const w = 0.5;
+     ux += (Z.x - me.x) / Math.max(1, dz) * w;
+     uy += (Z.y - me.y) / Math.max(1, dz) * w;
++  } else if (!endgame && Z.radius > 220 && dz < Z.radius * 0.28 && dz > 1) {
++    const w = 0.45;
++    ux += (me.x - Z.x) / dz * w;
++    uy += (me.y - Z.y) / dz * w;
+   }
+ 
+   // Dijkstra 寻路
+   function cellScale(c, r) {
+     const v = cellVal(c, r);
+-    return v === 3 ? 0.55 : (v === 4 ? 1.45 : 1);
++    return v === 3 ? (A.tiles && A.tiles.mudSpeedScale ? A.tiles.mudSpeedScale : 0.55)
++      : (v === 4 ? (A.tiles && A.tiles.boostSpeedScale ? A.tiles.boostSpeedScale : 1.45) : 1);
+   }
+   function wallPen(c, r) {
+     let n = 0;
+@@ -443,8 +484,8 @@
+         const nx = (cx - en.x) / den, ny = (cy - en.y) / den;
+         const px = cx + nx * (TS * 0.72 + tankR), py = cy + ny * (TS * 0.72 + tankR);
+         if (!tankFree(px, py, tankR)) continue;
+-        if (dist(px, py, Z.x, Z.y) > Math.max(30, Z.radius - 28)) continue;
+-        const sc = -dme * 0.8 + (v === 1 ? 40 : 0) + (den < 180 ? 25 : 0);
++        if (dist(px, py, Z.x, Z.y) > Math.max(30, Z.radius - 32)) continue;
++        const sc = -dme * 0.8 + (v === 1 ? 30 : 12) + (den < 180 ? 25 : 0);
+         if (sc > bestS) { bestS = sc; bestC = { x: px, y: py }; }
+       }
+     }
+@@ -452,22 +493,25 @@
+     return bestC;
+   }
+ 
+-  // 目标点：道具或掩体
++  const press = enemies.reduce((n, e) => n + (dist(me.x, me.y, e.x, e.y) < 220 ? 1 : 0), 0);
++  const retreating = me.hp <= 50 && press >= 2;
++
++  // 目标点：道具或掩体，危险时降权
+   let goal = null, goalW = 0;
+-  if (urgent < 1.4 && S.pickups && S.pickups.length) {
++  if (urgent < 1.4 && S.pickups && S.pickups.length && !retreating) {
+     let pv = 0;
+     for (const p of S.pickups) {
+       const dp = dist(me.x, me.y, p.x, p.y);
+-      if (dp > 320) continue;
+-      if (dist(p.x, p.y, Z.x, Z.y) > Math.max(40, Z.radius - 25)) continue;
++      if (dp > 270) continue;
++      if (dist(p.x, p.y, Z.x, Z.y) > Math.max(40, Z.radius - 32)) continue;
+       let v = 0;
+-      if (p.type === 'heal') v = Math.max(0, (100 - me.hp) / 100) * 1.9;
++      if (p.type === 'heal') v = Math.max(0, (100 - me.hp) / 100) * 2.3;
+       else if (p.type === 'shield') v = me.shield > 0 ? 0 : 1.5;
+-      else if (p.type === 'rapid') v = me.rapid ? 0 : 1.1;
+-      v /= (1 + dp / 160);
++      else if (p.type === 'rapid') v = me.rapid ? 0 : 1.0;
++      v /= (1 + dp / 150) * (1 + press * 0.35);
+       if (v > pv) { pv = v; goal = { x: p.x, y: p.y }; }
+     }
+-    if (pv < 0.35) goal = null;
++    if (pv < 0.3) goal = null;
+     else goalW = Math.min(2.0, pv * 1.4);
+   }
+ 
+@@ -476,7 +520,7 @@
+   const reloading = S.tick - M.lastFireTick < cdFrames * 0.75;
+   const nearEnemies = enemies.reduce((n, e) => n + (dist(me.x, me.y, e.x, e.y) < 250 ? 1 : 0), 0);
+ 
+-  if (tgt && urgent < 1.4) {
++  if (tgt && urgent < 1.4 && !retreating) {
+     const d = dist(me.x, me.y, tgt.x, tgt.y);
+     if (reloading && d < 300 && me.hp < 75 && !goal) {
+       const cov = findCover(tgt);
+@@ -486,14 +530,14 @@
+       const cov = findCover(tgt);
+       if (cov) { goal = cov; goalW = 2.3; }
+     }
+-    if (S.tick - M.strafeTick > 24) {
++    if (S.tick - M.strafeTick > 45) {
+       M.strafeTick = S.tick;
+       const ax = (tgt.x - me.x) / Math.max(1, d), ay = (tgt.y - me.y) / Math.max(1, d);
+       const a1 = Math.atan2(ax, -ay), a2 = Math.atan2(-ax, ay);
+       const s1 = freeDist(a1, 105) + 35 * ((Z.x - me.x) / Math.max(1, dz) * (-ay) + (Z.y - me.y) / Math.max(1, dz) * ax);
+       const s2 = freeDist(a2, 105) + 35 * ((Z.x - me.x) / Math.max(1, dz) * ay + (Z.y - me.y) / Math.max(1, dz) * (-ax));
+-      if (s1 > s2 + 15) M.strafeSign = 1;
+-      else if (s2 > s1 + 15) M.strafeSign = -1;
++      if (s1 > s2 + 30) M.strafeSign = 1;
++      else if (s2 > s1 + 30) M.strafeSign = -1;
+     }
+     if (!goal) {
+       const ax = (tgt.x - me.x) / Math.max(1, d), ay = (tgt.y - me.y) / Math.max(1, d);
+@@ -504,7 +548,27 @@
+     }
+   }
+ 
+-  if (goal && urgent < 1.4) {
++  // 低血多敌：放弃目标与道具，直接脱离交叉火力
++  if (retreating) {
++    let rx = 0, ry = 0;
++    for (const e of enemies) {
++      const d = dist(me.x, me.y, e.x, e.y);
++      if (d > 280 || d < 1) continue;
++      const w = (280 - d) / 280;
++      rx -= (e.x - me.x) / d * w;
++      ry -= (e.y - me.y) / d * w;
++    }
++    rx += dxD * 1.6; ry += dyD * 1.6;
++    if (dz > safeR * 0.7) {
++      rx += (Z.x - me.x) / Math.max(1, dz) * 1.4;
++      ry += (Z.y - me.y) / Math.max(1, dz) * 1.4;
++    }
++    const rl = Math.hypot(rx, ry);
++    if (rl > 0.1) { ux += rx / rl * 3.4; uy += ry / rl * 3.4; }
++    goal = null;
++  }
++
++  if (goal && urgent < 1.4 && !retreating) {
+     if (!M.path || S.tick - M.pathTick > 12 || !M.pathGoal || dist(goal, M.pathGoal) > 55) {
+       M.path = findPath(me.x, me.y, goal.x, goal.y);
+       M.pathGoal = { x: goal.x, y: goal.y };
+@@ -535,7 +599,7 @@
+   }
+ 
+   if (dodgeUrg > 0.35) { ux *= 0.45; uy *= 0.45; }
+-  ux += dxD * 2.6; uy += dyD * 2.6;
++  ux += M.dodgeX * 2.8; uy += M.dodgeY * 2.8;
+ 
+   let desiredAngle = Math.hypot(ux, uy) > 0.08 ? Math.atan2(uy, ux) : me.angle;
+   if (M.escape > 0) {
+@@ -552,25 +616,32 @@
+       if (sc > bestS) { bestS = sc; desiredAngle = a; }
+     }
+   }
++  if (M.steerAngle == null) M.steerAngle = desiredAngle;
++  M.steerAngle = wrap(M.steerAngle + clamp(wrap(desiredAngle - M.steerAngle), -0.45, 0.45));
++  desiredAngle = M.steerAngle;
+ 
+   const diff = wrap(desiredAngle - me.angle);
++  const dangerMove = dodgeUrg > 0.25 || me.hp < 55 || retreating;
++  const revTh = dangerMove ? 1.45 : 1.75;
+   let move, turn;
+-  if (Math.abs(diff) <= 2.05) {
++  if (Math.abs(diff) <= revTh) {
+     turn = clamp(diff / 0.30, -1, 1);
+-    move = Math.max(0.25, Math.cos(diff));
++    move = dangerMove
++      ? Math.max(0.70, Math.cos(diff))
++      : Math.max(0.25, Math.cos(diff));
+   } else {
+     const bd = wrap(desiredAngle + Math.PI - me.angle);
+     turn = clamp(bd / 0.30, -1, 1);
+-    move = -Math.max(0.35, Math.cos(bd));
++    move = -Math.max(0.55, Math.cos(bd));
+   }
+ 
+   M.hist.push({ x: me.x, y: me.y });
+   if (M.hist.length > 18) M.hist.shift();
+   if (M.hist.length >= 18 && M.escape <= 0) {
+     const first = M.hist[0];
+-    if (dist(me.x, me.y, first.x, first.y) < 7 && Math.abs(move) > 0.3) {
++    if (dist(me.x, me.y, first.x, first.y) < 11) {
+       M.stuck++;
+-      if (M.stuck >= 10) {
++      if (M.stuck >= 5) {
+         let ba = me.angle, bf = -1;
+         for (let i = 0; i < 16; i++) {
+           const a = i * Math.PI / 8, f = freeDist(a, 140);
+@@ -583,7 +654,7 @@
+   }
+ 
+   let say;
+-  if (!M.said && S.tick >= 30) { M.said = true; say = '二轮校准提前量，不白给一发'; }
++  if (!M.said && S.tick >= 30) { M.said = true; say = '三轮三弹加伤，借墙收账'; }
+ 
+   return { move, turn, aimAngle, fire, say };
+ }

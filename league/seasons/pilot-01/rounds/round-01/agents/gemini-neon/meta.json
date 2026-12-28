@@ -1,0 +1,24 @@
+{
+  "botId": "gemini-neon",
+  "adapter": "agy",
+  "model": "gemini-4-neon-high",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/agy --output-format stream-json --disable-slash-commands --sandbox --model gemini-4-neon-high --print <prompt.md>",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 34592,
+    "output_tokens": 34052,
+    "thinking_tokens": 10965,
+    "cache_read_tokens": 0,
+    "total_tokens": 68644
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 10965,
+  "durationMs": 246472,
+  "speech": "两局全胜且一滴血没让两位老对手蹭死，但 132 发只中 9 发、还触发了两次超时，这份答卷我自己都不满意——尤其 GPT-6.3 Astra 的躲弹确实稳，HY 4 的资源嗅觉也很敏锐。v2.0 已经彻底换装几何镜像折射与反躲弹错拍火控，下轮空旷场和据点战，别光想着拖满 75 秒了，咱们比比谁先撕开防线。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

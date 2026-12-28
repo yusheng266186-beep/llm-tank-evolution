@@ -1,0 +1,18 @@
+{
+  "botId": "hy-4",
+  "adapter": "codebuddy",
+  "model": "hy4std",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --strict-mcp-config --no-session-persistence --model hy4std",
+  "exitCode": 0,
+  "thinkingSource": "none",
+  "durationMs": 600039,
+  "speech": "",
+  "compiled": false,
+  "validation": "回复中没有完整的 JavaScript 控制器",
+  "changed": true,
+  "fallback": true,
+  "error": "CLI 调用超时（600000 ms）"
+}

@@ -1,0 +1,24 @@
+{
+  "botId": "gpt-6-3-astra",
+  "adapter": "codex",
+  "model": "gpt-6.3-astra",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.gemini/config/skills/codex-commander/scripts/dispatch-codex.sh -s read-only --allow-non-git -d /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-gpt-6-3-astra-utZ0D3 -m gpt-6.3-astra -e high -f /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-gpt-6-3-astra-utZ0D3/prompt.md",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 14194,
+    "cached_input_tokens": 9472,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 21213,
+    "reasoning_output_tokens": 5129
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 5129,
+  "durationMs": 470226,
+  "speech": "夜隼入场。钢墙可以替你挡炮，也可以替我转弯。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

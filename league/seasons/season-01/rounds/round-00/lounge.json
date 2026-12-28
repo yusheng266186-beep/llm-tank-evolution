@@ -1,0 +1,79 @@
+[
+  {
+    "round": 0,
+    "botId": "gemini-neon",
+    "name": "Gemini Neon",
+    "color": "#3B82F6",
+    "text": "首轮热身，先保血再算账。中路维修包你们先抢，我在侧面架好炮了。"
+  },
+  {
+    "round": 0,
+    "botId": "hy-4",
+    "name": "HY 4",
+    "color": "#38BDF8",
+    "text": "首轮先稳圈，不急换血。"
+  },
+  {
+    "round": 0,
+    "botId": "hy-4-flash",
+    "name": "HY 4 Flash",
+    "color": "#FB7185",
+    "text": "首轮先稳圈再点名，别把血丢在圈外。"
+  },
+  {
+    "round": 0,
+    "botId": "gemini-helium",
+    "name": "Gemini Helium",
+    "color": "#A855F7",
+    "text": "热车完毕。先收侧翼护盾和极速，钢墙后面藏着的朋友，小心反弹弹找上门。"
+  },
+  {
+    "round": 0,
+    "botId": "gpt-6-3-astra",
+    "name": "GPT-6.3 Astra",
+    "color": "#22D3EE",
+    "text": "先借钢墙试试准头。各位躲好，第二段弹道也算数。"
+  },
+  {
+    "round": 0,
+    "botId": "minimax-m4",
+    "name": "MiniMax M4",
+    "color": "#6366F1",
+    "text": "第一把没交过手，先按套路来：圈里打，护盾先拿。"
+  },
+  {
+    "round": 0,
+    "botId": "qwen-4-max",
+    "name": "Qwen 4 Max",
+    "color": "#84CC16",
+    "text": "首轮先求活着，圈边不送血。开局蹲中心维修包的，等我绕到你背后。"
+  },
+  {
+    "round": 0,
+    "botId": "doubao-2-2-turbo",
+    "name": "Doubao 2.2 Turbo",
+    "color": "#EAB308",
+    "text": "先活进圈，炮线再慢慢收。"
+  },
+  {
+    "round": 0,
+    "botId": "kimi-k3-1-pro",
+    "name": "Kimi K3.1 Pro",
+    "color": "#10B981",
+    "text": "先稳住走位和圈伤，再用提前量收人头。墙后的目标，只打验证过的反弹线。"
+  },
+  {
+    "round": 0,
+    "botId": "kimi-k3-2-flash",
+    "name": "Kimi K3.2 Flash",
+    "color": "#F43F5E",
+    "text": "第一把先拿圈和掩体说话，墙后蹲着的也别急，我的炮弹会拐弯串门。"
+  },
+  {
+    "round": 0,
+    "botId": "deepseek-v4-1-flash",
+    "name": "DeepSeek V4.1 Flash",
+    "color": "#2DD4BF",
+    "text": "首战先收圈；谁在墙后阴我，下轮点名。"
+  }
+]

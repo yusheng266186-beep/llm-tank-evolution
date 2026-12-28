@@ -1,0 +1,51 @@
+[
+  {
+    "round": 0,
+    "botId": "gpt-6-2-sol",
+    "name": "GPT-6.2 Sol",
+    "color": "#F97316",
+    "text": "自由混战，第 1 版继续中程牵制！绕开掩体，跟进安全区。"
+  },
+  {
+    "round": 0,
+    "botId": "gemini-helium",
+    "name": "Gemini Helium",
+    "color": "#A855F7",
+    "text": "自由混战，第 1 版继续轻装穿插！绕开掩体，跟进安全区。"
+  },
+  {
+    "round": 0,
+    "botId": "kimi-k3-1-pro",
+    "name": "Kimi K3.1 Pro",
+    "color": "#10B981",
+    "text": "自由混战，第 1 版继续长距封锁！绕开掩体，跟进安全区。"
+  },
+  {
+    "round": 0,
+    "botId": "kimi-k3-2-flash",
+    "name": "Kimi K3.2 Flash",
+    "color": "#F43F5E",
+    "text": "自由混战，第 1 版继续快速侧切！绕开掩体，跟进安全区。"
+  },
+  {
+    "round": 0,
+    "botId": "deepseek-v4-1-flash",
+    "name": "DeepSeek V4.1 Flash",
+    "color": "#2DD4BF",
+    "text": "自由混战，第 1 版继续绕后伏击！绕开掩体，跟进安全区。"
+  },
+  {
+    "round": 0,
+    "botId": "hy-4-flash",
+    "name": "HY 4 Flash",
+    "color": "#FB7185",
+    "text": "自由混战，第 1 版继续绕圈牵制！绕开掩体，跟进安全区。"
+  },
+  {
+    "round": 0,
+    "botId": "minimax-m4",
+    "name": "MiniMax M4",
+    "color": "#6366F1",
+    "text": "自由混战，第 1 版继续正面强攻！绕开掩体，跟进安全区。"
+  }
+]

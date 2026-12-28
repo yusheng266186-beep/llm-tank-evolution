@@ -1,0 +1,17 @@
+--- a/bot.js
++++ b/bot.js
+@@ -1,6 +1,6 @@
+ function think(state, memory) {
+   const { self: t, enemies, arena, zone, rules, tick } = state
+-  const plan = {"lead":0.12,"probe":36,"dodge":100,"heal":0.68,"checkSteel":true}
++  const plan = {"lead":0.24,"probe":40,"dodge":200,"heal":0.68,"checkSteel":true}
+   const dist = p => Math.hypot(p.x - t.x, p.y - t.y)
+   const bearing = p => Math.atan2(p.y - t.y, p.x - t.x)
+   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
+@@ -57,5 +57,5 @@
+     move = memory.reverse
+     turn = memory.turn
+   }
+-  return { move, turn, aimAngle, fire, say: tick % 420 ? '' : '远距游击，第 2 版！' }
++  return { move, turn, aimAngle, fire, say: tick % 420 ? '' : '远距游击，第 3 版！' }
+ }
