@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import {
-  Award, Crown, Flame, Medal, Pause, Play, RotateCcw, Shield, Skull, Swords, Target, Trash2, Trophy, X,
+  Award, Crown, Flame, Medal, Pause, Play, Rocket, RotateCcw, Shield, Skull, Swords, Target, Trash2, Trophy, X,
 } from 'lucide-react'
-import type { Season } from '../../server/types'
+import type { AgentArchive, Season } from '../../server/types'
+import { archivePath, useArchive } from '../league'
+import type { ArchiveActions } from './AgentInspector'
 import { type CareerRecord, type Game, tierOf } from '../game'
 import { roundPointPool } from '../engine/world'
 import { Portrait } from './BotDrawer'
@@ -321,9 +323,8 @@ export function LeaderboardModal({ game, refresh, close }: { game: Game; refresh
 }
 
 // 进化观测台顶部嵌入式赛季全季三强领奖台
-export function SeasonPodium({ season }: { season: Season }) {
+export function SeasonPodium({ season, deploy }: { season: Season; deploy?: ArchiveActions['deploy'] }) {
   const played = season.rounds.filter(r => r.metrics.length > 0)
-  if (!played.length) return null
   const totals = season.config.competitors.filter(bot => played.some(r => r.metrics.some(m => m.botId === bot.id))).map(bot => {
     let points = 0, wins = 0, kills = 0, deaths = 0, shots = 0, hits = 0, damage = 0, matches = 0
     for (const r of played) {
@@ -346,10 +347,20 @@ export function SeasonPodium({ season }: { season: Season }) {
     }
   }).sort((a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills)
 
+  const final = played.at(-1)
+  const champion = totals[0]
+  const script = useArchive<AgentArchive>(deploy && final?.phase === 'verification'
+    ? archivePath(season.id, final.folder, 'agent', { agent: champion.id }) : '')
+  if (!final) return null
   return <section className="paper season-podium-panel">
     <div className="paper-heading">
       <h3><Shield/>{season.finishedAt ? '赛季总冠军领奖台' : '当前赛季总榜领跑三强'}</h3>
       <small>每轮固定 {roundPointPool} 分池 · 累计 {played.length} 个实战阶段 · 共 {played.reduce((s, r) => s + r.matches.length, 0)} 局总积分</small>
+      {deploy && final.phase === 'verification' && <button className="primary" disabled={!script.data}
+        onClick={() => deploy({ name: champion.name + ' v' + final.playedVersion, color: champion.color, code: script.data!.botCode })}>
+        <Rocket/>试玩冠军脚本
+      </button>}
+      {script.error && <small role="alert">{script.error}</small>}
     </div>
     <PodiumStage entries={totals} season={season}/>
   </section>

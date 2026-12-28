@@ -10,6 +10,7 @@ import { LiveStudio } from './components/LiveStudio'
 import { enableAudio } from './renderer/sound'
 import type { Bot } from './engine/types'
 import { Game } from './game'
+import { isStaticPages } from './league'
 import { useLiveStream } from './liveStream'
 
 const copyLabels: Record<string, string> = { prompt: 'Prompt', chronicle: '实录', script: '脚本' }
@@ -18,11 +19,11 @@ export default function App() {
   const [game] = useState(() => new Game())
   const [, refresh] = useReducer(n => n + 1, 0)
   const [drawer, setDrawer] = useState(window.innerWidth > 840 || window.innerHeight > window.innerWidth)
-  const [page, setPage] = useState<Page>('sandbox')
+  const [page, setPage] = useState<Page>(isStaticPages ? 'observatory' : 'sandbox')
   const feed = useLiveStream()
   const live = feed.live
   const liveRunning = Boolean(live?.running)
-  const hasLiveFeed = Boolean(live && (live.running || live.status === 'waiting_approval' || live.replays.length > 0))
+  const hasLiveFeed = !isStaticPages && Boolean(live && (live.running || live.status === 'waiting_approval' || live.replays.length > 0))
   const sandboxActive = page === 'sandbox'
   const previousFeed = useRef<{ id: string | null; running: boolean }>({ id: null, running: false })
   const resume = useRef(false)

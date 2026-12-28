@@ -2,6 +2,17 @@
   height: calc(100% - var(--header)); display: grid; grid-template-columns: clamp(211px, 16.5vw, 275px) minmax(0, 1fr);
   background-color: var(--frame); background-image: url("./contours.svg"); font-variant-numeric: tabular-nums;
 }
+.observatory.pages { grid-template-rows: auto minmax(0, 1fr); }
+.archive-banner, .archive-banner strong, .archive-banner a { display: flex; align-items: center; gap: 6px; }
+.archive-banner {
+  grid-column: 1 / -1; flex: none; padding: 8px 17px; gap: 12px; font-size: 13px;
+  color: #b4c8d5; background: linear-gradient(95deg, #10272f, var(--rail)); border-bottom: 1px solid #21404c;
+}
+.archive-banner strong { color: var(--signal); font-size: 12px; }
+.archive-banner b { color: var(--ink); }
+.archive-banner svg { width: 14px; }
+.archive-banner a { margin-left: auto; color: var(--signal); text-decoration: none; }
+.archive-banner a:hover { text-decoration: underline; }
 .observatory h2, .observatory h3, .season-head, .season-info, .round-rail button > *, .obs-views, .paper-heading,
 .graph-values > div, .matches, .matches small, .transport-row, .overlay-toggles, .agent-picker, .compare-choice,
 .agent-heading, .agent-info, .agent-tabs, .script-heading { display: flex; align-items: center; gap: 9px; }
@@ -242,6 +253,8 @@
   .agent-columns.comparing { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 780px) {
+  .archive-banner { padding: 7px 10px; font-size: 12px; flex-wrap: wrap; gap: 5px 10px; }
+  .archive-banner span { order: 1; width: 100%; }
   .observatory { display: flex; flex-direction: column; }
   .season-rail { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 7px; padding: 9px 10px; }
   .season-rail .season-head h2, .season-info, .round-rail h3 { display: none; }

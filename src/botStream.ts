@@ -6,6 +6,12 @@ export function displaySpeech(text: string) {
   return text.split(/^[ \t]*```/m, 1)[0].trim() || '暂无发言'
 }
 
+export function initialLiveState(): LiveState {
+  return { running: false, status: 'idle', seasonId: null, mode: 'ffa', phase: 'idle', round: 0, rounds: 0,
+    matchIndex: 0, matches: 0, activeBotId: null, activeBotIds: [], streams: {}, thinking: '', text: '', speech: '', competitors: [], mock: false,
+    messages: [], groupChat: [], standings: [], replays: [] }
+}
+
 export function emptyStream(botId: string, round: number): LiveBotStream {
   return { botId, round, active: false, thinking: '', text: '', speech: '', status: '', thinkingSource: 'none' }
 }

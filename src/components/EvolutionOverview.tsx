@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, ChartNoAxesCombined, Swords, TriangleAlert, Trophy } from 'lucide-react'
 import type { RoundSummary, Season } from '../../server/types'
-import { deltaText, modeLabels, roundName } from '../league'
+import { deltaText, isStaticPages, modeLabels, roundName } from '../league'
 import { Led } from './Signal'
 import { Chronicle } from './Chronicle'
 import { isSquadMode } from '../engine/types'
 import { roundPointPool } from '../engine/world'
 import { RosterStrip } from './GroupChatRoom'
 import { EliminationBadge, SeasonPodium } from './Settlement'
-import type { Copy } from './TopBar'
+import type { ArchiveActions } from './AgentInspector'
 
 const metrics = [
   ['points', '积分', '分'], ['wins', '胜场', '胜'], ['kills', '击杀', '杀'],
@@ -276,7 +276,7 @@ function CapabilityMatrix({ season }: { season: Season }) {
   </section>
 }
 
-export function EvolutionOverview({ copy, ...props }: RoundProps & { copy: Copy }) {
+export function EvolutionOverview({ copy, deploy, chronicle, ...props }: RoundProps & ArchiveActions & { chronicle: string }) {
   const { season, round } = props
   return <div className="overview">
     <div className="round-environment">
@@ -285,12 +285,12 @@ export function EvolutionOverview({ copy, ...props }: RoundProps & { copy: Copy 
       {!!round.environmentDelta?.length && <span><TriangleAlert/>本轮参数变更 · {deltaText(round.environmentDelta)}</span>}
     </div>
     {round.roster && <RosterStrip roster={round.roster} competitors={season.config.competitors}/>}
-    {season.rounds.some(r => r.metrics.length > 0) && <SeasonPodium season={season}/>}
+    {season.rounds.some(r => r.metrics.length > 0) && <SeasonPodium season={season} deploy={isStaticPages ? deploy : undefined}/>}
     {season.rounds.some(r => r.metrics.length > 0) && <CapabilityMatrix season={season}/>}
     {season.rounds.some(r => r.metrics.length > 0) && <Graph {...props}/>}
     {round.metrics.length ? <Standings season={season} round={round}/> :
       <p className="paper obs-message">第 0 轮仅归档初始脚本，尚无战绩。可在「思维与代码 Diff 透视」查看起跑策略。</p>}
     {round.metrics[0]?.headToHead && <Matrix key={round.folder} season={season} round={round}/>}
-    <Chronicle id={season.id} folder={round.folder} copy={copy}/>
+    <Chronicle id={season.id} folder={round.folder} copy={copy} readOnlyText={isStaticPages ? chronicle : undefined}/>
   </div>
 }

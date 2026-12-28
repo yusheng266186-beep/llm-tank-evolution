@@ -12,13 +12,14 @@ interface Props {
   folder?: string
   revision?: string
   copy?: Copy
+  readOnlyText?: string
 }
 
-export function Chronicle({ id, folder, revision, copy }: Props) {
+export function Chronicle({ id, folder, revision, copy, readOnlyText }: Props) {
   const path = '/seasons/' + encodeURIComponent(id)
   const [base, setBase] = useState(drafts.get(id)?.base)
-  const [draft, setDraft] = useState(drafts.get(id)?.text ?? '')
-  const [editing, setEditing] = useState(!copy)
+  const [draft, setDraft] = useState(readOnlyText ?? drafts.get(id)?.text ?? '')
+  const [editing, setEditing] = useState(!copy && readOnlyText === undefined)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [reload, setReload] = useState(0)
@@ -29,7 +30,7 @@ export function Chronicle({ id, folder, revision, copy }: Props) {
   }, [base, dirty, draft, id])
 
   useEffect(() => {
-    if (dirty || busy) return
+    if (readOnlyText !== undefined || dirty || busy) return
     const controller = new AbortController()
     leagueRequest<{ chronicle: string }>(path, { signal: controller.signal }).then(({ chronicle }) => {
       if (controller.signal.aborted) return
@@ -37,7 +38,7 @@ export function Chronicle({ id, folder, revision, copy }: Props) {
       setDraft(chronicle)
     }, err => { if (!controller.signal.aborted) setMessage(err.message) })
     return () => controller.abort()
-  }, [path, revision, reload, dirty, busy])
+  }, [path, revision, reload, dirty, busy, readOnlyText])
 
   async function save() {
     setBusy(true)
@@ -61,16 +62,18 @@ export function Chronicle({ id, folder, revision, copy }: Props) {
       <h3><BookOpen/>观察者实录</h3>
       <div className="note-actions">
         {copy && <button className="outline" onClick={() => copy(draft, 'chronicle')}><ClipboardCopy/>复制实录全文</button>}
-        <button className="outline" onClick={() => setEditing(!editing)}><Pencil/>{editing ? '预览' : '编辑实录'}</button>
-        <button className="primary" disabled={busy || base === undefined} onClick={save}>
-          <Save/>{busy ? '保存中…' : '保存实录'}
-        </button>
-        <button className="icon" title="重新载入实录" disabled={busy} onClick={() => {
-          if (dirty && !confirm('重新载入会丢弃未保存的草稿，继续吗？')) return
-          setDraft(base ?? '')
-          setMessage('')
-          setReload(n => n + 1)
-        }}><RefreshCw/></button>
+        {readOnlyText === undefined && <>
+          <button className="outline" onClick={() => setEditing(!editing)}><Pencil/>{editing ? '预览' : '编辑实录'}</button>
+          <button className="primary" disabled={busy || base === undefined} onClick={save}>
+            <Save/>{busy ? '保存中…' : '保存实录'}
+          </button>
+          <button className="icon" title="重新载入实录" disabled={busy} onClick={() => {
+            if (dirty && !confirm('重新载入会丢弃未保存的草稿，继续吗？')) return
+            setDraft(base ?? '')
+            setMessage('')
+            setReload(n => n + 1)
+          }}><RefreshCw/></button>
+        </>}
       </div>
     </div>
     {(message || dirty) && <div role="status" className="note-message">{message || '草稿尚未保存'}</div>}

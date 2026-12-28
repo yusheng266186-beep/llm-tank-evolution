@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ClipboardCopy, MessagesSquare, NotebookPen, Rocket } from 'lucide-react'
 import type { AgentArchive, Competitor, RoundSummary, Season } from '../../server/types'
 import type { Bot } from '../engine/types'
-import { archivePath, thinkingLabel, useArchive } from '../league'
+import { archivePath, isStaticPages, thinkingLabel, useArchive } from '../league'
 import { Markdown, Patch, RawEvents } from './ArchiveText'
 import { Signal, timestamp } from './Signal'
 import { Switch, type Copy } from './TopBar'
@@ -72,7 +72,7 @@ function AgentColumn({ season, round, bot, copy, deploy }: Props & { bot: Compet
     </details>}
     <nav className="agent-tabs" aria-label={bot.name + ' 的档案'}>
       {tabs.map(t => <button key={t} aria-pressed={current === t} disabled={!meta && t !== '本版脚本'}
-        onClick={() => setTab(t)}>{t}</button>)}
+        onClick={() => setTab(t)}>{isStaticPages && t === '完整回复与原始流' ? '完整回复' : t}</button>)}
     </nav>
     <div className="agent-content" key={path + current}>
       {current === '复盘思考' && <>

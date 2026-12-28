@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { mutators } from '../engine/modes'
 import { muted, toggleSound } from '../renderer/sound'
-import { deltaText, modeLabels, ruleText } from '../league'
+import { deltaText, isStaticPages, modeLabels, ruleText } from '../league'
 import { gameModes, type SandboxRules } from '../engine/types'
 import { clock, type Game } from '../game'
 import { prompt } from '../sandbox/prompt'
@@ -45,7 +45,7 @@ export function TopBar({
         实况转播{live && <b className="live-light"><i/>LIVE</b>}
       </button>}
       <button aria-pressed={showSandboxTools} onClick={() => switchMode('sandbox')}>{hasLiveFeed ? '本地沙盒' : '自由沙盒'}</button>
-      <button aria-pressed={page === 'live'} onClick={() => switchMode('live')}>指挥与思潮</button>
+      {!isStaticPages && <button aria-pressed={page === 'live'} onClick={() => switchMode('live')}>指挥与思潮</button>}
       <button aria-pressed={page === 'observatory'} onClick={() => switchMode('observatory')}>进化观测台</button>
     </nav>
     {showSandboxTools && <>

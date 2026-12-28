@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import {
-  Archive, ChartLine, Download, Play, FileCode2, Film, FlaskConical, ListTree, MessagesSquare, RefreshCw, ServerOff, Trophy,
+  Archive, ArrowUpRight, ChartLine, Download, Play, FileCode2, Film, FlaskConical, Github, ListTree, LockKeyhole, MessagesSquare, RefreshCw, ServerOff, Trophy,
 } from 'lucide-react'
 import type { LiveState } from '../../server/liveHub'
 import type { GroupChatArchive, RoundSummary, RoundTelemetry, Season, SeasonSummary } from '../../server/types'
-import { archivePath, leagueRequest, roundName, useArchive, versions } from '../league'
+import { archivePath, isStaticPages, leagueRequest, roundName, useArchive, versions } from '../league'
 import { approvalLabel } from '../liveStream'
 import { AgentInspector, type ArchiveActions } from './AgentInspector'
 import { EvolutionOverview } from './EvolutionOverview'
@@ -97,7 +97,15 @@ export function Observatory({ copy, deploy, live }: ArchiveActions & { live?: Li
     }
   }
 
-  return <div className="observatory">
+  return <div className={isStaticPages ? 'observatory pages' : 'observatory'}>
+    {isStaticPages && <div className="archive-banner" role="note">
+      <strong><LockKeyhole/>只读</strong>
+      <b>{summary?.id.replace('season-', 'Season ')} 完整归档</b>
+      <span>{summary && `${summary.matchesCount} 局回放 · `}AI 群聊 · 代码与复盘</span>
+      <a href="https://github.com/yusheng266186-beep/llm-tank-evolution" target="_blank" rel="noopener noreferrer" aria-label="前往 GitHub 仓库，克隆到本地运行">
+        <Github/>克隆到本地运行<ArrowUpRight/>
+      </a>
+    </div>}
     <aside className="season-rail">
       <div className="season-head">
         <h2><Archive/>赛季档案</h2>
@@ -113,10 +121,10 @@ export function Observatory({ copy, deploy, live }: ArchiveActions & { live?: Li
         <span>{summary.competitors.length} 车 · {summary.matchesCount + (pending?.matches.length ?? 0)} 局</span>
         <span>{summary.awaiting ? '待审批暂停' : summary.stoppedAt ? '已停止' : summary.finishedAt ? '已归档' : '进行中'}</span>
       </div>}
-      <button className="primary wide" onClick={generate} disabled={busy || !list.data}>
+      {!isStaticPages && <button className="primary wide" onClick={generate} disabled={busy || !list.data}>
         <FlaskConical/>生成 3 轮模拟演示
-      </button>
-      {season && <div className="season-actions">
+      </button>}
+      {!isStaticPages && season && <div className="season-actions">
         {season.awaiting && <output>{season.awaiting.reason}</output>}
         {!season.finishedAt && !gate && !season.plan?.manualGate && <label className="gate-option">
           <input type="checkbox" checked={manualGate} disabled={busy || live?.running} onChange={e => setManualGate(e.target.checked)}/>
@@ -146,23 +154,25 @@ export function Observatory({ copy, deploy, live }: ArchiveActions & { live?: Li
       </nav>}
     </aside>
     <main className="observatory-main">
-      {list.error ? <Offline error={list.error}/> : !summary || !season || !round ?
+      {list.error && !isStaticPages ? <Offline error={list.error}/> : !summary || !season || !round ?
         <section className="obs-message paper">
-          {detail.error ? <p role="alert">{detail.error}</p> : !list.data || (summary && !season) ? '正在读取赛季…' :
-            season ? '赛季尚无已归档的轮次，请稍后刷新。' : <>
+          {list.error || detail.error ? <p role="alert">{list.error || detail.error}</p> : !list.data || (summary && !season) ? '正在读取赛季…' :
+            season || isStaticPages ? '赛季尚无已归档的轮次，请稍后刷新。' : <>
               <FlaskConical/><h2>还没有联赛档案</h2>
               <p>点击「生成 3 轮模拟演示」，用本地模拟选手体验复盘，无需调用模型 CLI。</p>
               <p>也可以运行 <code>npm run league:run -- --rounds 3 --mock --matches 4</code> 后刷新。</p>
             </>}
         </section> : <>
         <nav className="obs-views" aria-label="观测视图">
-          {views.map(([title, Icon]) => <button key={title} aria-pressed={view === title}
-            onClick={() => setView(title)}><Icon/>{title}</button>)}
+          {views.map(([title, Icon]) => <button key={title} aria-pressed={view === title} onClick={() => {
+            if (isStaticPages && title === 'AI 群聊室' && chatRounds.length && !chatRounds.includes(round)) choose(chatRounds[0].folder)
+            setView(title)
+          }}><Icon/>{title}</button>)}
           <span>{roundName(round)} · {versions(round)}</span>
         </nav>
         <div className="obs-scroll" data-theater={view === '战局录像剧场'} key={season.id + view}>
           {view === '演化总览' && <EvolutionOverview season={season} round={round} choose={choose}
-            copy={copy}/>}
+            copy={copy} deploy={deploy} chronicle={detail.data!.chronicle}/>}
           {view === '战局录像剧场' && (round.matches.length
             ? <ReplayPlayer key={round.folder} season={season} round={round}/>
             : <section className="obs-message paper">

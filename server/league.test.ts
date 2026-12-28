@@ -9,6 +9,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { gzipSync } from 'node:zlib'
 import { emptyMap, makeMap, mapIndex, presets, randomMap, spawns, squadStartPoint, startPoint } from '../src/engine/maps'
 import { colors, defaults, DT, gameModes, HEIGHT, physics, RADIUS, startingItems, TILE, WIDTH, tiles, type Bot, type Command } from '../src/engine/types'
 import { addStartingItems, distance, getState, hillWon, makeWorld, normalizeRoundPoints, outcome, paint, spawn, step, teamCount, updateZone, walls } from '../src/engine/world'
@@ -254,6 +255,43 @@ test('档案接口按创建时间倒序，准确返回赛季、战报、录像�
     playedCode: '', diff: '', rawStream: '{"type":"import"}\n',
   })
   await get(url + '/agent?folder=verification&agent=absent', 404)
+})
+
+test('档案接口透明解压录像和原始流，有裸文件时优先读取最新的本地内容', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'league-gzip-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const get = testApi(root)
+  const round = join(root, 's/verification')
+  const replay = join(round, 'replays/match-01.json')
+  const agent = join(round, 'agents/bot')
+  mkdirSync(join(round, 'replays'), { recursive: true })
+  mkdirSync(agent, { recursive: true })
+  const stream = '{"text":"开始推演"}\n{"text":"结束"}\n'
+  writeFileSync(replay + '.gz', gzipSync('{"mapName":"折射密室"}'))
+  writeFileSync(join(agent, 'bot.js'), 'function think(){}')
+  writeFileSync(join(agent, 'raw-stream.jsonl.gz'), gzipSync(stream))
+  const url = 'seasons/s/replay?folder=verification&match=1'
+  assert.deepEqual(await get(url), { mapName: '折射密室' })
+  assert.equal((await get<{ rawStream: string }>('seasons/s/agent?folder=verification&agent=bot')).rawStream, stream)
+  writeFileSync(replay, '{"mapName":"本地战场"}')
+  assert.deepEqual(await get(url), { mapName: '本地战场' })
+  await get('seasons/s/replay?folder=verification&match=2', 404)
+})
+
+test('档案接口拒绝压缩录像和可选原始流中的软链接', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'league-gzip-link-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const root = join(dir, 'seasons')
+  const get = testApi(root)
+  const round = join(root, 's/verification')
+  const agent = join(round, 'agents/bot')
+  mkdirSync(agent, { recursive: true })
+  writeFileSync(join(agent, 'bot.js'), 'function think(){}')
+  writeFileSync(join(dir, 'match-01.json.gz'), gzipSync('{}'))
+  symlinkSync(dir, join(round, 'replays'), 'dir')
+  symlinkSync(join(dir, 'match-01.json.gz'), join(agent, 'raw-stream.jsonl.gz'))
+  await get('seasons/s/replay?folder=verification&match=1', 400)
+  await get('seasons/s/agent?folder=verification&agent=bot', 400)
 })
 
 test('档案接口拒绝目录穿越、软链接、非法局次和错误方法', async t => {

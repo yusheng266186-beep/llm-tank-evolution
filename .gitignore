@@ -5,3 +5,6 @@ dist/
 league/config.json
 league/competitors/
 league/.league-run.lock
+league/seasons/**/replays/*.json
+league/seasons/**/raw-stream.jsonl
+!league/seasons/**/*.gz

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { DT, gameModes } from '../src/engine/types'
 import { parseStream } from './adapters/stream'
 import { archiveRoot, checkId, replace, seasons } from './config'
@@ -154,7 +155,11 @@ ${text(1440, 1010, rounds.length + ' 轮实战    ·    ' + rounds.reduce((sum, 
 
 export function exportVideoKit(id: string, directory = seasons) {
   const dir = archiveRoot(directory, id)
-  const file = (path: string) => readFileSync(join(dir, path), 'utf8')
+  // 剪辑清单也要指向当前检出中实际存在的文件。
+  const archived = (path: string) => existsSync(join(dir, path)) ? path : path + '.gz'
+  const file = (path: string) => path.endsWith('.gz')
+    ? gunzipSync(readFileSync(join(dir, path))).toString('utf8')
+    : readFileSync(join(dir, path), 'utf8')
   const optional = (path: string) => existsSync(join(dir, path)) ? file(path) : ''
   const season: Season = JSON.parse(file('season.json'))
   const rounds = season.rounds.filter(r => r.matches.length)
@@ -188,8 +193,9 @@ export function exportVideoKit(id: string, directory = seasons) {
         }
         if (meta.thinkingSource === 'raw_cot' && meta.adapter !== 'mock') {
           const saved = optional(path + 'thinking.md').trim()
-          const text = saved || parseStream(optional(path + 'raw-stream.jsonl')).thinkingText
-          if (text) raw.push({ bot, round: r.round, label: '原生 CoT', text, path: path + (saved ? 'thinking.md' : 'raw-stream.jsonl') })
+          const evidence = saved ? path + 'thinking.md' : archived(path + 'raw-stream.jsonl')
+          const text = saved || parseStream(optional(evidence)).thinkingText
+          if (text) raw.push({ bot, round: r.round, label: '原生 CoT', text, path: evidence })
         }
       }
     }
@@ -200,7 +206,7 @@ export function exportVideoKit(id: string, directory = seasons) {
     }
     for (const match of r.matches) {
       const { matchIndex } = match
-      const replay = r.folder + '/replays/match-' + String(matchIndex).padStart(2, '0') + '.json'
+      const replay = archived(r.folder + '/replays/match-' + String(matchIndex).padStart(2, '0') + '.json')
       const tape: ReplayData = JSON.parse(file(replay))
       const duration = tape.durationTicks * DT
       const label = `第 ${r.round} 轮 · 第 ${matchIndex} 局`

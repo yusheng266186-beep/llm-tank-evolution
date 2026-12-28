@@ -2,7 +2,7 @@ import type { ServerResponse } from 'node:http'
 import { normalizeRoundPoints } from '../src/engine/world'
 import { roundTo } from './telemetry'
 import type { Bot, GameMode, RuleChange } from '../src/engine/types'
-import { applyLiveChunk, emptyStream, outputFields } from '../src/botStream'
+import { applyLiveChunk, emptyStream, initialLiveState, outputFields } from '../src/botStream'
 import type { ApprovalGate, BattleChatter, GroupChatMessage, LiveBotStream, LiveStreamChunk, LoungeMessage, MatchSummary, RoundEnvironment, RoundSummary, SquadRoster, ThinkingInfo } from './types'
 
 export type Compilation = RoundSummary['iterations'][number] & { round: number; matches: number; folder: string }
@@ -59,12 +59,6 @@ export interface LiveState extends ThinkingInfo {
   error?: string
 }
 
-function initial(): LiveState {
-  return { running: false, status: 'idle', seasonId: null, mode: 'ffa', phase: 'idle', round: 0, rounds: 0,
-    matchIndex: 0, matches: 0, activeBotId: null, activeBotIds: [], streams: {}, thinking: '', text: '', speech: '', competitors: [], mock: false,
-    messages: [], groupChat: [], standings: [], replays: [] }
-}
-
 function clearActiveBots(state: LiveState) {
   for (const stream of Object.values(state.streams)) stream.active = false
   state.activeBotIds = []
@@ -74,7 +68,7 @@ function clearActiveBots(state: LiveState) {
 const packet = (event: string, data: unknown) => 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'
 
 export class LiveHub {
-  state = initial()
+  state = initialLiveState()
   revision = 0
   private clients = new Set<ServerResponse>()
   private controller?: AbortController
@@ -125,7 +119,7 @@ export class LiveHub {
     if (this.state.running) throw new Error('已有赛季运行中')
     this.controller = new AbortController()
     const signal = external ? AbortSignal.any([external, this.controller.signal]) : this.controller.signal
-    this.state = initial()
+    this.state = initialLiveState()
     this.rounds.clear()
     this.update({ running: true, status: 'running', seasonId, mode, rounds, matches })
     let status: LiveState['status'] = 'finished'

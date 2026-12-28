@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { RoundSummary } from '../server/types'
+import { initialLiveState } from './botStream'
+
+export const isStaticPages = import.meta.env.VITE_STATIC_PAGES === '1'
 
 export function roundName(round: RoundSummary) {
   if (round.phase === 'verification') return '终局验证'
@@ -20,7 +23,48 @@ export function archivePath(seasonId: string, folder: string, file: string, para
   return `/seasons/${encodeURIComponent(seasonId)}/${file}?` + new URLSearchParams({ folder, ...params })
 }
 
+function pagesFile(route: string, params: URLSearchParams) {
+  if (route === '/config') return 'config.json'
+  if (route === '/seasons') return 'seasons.json'
+  const match = route.match(/^\/seasons\/([^/]+)(?:\/(round|replay|agent))?$/)
+  if (!match) throw new Error('未找到指定的静态档案。')
+  const dir = 'seasons/' + match[1]
+  const round = dir + '/' + params.get('folder')
+  switch (match[2]) {
+    case 'round': return round + '/round.json.gz'
+    case 'replay': return round + '/replays/match-' + params.get('match')!.padStart(2, '0') + '.json.gz'
+    case 'agent': return round + '/agents/' + encodeURIComponent(params.get('agent')!) + '.json.gz'
+    default: return dir + '/index.json'
+  }
+}
+
+async function readCompressedJson(res: Response) {
+  // CDN 可能已通过 Content-Encoding 解压。只探测前两个字节，录像主体仍按流读取。
+  const [probe, body] = res.body!.tee()
+  const reader = probe.getReader()
+  const header: number[] = []
+  while (header.length < 2) {
+    const { value, done } = await reader.read()
+    if (done) break
+    header.push(...value.subarray(0, 2 - header.length))
+  }
+  void reader.cancel()
+  const gzip = header[0] === 0x1f && header[1] === 0x8b
+  return new Response(gzip ? body.pipeThrough(new DecompressionStream('gzip')) : body).json()
+}
+
 export async function leagueRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  if (isStaticPages) {
+    if (options?.method && options.method.toUpperCase() !== 'GET') {
+      throw new Error('当前为 GitHub Pages 静态只读展示站，如需启动新赛季或编辑实录，请 Clone 仓库在本地运行。')
+    }
+    const [route, query] = path.split('?')
+    if (route === '/live/state') return initialLiveState() as T
+    const file = pagesFile(route, new URLSearchParams(query))
+    const res = await fetch(import.meta.env.BASE_URL + 'pages-data/' + file, options)
+    if (!res.ok) throw new Error(`读取赛季档案失败（${res.status}），请稍后重试。`)
+    return file.endsWith('.gz') ? readCompressedJson(res) : res.json()
+  }
   if (location.protocol === 'file:') throw new Error('离线单文件仅提供自由沙盒。')
   const res = await fetch('/api/league' + path, options)
   if (!res.headers.get('content-type')?.includes('application/json')) throw new Error('当前站点未提供联赛接口。')

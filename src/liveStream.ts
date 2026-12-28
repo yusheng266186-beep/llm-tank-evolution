@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { LiveReplayRef, LiveState } from '../server/liveHub'
 import type { ApprovalGate, GroupChatMessage, LiveStreamChunk, SquadRoster } from '../server/types'
-import { applyLiveChunk, emptyStream, outputFields } from './botStream'
-import { leagueRequest } from './league'
+import { applyLiveChunk, emptyStream, initialLiveState, outputFields } from './botStream'
+import { isStaticPages, leagueRequest } from './league'
 
 export type LiveFocus = {
   id?: string
@@ -41,12 +41,13 @@ export function livePhaseLabel(s: LiveState) {
 
 // 全站共享唯一一条 SSE 实时通道：服务端在重连时推送完整快照，后续仅增量更新。
 export function useLiveStream(): LiveFeed {
-  const [live, setLive] = useState<LiveState>()
+  const [live, setLive] = useState<LiveState | undefined>(isStaticPages ? initialLiveState : undefined)
   const [error, setError] = useState('')
   const [pinned, select] = useState<string>()
   useEffect(() => select(undefined), [live?.seasonId])
 
   useEffect(() => {
+    if (isStaticPages) return
     if (location.protocol === 'file:') {
       setError('离线单文件仅提供自由沙盒。')
       return

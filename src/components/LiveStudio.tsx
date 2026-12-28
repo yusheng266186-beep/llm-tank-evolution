@@ -9,7 +9,7 @@ import { displaySpeech, emptyStream } from '../botStream'
 import { gameModes, type GameMode } from '../engine/types'
 import { roundPointPool, shortDraw } from '../engine/world'
 import { clock } from '../game'
-import { archivePath, deltaText, leagueRequest, modeLabels, thinkingLabel, useArchive } from '../league'
+import { archivePath, deltaText, isStaticPages, leagueRequest, modeLabels, thinkingLabel, useArchive } from '../league'
 import { approvalLabel, livePhaseLabel as phase, liveStatuses as statuses, type LiveFeed, type LiveFocus } from '../liveStream'
 import { Led, Signal } from './Signal'
 import { Patch } from './ArchiveText'
@@ -42,7 +42,7 @@ export function ApprovalBanner({ live }: { live: LiveState }) {
 }
 
 const championship: GameMode[] = ['ffa', 'ffa', 'ricochet', 'boss', 'squad2', 'squad4', 'mutator', 'ffa']
-const CommandDesk = memo(function CommandDesk({ initial, running, agents, setAgents, hasChat }: {
+const CommandDesk = /* @__PURE__ */ memo(function CommandDesk({ initial, running, agents, setAgents, hasChat }: {
   initial: LeagueConfig; running: boolean; hasChat: boolean; agents: string[]; setAgents: (ids: string[]) => void
 }) {
   const [config, setConfig] = useState(initial)
@@ -251,7 +251,7 @@ function CompileBadge({ result, inspect, name }: { result: Compilation; inspect:
 }
 
 const nameOf = (s: LiveState, id: string) => s.competitors.find(c => c.id === id)?.name ?? id
-const Channel = memo(function Channel({ live, inspect }: { live: LiveState; inspect: Inspect }) {
+const Channel = /* @__PURE__ */ memo(function Channel({ live, inspect }: { live: LiveState; inspect: Inspect }) {
   const [manual, setManual] = useState<string>()
   const id = live.seasonId
   const hasChat = !!live.groupChat.length || !!live.squadRoster
@@ -457,8 +457,9 @@ export const LiveStudio = memo(function LiveStudio({ visible, feed, onOpenArena 
   visible: boolean; feed: LiveFeed; onOpenArena: () => void
 }) {
   const { live, error, focus } = feed
-  const config = useArchive<LeagueConfig>(visible && location.protocol !== 'file:' ? '/config' : '')
-  if (!visible) return null
+  const show = visible && !isStaticPages
+  const config = useArchive<LeagueConfig>(show && location.protocol !== 'file:' ? '/config' : '')
+  if (!show) return null
   return <main className="observatory studio">
     {config.error || (!live && error) ? <Offline error={config.error || error}/> :
       live && config.data ? <Stage live={live} error={error} focus={focus} initial={config.data} onOpenArena={onOpenArena}/> :

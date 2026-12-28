@@ -7,6 +7,8 @@
     "test": "node --import tsx --test server/league.test.ts",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "archive:compress": "node scripts/prepare-pages.mjs --compress-repo",
+    "build:pages": "VITE_STATIC_PAGES=1 vite build && node scripts/prepare-pages.mjs --build-pages",
     "preview": "vite preview",
     "typecheck:server": "tsc -p tsconfig.server.json --noEmit",
     "league:init": "node --import tsx server/cli.ts init",

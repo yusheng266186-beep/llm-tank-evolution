@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { readdir, readFile, realpath } from 'node:fs/promises'
 import type { IncomingMessage } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
+import { promisify } from 'node:util'
+import { gunzip } from 'node:zlib'
 import type { Connect, Plugin } from 'vite'
 import { initLeague, leagueId, replace, validateConfig, type Options } from './config'
 import { runDoctor } from './doctor'
@@ -13,16 +15,20 @@ import type { AgentArchive, LeagueConfig, Season, SeasonSummary } from './types'
 
 const roundFolder = /^(rounds\/round-(?:\d{2}|[1-9]\d{2,})|verification)$/
 const missing = (err: unknown) => (err as NodeJS.ErrnoException).code === 'ENOENT'
+const decompress = promisify(gunzip)
 
 // 文件名由服务端指定。根目录已取真实路径，拒绝档案内部指向其他位置的软链接。
 async function read(path: string, optional = false) {
-  try {
-    if (await realpath(path) !== path) throw new RangeError('档案路径不能包含软链接')
-    return await readFile(path, 'utf8')
-  } catch (err) {
-    if (optional && missing(err)) return ''
-    throw err
+  for (const file of [path, path + '.gz']) {
+    try {
+      if (await realpath(file) !== file) throw new RangeError('档案路径不能包含软链接')
+      if (file === path) return await readFile(file, 'utf8')
+      return (await decompress(await readFile(file))).toString('utf8')
+    } catch (err) {
+      if (!missing(err) || (file !== path && !optional)) throw err
+    }
   }
+  return ''
 }
 
 async function listSeasons(root: string) {
