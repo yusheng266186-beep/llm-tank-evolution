@@ -1,0 +1,1412 @@
+--- a/bot.js
++++ b/bot.js
+@@ -60,7 +60,6 @@
+     const STEEL = tiles.steel;
+     // 合并水平钢墙面
+     for (let r = 0; r < ROWS; r++) {
+-      // 上外露面 (ny = -1)
+       let start = -1;
+       for (let c = 0; c <= COLS; c++) {
+         const exposed = c < COLS && grid[r][c] === STEEL && r > 0 && grid[r - 1][c] !== STEEL;
+@@ -77,7 +76,6 @@
+           start = -1;
+         }
+       }
+-      // 下外露面 (ny = +1)
+       start = -1;
+       for (let c = 0; c <= COLS; c++) {
+         const exposed = c < COLS && grid[r][c] === STEEL && r < ROWS - 1 && grid[r + 1][c] !== STEEL;
+@@ -97,7 +95,6 @@
+     }
+     // 合并竖直钢墙面
+     for (let c = 0; c < COLS; c++) {
+-      // 左外露面 (nx = -1)
+       let start = -1;
+       for (let r = 0; r <= ROWS; r++) {
+         const exposed = r < ROWS && grid[r][c] === STEEL && c > 0 && grid[r][c - 1] !== STEEL;
+@@ -114,7 +111,6 @@
+           start = -1;
+         }
+       }
+-      // 右外露面 (nx = +1)
+       start = -1;
+       for (let r = 0; r <= ROWS; r++) {
+         const exposed = r < ROWS && grid[r][c] === STEEL && c < COLS - 1 && grid[r][c + 1] !== STEEL;
+@@ -179,18 +175,18 @@
+       memory.cfg = cfg;
+       memory.steelSegs = buildSteelSegments(cfg.bulletRadius);
+       memory.pathCache = null;
+-      if (memory.enemyHist == null) memory.enemyHist = {};
+-      if (memory.posHist == null) memory.posHist = [];
+-      if (memory.reverseMode == null) memory.reverseMode = false;
+-      if (memory.lastMoveAngle == null) memory.lastMoveAngle = self.angle || 0;
+-      if (memory.stuckTicks == null) memory.stuckTicks = 0;
+-      if (memory.unstuckTicks == null) memory.unstuckTicks = 0;
+-      if (memory.unstuckAngle == null) memory.unstuckAngle = 0;
+-      if (memory.lastSayTick == null) memory.lastSayTick = -999;
+-      if (memory.lastKills == null) memory.lastKills = self.kills || 0;
+-      if (memory.lastTargetId == null) memory.lastTargetId = null;
+-      if (memory.strafeSign == null) memory.strafeSign = (self.id && String(self.id).charCodeAt(0) % 2 === 0) ? 1 : -1;
+-      if (memory.lastStrafeFlip == null) memory.lastStrafeFlip = 0;
++      memory.enemyHist = {};
++      memory.posHist = [];
++      memory.reverseMode = false;
++      memory.lastMoveAngle = self.angle || 0;
++      memory.stuckTicks = 0;
++      memory.unstuckTicks = 0;
++      memory.unstuckAngle = 0;
++      memory.lastSayTick = -999;
++      memory.lastKills = self.kills || 0;
++      memory.lastTargetId = null;
++      memory.strafeSign = (self.id && String(self.id).charCodeAt(0) % 2 === 0) ? 1 : -1;
++      memory.lastStrafeFlip = 0;
+     } else {
+       memory.cfg = cfg;
+     }
+@@ -292,7 +288,6 @@
+     if (!circleHitsSolid(nx, ny, rad)) {
+       return { x: nx, y: ny, blocked: false };
+     }
+-    // 尝试单轴滑动
+     const canX = !circleHitsSolid(nx, y, rad);
+     const canY = !circleHitsSolid(x, ny, rad);
+     if (canX && !canY) return { x: nx, y, blocked: true };
+@@ -318,7 +313,26 @@
+     return true;
+   }
+ 
+-  // 射线检测：返回 { clear, hitBrick, brickDist, brickHp, hitSteel }
++  // 快速粗射线：用于站位采样中快速统计多敌直视暴露数
++  function hasFastLOS(x0, y0, x1, y1) {
++    const dx = x1 - x0;
++    const dy = y1 - y0;
++    const dist = hypot(dx, dy);
++    if (dist < 16) return true;
++    const steps = Math.ceil(dist / 14);
++    const inv = 1 / steps;
++    for (let i = 1; i < steps; i++) {
++      const f = i * inv;
++      const c = Math.floor((x0 + dx * f) / TS);
++      const r = Math.floor((y0 + dy * f) / TS);
++      if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return false;
++      const t = grid[r][c];
++      if (t === STEEL || t === BRICK) return false;
++    }
++    return true;
++  }
++
++  // 精细射线检测：返回 { clear, hitBrick, brickDist, brickHp, hitSteel }
+   function raycastLine(x0, y0, x1, y1, bRad) {
+     const dx = x1 - x0;
+     const dy = y1 - y0;
+@@ -369,11 +383,9 @@
+       const nx = x + dx * d;
+       const ny = y + dy * d;
+ 
+-      // 优先检查边界碰撞
+-      let hitBoundX = nx < bRad || nx > W - bRad;
+-      let hitBoundY = ny < bRad || ny > H - bRad;
++      const hitBoundX = nx < bRad || nx > W - bRad;
++      const hitBoundY = ny < bRad || ny > H - bRad;
+       if (hitBoundX || hitBoundY) {
+-        // 细化到边界点
+         let tFrac = 1;
+         if (hitBoundX && Math.abs(dx) > 1e-6) {
+           const targetX = nx < bRad ? bRad : W - bRad;
+@@ -411,12 +423,10 @@
+         continue;
+       }
+ 
+-      // 细分回退以更准确定位墙面撞击点
+       let sx = x;
+       let sy = y;
+       let subKind = hk;
+-      const subStep = 2;
+-      const subN = Math.max(1, Math.ceil(d / subStep));
++      const subN = Math.max(1, Math.ceil(d / 2));
+       let moved = 0;
+       for (let i = 1; i <= subN; i++) {
+         const tx = x + dx * (d * i / subN);
+@@ -441,7 +451,6 @@
+         return segs;
+       }
+       remBounces--;
+-      // 判定反射轴
+       const probe = 3;
+       const hitX = bulletHitKind(sx + dx * probe, sy, bRad) !== 0;
+       const hitY = bulletHitKind(sx, sy + dy * probe, bRad) !== 0;
+@@ -471,18 +480,35 @@
+     return segs;
+   }
+ 
++  // 评估某点四周的局部脱身空间（返回 0~4 之间，越低越容易被逼死角）
++  function evalEscapeClearance(px, py) {
++    const checkD = 30;
++    const rad = cfg.tankRadius + 1;
++    let freeDirs = 0;
++    if (!circleHitsSolid(px + checkD, py, rad)) freeDirs++;
++    if (!circleHitsSolid(px - checkD, py, rad)) freeDirs++;
++    if (!circleHitsSolid(px, py + checkD, rad)) freeDirs++;
++    if (!circleHitsSolid(px, py - checkD, rad)) freeDirs++;
++    return freeDirs;
++  }
++
+   // =========================================================================
+-  // 3. 敌情记忆与状态解析
++  // 3. 敌情记忆、战局态势与状态解析
+   // =========================================================================
+   const enemies = state.enemies || [];
+   const allies = state.allies || [];
+   const pickups = state.pickups || [];
+   const zone = state.zone || { active: false, x: W * 0.5, y: H * 0.5, radius: 1000 };
+   const hill = state.hill || { active: false };
++  const scen = state.scenario || {};
++  const nowTick = state.tick || 0;
++  const timeLeftSec = scen.timeLeftSec != null ? scen.timeLeftSec : (scen.maxTicks ? Math.max(0, (scen.maxTicks - nowTick) * cfg.dt) : 999);
+ 
+   const enemyInfo = [];
+   const hist = memory.enemyHist;
+-  const nowTick = state.tick || 0;
++  let maxEnemyKills = 0;
++  let maxEnemyHpAtTopKills = 0;
++  let exposedNowCount = 0;
+ 
+   for (let i = 0; i < enemies.length; i++) {
+     const e = enemies[i];
+@@ -491,14 +517,14 @@
+     const vx = e.vx || 0;
+     const vy = e.vy || 0;
+     if (!h) {
+-      h = { svx: vx, svy: vy, prevVx: vx, prevVy: vy, stability: 0.75, lastTick: nowTick };
++      h = { svx: vx, svy: vy, prevVx: vx, prevVy: vy, stability: 0.72, lastTick: nowTick };
+       hist[id] = h;
+     } else {
+       const dv = hypot(vx - h.prevVx, vy - h.prevVy);
+-      const instantStab = clamp(1 - dv / (cfg.tankSpeed * 1.4), 0.15, 1);
+-      h.stability = h.stability * 0.8 + instantStab * 0.2;
+-      h.svx = h.svx * 0.45 + vx * 0.55;
+-      h.svy = h.svy * 0.45 + vy * 0.55;
++      const instantStab = clamp(1 - dv / (cfg.tankSpeed * 1.35), 0.15, 1);
++      h.stability = h.stability * 0.78 + instantStab * 0.22;
++      h.svx = h.svx * 0.42 + vx * 0.58;
++      h.svy = h.svy * 0.42 + vy * 0.58;
+       h.prevVx = vx;
+       h.prevVy = vy;
+       h.lastTick = nowTick;
+@@ -509,9 +535,17 @@
+     const dist = hypot(dx, dy);
+     const angleToMe = Math.atan2(-dy, -dx);
+     const aimDiffToMe = Math.abs(wrapAngle((e.turretAngle || 0) - angleToMe));
+-    const los = dist < 820 ? raycastLine(self.x, self.y, e.x, e.y, cfg.bulletRadius) : { clear: false };
+-    const aimingAtMe = los.clear && aimDiffToMe < 0.34 && (e.cooldown || 0) < 0.42 && dist < 720;
++    const los = dist < 840 ? raycastLine(self.x, self.y, e.x, e.y, cfg.bulletRadius) : { clear: false };
++    if (los.clear && dist < 640) exposedNowCount++;
++    const aimingAtMe = los.clear && aimDiffToMe < 0.36 && (e.cooldown || 0) < 0.46 && dist < 720;
+     const effHp = (e.hp || 0) + (e.shield > 0 ? cfg.damage : 0);
++    const ek = e.kills || 0;
++    if (ek > maxEnemyKills) {
++      maxEnemyKills = ek;
++      maxEnemyHpAtTopKills = e.hp || 0;
++    } else if (ek === maxEnemyKills && (e.hp || 0) > maxEnemyHpAtTopKills) {
++      maxEnemyHpAtTopKills = e.hp || 0;
++    }
+ 
+     enemyInfo.push({
+       e,
+@@ -529,20 +563,31 @@
+     });
+   }
+ 
+-  // 清理已消失敌人的旧历史
+   if (nowTick % 60 === 0) {
+     for (const k in hist) {
+       if (nowTick - hist[k].lastTick > 90) delete hist[k];
+     }
+   }
+ 
++  const myHp = self.hp || 0;
++  const myMaxHp = self.maxHp || cfg.maxHp || 100;
++  const hpRatio = myHp / myMaxHp;
++  const myKills = self.kills || 0;
++  const enemyCount = enemyInfo.length;
++  const lateGame = timeLeftSec <= 28 || enemyCount <= 4;
++  // 判定残局保命锁：极低血量，或者残局已领跑且血量不充裕时，全力找全遮挡掩体保名次
++  const leadingInLate = lateGame && (myKills > maxEnemyKills || (myKills === maxEnemyKills && myHp >= maxEnemyHpAtTopKills + 14));
++  const survivalLock =
++    (myHp <= 30 && enemyCount >= 2) ||
++    (myHp <= 44 && enemyCount >= 3 && exposedNowCount >= 2) ||
++    (lateGame && timeLeftSec <= 16 && leadingInLate && myHp <= 60);
++
+   // =========================================================================
+-  // 4. 敌方子弹轨迹预测
++  // 4. 敌方子弹轨迹预测与紧急威胁提取
+   // =========================================================================
+   const threatSegs = [];
+   const bullets = state.bullets || [];
+-  let urgentBullet = null;
+-  let urgentBulletT = 99;
++  const urgentBullets = [];
+ 
+   for (let i = 0; i < bullets.length; i++) {
+     const b = bullets[i];
+@@ -550,10 +595,10 @@
+     if (!cfg.friendlyFire && b.team && self.team && b.team === self.team) continue;
+     const bSpd = hypot(b.vx || 0, b.vy || 0);
+     if (bSpd < 1) continue;
+-    const maxSec = Math.min(b.life != null ? b.life : cfg.bulletLifeSec, 1.65);
++    const maxSec = Math.min(b.life != null ? b.life : cfg.bulletLifeSec, 1.75);
+     if (maxSec <= 0) continue;
+     const dNow = hypot(b.x - self.x, b.y - self.y);
+-    if (dNow > maxSec * bSpd + 150) continue;
++    if (dNow > maxSec * bSpd + 160) continue;
+ 
+     const remB = Math.max(0, (b.maxBounces != null ? b.maxBounces : cfg.bounces) - (b.bounces || 0));
+     const segs = traceBulletSegments(b.x, b.y, b.vx, b.vy, maxSec, remB, 8);
+@@ -563,7 +608,6 @@
+       s.dmg = dmg;
+       threatSegs.push(s);
+ 
+-      // 粗查是否直接威胁当前位置，用于生成垂直侧闪候选角
+       const rx = self.x - s.x0;
+       const ry = self.y - s.y0;
+       const segDur = s.t1 - s.t0;
+@@ -574,13 +618,14 @@
+         const py = s.y0 + s.vy * dtC;
+         const dMin = hypot(self.x - px, self.y - py);
+         const tHit = s.t0 + dtC;
+-        if (dMin < cfg.tankRadius + cfg.bulletRadius + 48 && tHit < urgentBulletT) {
+-          urgentBulletT = tHit;
+-          urgentBullet = s;
++        if (dMin < cfg.tankRadius + cfg.bulletRadius + 56 && tHit < 1.1) {
++          urgentBullets.push({ seg: s, tHit, dMin });
+         }
+       }
+     }
+   }
++  urgentBullets.sort((a, b) => a.tHit - b.tHit);
++  const hasUrgentThreat = urgentBullets.length > 0 && urgentBullets[0].tHit < 0.78;
+ 
+   // =========================================================================
+   // 5. 轻量二叉堆 A* 寻路
+@@ -636,7 +681,6 @@
+     const goalId = cellIdx(gc, gr);
+     gScore[startId] = 0;
+ 
+-    // 简易二叉堆（存 nodeId 与 fScore）
+     const heapNode = [];
+     const heapF = [];
+     function heapPush(node, f) {
+@@ -661,8 +705,8 @@
+         let i = 0;
+         const n = heapNode.length;
+         while (true) {
+-          let l = i * 2 + 1;
+-          let r = l + 1;
++          const l = i * 2 + 1;
++          const r = l + 1;
+           let smallest = i;
+           if (l < n && heapF[l] < (smallest === i ? lastF : heapF[smallest])) smallest = l;
+           if (r < n && heapF[r] < (smallest === i ? lastF : heapF[smallest])) smallest = r;
+@@ -706,7 +750,6 @@
+         if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+         const nt = grid[nr][nc];
+         if (nt === STEEL || nt === BRICK) continue;
+-        // 对角线禁止切墙角
+         if (dc !== 0 && dr !== 0) {
+           if (isSolid(grid[cr][nc]) || isSolid(grid[nr][cc])) continue;
+         }
+@@ -717,21 +760,19 @@
+         if (nt === MUD) tileCost = 1.9;
+         else if (nt === BOOST) tileCost = 0.72;
+ 
+-        // 轻微避开极窄贴墙格（但不阻断）
+         let wallAdj = 0;
+         if (nc === 0 || isSolid(grid[nr][nc - 1])) wallAdj++;
+         if (nc === COLS - 1 || isSolid(grid[nr][nc + 1])) wallAdj++;
+         if (nr === 0 || isSolid(grid[nr - 1][nc])) wallAdj++;
+         if (nr === ROWS - 1 || isSolid(grid[nr + 1][nc])) wallAdj++;
+-        if (wallAdj >= 2) tileCost += 0.12;
++        if (wallAdj >= 2) tileCost += 0.14;
+ 
+-        // 圈外额外高惩罚（优先从圈内绕）
+         if (zone.active) {
+           const wx = nc * TS + TS * 0.5;
+           const wy = nr * TS + TS * 0.5;
+           const dz = hypot(wx - zone.x, wy - zone.y);
+           if (dz > zone.radius - cfg.tankRadius - 12) {
+-            tileCost += 3.5;
++            tileCost += 3.8;
+           }
+         }
+ 
+@@ -739,8 +780,7 @@
+         if (tentative < gScore[nid]) {
+           gScore[nid] = tentative;
+           cameFrom[nid] = cur;
+-          const h = hypot(gc - nc, gr - nr) * 0.72;
+-          heapPush(nid, tentative + h);
++          heapPush(nid, tentative + hypot(gc - nc, gr - nr) * 0.72);
+         }
+       }
+     }
+@@ -765,7 +805,6 @@
+   }
+ 
+   function getNavWaypoint(goalX, goalY) {
+-    // 直线极近且无遮挡时直接走
+     const directDist = hypot(goalX - self.x, goalY - self.y);
+     if (directDist < 140 && hasClearCirclePath(self.x, self.y, goalX, goalY, cfg.tankRadius + 1.2)) {
+       return { x: goalX, y: goalY };
+@@ -789,12 +828,10 @@
+       memory.pathCache = { gc, gr, tick: nowTick, pts };
+     }
+ 
+-    // 消耗已到达的路径点
+     while (pts.length > 1 && hypot(pts[0].x - self.x, pts[0].y - self.y) < 16) {
+       pts.shift();
+     }
+ 
+-    // 视线前瞻平滑（确保半径 19px 能安全直过，防止切墙角卡住）
+     let chosen = pts[0] || { x: goalX, y: goalY };
+     const maxLook = Math.min(pts.length, 5);
+     for (let i = maxLook - 1; i >= 1; i--) {
+@@ -807,100 +844,130 @@
+   }
+ 
+   // =========================================================================
+-  // 6. 宏观战术决策（保圈 / 抢道具 / 控距拉扯 / 伸缩掩体）
++  // 6. 宏观战术决策（保圈 / 积极抢道具 / 多敌掩体防集火 / 残局保名次）
+   // =========================================================================
+   const distToZoneCenter = hypot(self.x - zone.x, self.y - zone.y);
+   const futureZoneR = zone.active
+     ? Math.max(cfg.zoneMinRadius, zone.radius - (cfg.shrinking ? cfg.zoneShrinkRate * 2.4 : 0))
+     : 2000;
+-  const safeZoneR = Math.max(24, futureZoneR - cfg.tankRadius - 22);
++  const safeZoneR = Math.max(24, futureZoneR - cfg.tankRadius - 20);
+   const hardZoneR = zone.active ? Math.max(20, zone.radius - cfg.tankRadius - 8) : 2000;
+-  const hpRatio = (self.hp || 0) / (self.maxHp || cfg.maxHp || 100);
+-  const enemyCount = enemyInfo.length;
+ 
+-  // 评估某点的敌人集火危险度
+-  function evalCrowdRisk(px, py) {
+-    let risk = 0;
++  // 评估某点的敌人近距围剿与多线暴露危险度
++  function evalSpotExposureAndCrowd(px, py) {
++    let crowdRisk = 0;
+     let closeCnt = 0;
++    let exposedCnt = 0;
+     for (let i = 0; i < enemyInfo.length; i++) {
+       const ei = enemyInfo[i];
+       const d = hypot(px - ei.e.x, py - ei.e.y);
+       if (d < 280) {
+         closeCnt++;
+-        risk += (280 - d) * 0.22;
++        crowdRisk += (280 - d) * 0.22;
+       }
+       if (d < 150) {
+-        risk += (150 - d) * 0.55;
++        crowdRisk += (150 - d) * 0.55;
+       }
++      if (d < 680 && hasFastLOS(px, py, ei.e.x, ei.e.y)) {
++        exposedCnt++;
++      }
+     }
+-    if (closeCnt >= 2) risk += (closeCnt - 1) * 42;
+-    return risk;
++    if (closeCnt >= 2) crowdRisk += (closeCnt - 1) * 44;
++    return { crowdRisk, exposedCnt };
+   }
+ 
+-  // 选择主要战术关注目标（用于走位拉扯）
++  // 选择主要战术关注目标
+   let primaryThreat = null;
+   let bestFocusScore = -1e9;
+   for (let i = 0; i < enemyInfo.length; i++) {
+     const ei = enemyInfo[i];
+-    let s = 260 - ei.dist * 0.35;
+-    if (ei.effHp <= cfg.damage * 1.1) s += 140;
+-    else if (ei.effHp <= cfg.damage * 2.1) s += 75;
++    let s = 260 - ei.dist * 0.34;
++    if (ei.effHp <= cfg.damage * 1.1) s += 145;
++    else if (ei.effHp <= cfg.damage * 2.1) s += 80;
+     if (ei.los.clear) s += 45;
+-    if (ei.aimingAtMe) s += 35;
+-    if (ei.e.shield > 0) s -= 18;
++    if (ei.aimingAtMe) s += 38;
++    if (lateGame && ((ei.e.kills || 0) > myKills || ((ei.e.kills || 0) === myKills && (ei.e.hp || 0) >= myHp))) {
++      s += 42;
++    }
++    if (ei.e.shield > 0) s -= 15;
+     if (s > bestFocusScore) {
+       bestFocusScore = s;
+       primaryThreat = ei;
+     }
+   }
+ 
+-  // 评估道具价值
++  // 道具评分重构：精准判断需求与对手真实竞争意图，扭转道具赤字
+   let bestPickup = null;
+   let bestPickupScore = -1e9;
+   for (let i = 0; i < pickups.length; i++) {
+     const p = pickups[i];
+     const dMe = hypot(p.x - self.x, p.y - self.y);
+     const dZone = hypot(p.x - zone.x, p.y - zone.y);
+-    if (zone.active && dZone > futureZoneR - 12 && dMe > 85) continue;
++    // 允许极近或未来圈内道具，避免出圈吃毒
++    const arrivalSec = dMe / cfg.tankSpeed;
++    const zoneRAtArrival = zone.active
++      ? Math.max(cfg.zoneMinRadius, zone.radius - (cfg.shrinking ? cfg.zoneShrinkRate * (arrivalSec + 1.0) : 0))
++      : 2000;
++    if (zone.active && dZone > zoneRAtArrival - cfg.tankRadius - 4 && dMe > 70) continue;
+ 
+     let base = 0;
+     if (p.type === 'heal') {
+-      const missing = (self.maxHp || cfg.maxHp) - (self.hp || 0);
+-      if (missing < 14) {
+-        // 满血绝不专门去抢中心回血，只极近顺手吃掉
+-        base = dMe < 55 ? 25 : -100;
++      const missing = myMaxHp - myHp;
++      if (missing < 12) {
++        // 满血绝不专门抢中路维修包，极近顺路才吃（断对手补给）
++        base = dMe < 72 ? 42 : -100;
+       } else {
+-        base = (missing / (self.maxHp || 100)) * 165 + (hpRatio < 0.45 ? 70 : 0);
++        base = 115 + (missing / myMaxHp) * 140 + (myHp <= 58 ? 55 : 0) + (myHp <= 36 ? 70 : 0);
+       }
+     } else if (p.type === 'shield') {
+       if ((self.shield || 0) > 0) {
+         base = -100;
+       } else {
+-        base = 108 + (hpRatio < 0.6 ? 25 : 0);
++        base = 162 + (hpRatio < 0.75 ? 24 : 0) + (lateGame ? 26 : 0);
+       }
+     } else if (p.type === 'rapid') {
+-      base = (self.rapid || 0) > 2.8 ? 15 : 112;
++      base = (self.rapid || 0) > 2.5 ? 20 : (148 + (hpRatio > 0.6 ? 18 : 0));
+     }
+ 
+     if (base <= 0) continue;
+ 
+-    // 竞争判断：看是否有敌人离得更近
+-    let minEnDist = 9999;
+-    let nearbyEnemies = 0;
++    // 真实竞争评估：忽略没需求或背向移动的对手
++    let genuineRivalCloser = false;
++    let closeHostiles = 0;
+     for (let j = 0; j < enemyInfo.length; j++) {
+-      const ed = hypot(p.x - enemyInfo[j].e.x, p.y - enemyInfo[j].e.y);
+-      if (ed < minEnDist) minEnDist = ed;
+-      if (ed < 220) nearbyEnemies++;
++      const ei = enemyInfo[j];
++      const e = ei.e;
++      const ed = hypot(p.x - e.x, p.y - e.y);
++      if (ed < 175) closeHostiles++;
++
++      // 判断对手是否真需要这个道具
++      let rivalWants = true;
++      if (p.type === 'heal' && (e.hp || 0) >= (e.maxHp || cfg.maxHp) - 10) rivalWants = false;
++      if (p.type === 'shield' && (e.shield || 0) > 0) rivalWants = false;
++      if (!rivalWants) continue;
++
++      // 判断对手是否在朝道具靠近
++      const toPx = p.x - e.x;
++      const toPy = p.y - e.y;
++      const approachSpd = ed > 1 ? ((e.vx || 0) * toPx + (e.vy || 0) * toPy) / ed : 0;
++      if (ed < 65 && dMe > 180) {
++        genuineRivalCloser = true;
++      } else if (ed + 70 < dMe && approachSpd > 28) {
++        genuineRivalCloser = true;
++      }
+     }
+ 
+-    let score = base - dMe * 0.16;
+-    if (minEnDist + 45 < dMe) score -= 75;
+-    if (nearbyEnemies >= 2 && !(p.type === 'heal' && hpRatio < 0.4)) {
+-      score -= nearbyEnemies * 38;
++    let score = base - dMe * 0.115;
++    if (genuineRivalCloser) score -= 72;
++    if (closeHostiles >= 2 && !(p.type === 'heal' && myHp <= 44)) {
++      score -= (closeHostiles - 1) * 32;
+     }
+-    if (nowTick < 240 && p.type === 'heal' && hpRatio > 0.85) {
+-      score -= 120; // 开局绝不白冲中心维修包
++    if (survivalLock && closeHostiles >= 1 && p.type === 'rapid') {
++      score -= 100; // 极残血时不冒死抢极速，只抢回血和护盾
+     }
++    if (nowTick < 220 && p.type === 'heal' && myHp >= myMaxHp - 10) {
++      score -= 130; // 开局满血不进中路维修包绞肉机
++    }
+ 
+     if (score > bestPickupScore) {
+       bestPickupScore = score;
+@@ -910,44 +977,43 @@
+ 
+   let macroGoalX = zone.x;
+   let macroGoalY = zone.y;
++  let chasingPickup = false;
+ 
+-  // 优先级 1：出圈或极临近毒圈 -> 立刻向圈内安全区转移
+-  if (zone.active && distToZoneCenter > safeZoneR + 12) {
++  // 优先级 1：出圈或极临近毒圈 -> 立刻向圈内转移
++  if (zone.active && distToZoneCenter > safeZoneR + 10) {
+     const dirIn = Math.atan2(zone.y - self.y, zone.x - self.x);
+-    const targetDistFromCenter = Math.max(0, safeZoneR - 45);
++    const targetDistFromCenter = Math.max(0, safeZoneR - 48);
+     macroGoalX = zone.x - Math.cos(dirIn) * targetDistFromCenter;
+     macroGoalY = zone.y - Math.sin(dirIn) * targetDistFromCenter;
+-    // 如果圈内刚好顺路有高价值道具，微调过去
+-    if (bestPickup && bestPickupScore > 65 && hypot(bestPickup.x - zone.x, bestPickup.y - zone.y) < safeZoneR) {
++    if (bestPickup && bestPickupScore > 45 && hypot(bestPickup.x - zone.x, bestPickup.y - zone.y) < safeZoneR) {
+       macroGoalX = bestPickup.x;
+       macroGoalY = bestPickup.y;
++      chasingPickup = true;
+     }
+-  } else if (hill.active && !bestPickup) {
+-    // 兼容据点模式
++  } else if (hill.active && (!bestPickup || bestPickupScore < 95)) {
+     macroGoalX = hill.x;
+     macroGoalY = hill.y;
+-  } else if (bestPickup && bestPickupScore > 38) {
+-    // 优先级 2：高价值道具
++  } else if (bestPickup && bestPickupScore > 26) {
++    // 优先级 2：高价值道具积极争抢
+     macroGoalX = bestPickup.x;
+     macroGoalY = bestPickup.y;
++    chasingPickup = true;
+   } else if (primaryThreat) {
+-    // 优先级 3：战术站位（残血收割 / 中远控距 / 冷却期掩体伸缩 / 远离人堆）
++    // 优先级 3：多敌视野隔离 + 控距拉扯 + 掩体伸缩
+     const te = primaryThreat.e;
+-    const killMode = primaryThreat.effHp <= cfg.damage * 2.1 && hpRatio > 0.42;
+-    const hideMode = hpRatio < 0.34 && enemyCount >= 3;
+-    const idealDist = hideMode ? 430 : killMode ? 205 : (enemyCount >= 5 ? 345 : 275);
+-    const needPeek = (self.cooldown || 0) <= 0.24 && !hideMode;
++    const killMode = !survivalLock && primaryThreat.effHp <= cfg.damage * 2.05 && hpRatio > 0.45;
++    const idealDist = survivalLock ? 460 : killMode ? 210 : (enemyCount >= 5 ? 350 : 285);
++    const needPeek = (self.cooldown || 0) <= 0.24 && !survivalLock;
+ 
+-    // 定期切换绕行方向，避免被预判
+-    if (nowTick - memory.lastStrafeFlip > 110) {
++    if (nowTick - memory.lastStrafeFlip > 105) {
+       memory.strafeSign = -memory.strafeSign;
+       memory.lastStrafeFlip = nowTick;
+     }
+ 
+-    const baseAng = Math.atan2(self.y - te.y, self.x - te.x);
+     const candSpots = [];
+-    // 在自身周围与目标周围采样 10 个战术站位点
+-    const offsets = [0, 0.55 * memory.strafeSign, -0.55 * memory.strafeSign, 1.15 * memory.strafeSign, -1.15 * memory.strafeSign];
++    // 围绕主威胁采弧线拉扯点
++    const baseAng = Math.atan2(self.y - te.y, self.x - te.x);
++    const offsets = [0, 0.52 * memory.strafeSign, -0.52 * memory.strafeSign, 1.15 * memory.strafeSign];
+     for (let i = 0; i < offsets.length; i++) {
+       const a = baseAng + offsets[i];
+       candSpots.push({
+@@ -955,14 +1021,21 @@
+         y: clamp(te.y + Math.sin(a) * idealDist, TS, H - TS),
+       });
+     }
+-    // 也加入围绕当前位置的近距拉扯/找掩体点
++    // 围绕自身两圈采样（近圈 115px 找快速掩体，外圈 220px 找残局转移点）
+     for (let k = 0; k < 6; k++) {
+-      const a = (k / 6) * TWO_PI;
++      const a = (k / 6) * TWO_PI + 0.2;
+       candSpots.push({
+-        x: clamp(self.x + Math.cos(a) * 110, TS, W - TS),
+-        y: clamp(self.y + Math.sin(a) * 110, TS, H - TS),
++        x: clamp(self.x + Math.cos(a) * 115, TS, W - TS),
++        y: clamp(self.y + Math.sin(a) * 115, TS, H - TS),
+       });
+     }
++    for (let k = 0; k < 4; k++) {
++      const a = (k / 4) * TWO_PI + 0.5;
++      candSpots.push({
++        x: clamp(self.x + Math.cos(a) * 215, TS, W - TS),
++        y: clamp(self.y + Math.sin(a) * 215, TS, H - TS),
++      });
++    }
+ 
+     let bestSpotScore = -1e9;
+     let bestSpot = { x: zone.x, y: zone.y };
+@@ -975,28 +1048,40 @@
+       let sc = 0;
+       const dToTarget = hypot(sp.x - te.x, sp.y - te.y);
+       const dToSelf = hypot(sp.x - self.x, sp.y - self.y);
+-      sc -= Math.abs(dToTarget - idealDist) * 0.28;
++      sc -= Math.abs(dToTarget - idealDist) * (survivalLock ? 0.14 : 0.25);
+       sc -= dToSelf * 0.08;
+-      sc -= evalCrowdRisk(sp.x, sp.y) * (hideMode ? 1.5 : 1.0);
+ 
+-      // 圈内居中一点更有安全余量
++      const exp = evalSpotExposureAndCrowd(sp.x, sp.y);
++      sc -= exp.crowdRisk * (survivalLock ? 1.8 : 1.05);
++
++      // 严禁交叉火力暴露（同时暴露给 2 个及以上敌人重罚）
++      if (survivalLock) {
++        if (exp.exposedCnt === 0) sc += 145;
++        else sc -= exp.exposedCnt * 115;
++      } else {
++        if (exp.exposedCnt >= 2) {
++          sc -= (exp.exposedCnt - 1) * 92;
++        }
++        const canSeePrimary = hasFastLOS(sp.x, sp.y, te.x, te.y);
++        if (needPeek) {
++          sc += canSeePrimary ? 38 : -16;
++        } else {
++          sc += canSeePrimary ? -18 : 34;
++        }
++      }
++
++      // 防止主动选在无退路的墙角死胡同
++      const freeDirs = evalEscapeClearance(sp.x, sp.y);
++      if (freeDirs <= 1) sc -= 85;
++      else if (freeDirs === 2) sc -= 22;
++
+       if (zone.active) {
+-        sc -= Math.max(0, dz - safeZoneR * 0.72) * 0.25;
++        sc -= Math.max(0, dz - safeZoneR * 0.72) * 0.28;
+       }
+ 
+-      // 地形奖惩
+       const t = tileAt(Math.floor(sp.x / TS), Math.floor(sp.y / TS));
+       if (t === MUD) sc -= 65;
+-      else if (t === BOOST) sc += 22;
+-
+-      // 伸缩炮掩体节奏
+-      const losFromSpot = raycastLine(sp.x, sp.y, te.x, te.y, cfg.bulletRadius);
+-      if (needPeek) {
+-        sc += losFromSpot.clear ? 38 : -18;
+-      } else {
+-        // 冷却期间或残血保守期偏好有掩体遮挡的位置
+-        sc += losFromSpot.clear ? -16 : 28;
+-      }
++      else if (t === BOOST) sc += 20;
+ 
+       if (sc > bestSpotScore) {
+         bestSpotScore = sc;
+@@ -1013,29 +1098,37 @@
+   const navPoint = getNavWaypoint(macroGoalX, macroGoalY);
+ 
+   // =========================================================================
+-  // 7. 局部 DWA 动态窗口评估（躲弹 + 躲枪线 + 防撞墙 + 保圈 + 赶路）
++  // 7. 真实底盘运动学 DWA（躲交叉弹 + 防进死角 + 躲枪线 + 保圈 + 赶路）
+   // =========================================================================
+-  // 构建候选移动方向集
++  const myCurAngle = self.angle || 0;
++  const navAngle = Math.atan2(navPoint.y - self.y, navPoint.x - self.x);
+   const candAngles = [];
++
+   for (let i = 0; i < 16; i++) {
+     candAngles.push((i / 16) * TWO_PI - PI);
+   }
+-  const navAngle = Math.atan2(navPoint.y - self.y, navPoint.x - self.x);
+   candAngles.push(navAngle);
+-  // 若有紧急炮弹，显式加入精准垂直左右侧闪角
+-  if (urgentBullet) {
+-    const bAng = Math.atan2(urgentBullet.vy, urgentBullet.vx);
++  // 显式加入当前底盘最快瞬时起步角（直进/直倒及微偏角）
++  candAngles.push(myCurAngle);
++  candAngles.push(wrapAngle(myCurAngle + PI));
++  candAngles.push(wrapAngle(myCurAngle + 0.35));
++  candAngles.push(wrapAngle(myCurAngle - 0.35));
++  candAngles.push(wrapAngle(myCurAngle + PI + 0.35));
++  candAngles.push(wrapAngle(myCurAngle + PI - 0.35));
++
++  // 为最多 2 颗最紧急炮弹加入精准垂直左右侧闪角
++  const urgentN = Math.min(2, urgentBullets.length);
++  for (let u = 0; u < urgentN; u++) {
++    const ub = urgentBullets[u].seg;
++    const bAng = Math.atan2(ub.vy, ub.vx);
+     candAngles.push(wrapAngle(bAng + PI * 0.5));
+     candAngles.push(wrapAngle(bAng - PI * 0.5));
+-    candAngles.push(wrapAngle(bAng + PI * 0.35));
+-    candAngles.push(wrapAngle(bAng - PI * 0.35));
+   }
+ 
+-  // 解析评估一段折线运动对所有敌弹的最小距离风险
+   function evalTrajectoryBulletRisk(pts) {
+     if (threatSegs.length === 0) return 0;
+-    const hitR = cfg.tankRadius + cfg.bulletRadius + 4;
+-    const warnR = hitR + 20;
++    const hitR = cfg.tankRadius + cfg.bulletRadius + 4.5;
++    const warnR = hitR + 22;
+     let totalRisk = 0;
+ 
+     for (let s = 0; s < threatSegs.length; s++) {
+@@ -1069,11 +1162,11 @@
+         const tHit = ta + dtC;
+ 
+         if (dMin < hitR) {
+-          const r = (9000 + (hitR - dMin) * 260) * (b.dmg / 14) / (0.22 + tHit);
++          const r = (10500 + (hitR - dMin) * 300) * (b.dmg / 14) / (0.20 + tHit);
+           if (r > minSegRisk) minSegRisk = r;
+         } else if (dMin < warnR) {
+           const ratio = (warnR - dMin) / (warnR - hitR);
+-          const r = ratio * ratio * 750 * (b.dmg / 14) / (0.3 + tHit);
++          const r = ratio * ratio * 850 * (b.dmg / 14) / (0.28 + tHit);
+           if (r > minSegRisk) minSegRisk = r;
+         }
+       }
+@@ -1082,42 +1175,54 @@
+     return totalRisk;
+   }
+ 
+-  // 评估某个候选动作（isStop=true 代表原地停步）
+-  const SIM_DTS = [0.14, 0.16, 0.20, 0.22]; // 共前向预测 0.72s
+-  const myCurAngle = self.angle || 0;
++  // 5 步真实底盘角速度与前/倒车积分（覆盖 0.86s，近距 0.08s 细粒度，兼顾中远距提前变线）
++  const SIM_DTS = [0.08, 0.12, 0.16, 0.22, 0.28];
+   const distToNavNow = hypot(navPoint.x - self.x, navPoint.y - self.y);
+ 
+   function evaluateMotionCandidate(dirAngle, isStop) {
+     let x = self.x;
+     let y = self.y;
++    let ang = myCurAngle;
+     let t = 0;
+     const pts = [{ x, y, t: 0 }];
+     let blockedCount = 0;
+     let mudSteps = 0;
+     let boostSteps = 0;
+ 
+-    // 计算双向转向耗时
+-    let turnErr = 0;
++    // 决定该候选方向的实际行驶档位（与执行器滞后规则一致）
++    let useRev = memory.reverseMode;
+     if (!isStop) {
+-      const fwdErr = Math.abs(wrapAngle(dirAngle - myCurAngle));
+-      const revErr = Math.abs(wrapAngle(dirAngle - (myCurAngle + PI)));
+-      turnErr = Math.min(fwdErr, revErr);
++      const fErr = Math.abs(wrapAngle(dirAngle - myCurAngle));
++      const rErr = Math.abs(wrapAngle(dirAngle - (myCurAngle + PI)));
++      if (useRev) {
++        if (fErr + 0.26 < rErr) useRev = false;
++      } else {
++        if (rErr + 0.26 < fErr) useRev = true;
++      }
+     }
+-    const turnLag = turnErr / cfg.chassisTurnRate;
+-    const ux = isStop ? 0 : Math.cos(dirAngle);
+-    const uy = isStop ? 0 : Math.sin(dirAngle);
+ 
+     for (let i = 0; i < SIM_DTS.length; i++) {
+       const dtStep = SIM_DTS[i];
+       if (!isStop) {
+-        // 考虑转向完成前的有效速度系数
+-        const tMid = t + dtStep * 0.5;
+-        const effFactor = tMid < turnLag ? clamp(Math.cos(turnErr * (1 - tMid / (turnLag + 1e-4))), 0.15, 1) : 1;
++        const targetChassisAng = useRev ? wrapAngle(dirAngle + PI) : dirAngle;
++        const err = wrapAngle(targetChassisAng - ang);
++        const maxTurn = cfg.chassisTurnRate * dtStep;
++        const turnDelta = clamp(err, -maxTurn, maxTurn);
++        const midAng = ang + turnDelta * 0.5;
++        ang = wrapAngle(ang + turnDelta);
++
++        const absErr = Math.abs(err);
++        let speedMag = 1.0;
++        if (absErr > 1.25) speedMag = 0.0;
++        else if (absErr > 0.55) speedMag = Math.cos(absErr);
++
+         const scale = tileSpeedScaleAt(x, y);
+         if (scale < 0.8) mudSteps++;
+         else if (scale > 1.2) boostSteps++;
+-        const spd = cfg.tankSpeed * scale * effFactor;
+-        const res = stepTankSlide(x, y, ux * spd, uy * spd, dtStep, cfg.tankRadius + 0.3);
++
++        const moveDir = useRev ? midAng + PI : midAng;
++        const spd = cfg.tankSpeed * scale * speedMag;
++        const res = stepTankSlide(x, y, Math.cos(moveDir) * spd, Math.sin(moveDir) * spd, dtStep, cfg.tankRadius + 0.3);
+         x = res.x;
+         y = res.y;
+         if (res.blocked) blockedCount++;
+@@ -1138,35 +1243,35 @@
+       const dzEnd = hypot(x - zone.x, y - zone.y);
+       const dzMid = hypot(pts[2].x - zone.x, pts[2].y - zone.y);
+       if (dzEnd > hardZoneR) {
+-        score -= 1800 + (dzEnd - hardZoneR) * 45;
++        score -= 2000 + (dzEnd - hardZoneR) * 48;
+       } else if (dzEnd > safeZoneR) {
+-        score -= (dzEnd - safeZoneR) * 18;
++        score -= (dzEnd - safeZoneR) * 20;
+       }
+       if (distToZoneCenter > safeZoneR) {
+-        score += (distToZoneCenter - dzEnd) * 14;
++        score += (distToZoneCenter - dzEnd) * 15;
+       }
+       if (dzMid > hardZoneR) {
+-        score -= 500;
++        score -= 550;
+       }
+     }
+ 
+-    // 3. 敌方预瞄枪线规避 + 避免与其他车相撞/被贴脸
++    // 3. 敌方预瞄枪线规避 + 防近身贴脸
++    let closeEnemiesEnd = 0;
+     for (let i = 0; i < enemyInfo.length; i++) {
+       const ei = enemyInfo[i];
+       const ex = ei.e.x;
+       const ey = ei.e.y;
+       const dEnd = hypot(x - ex, y - ey);
+ 
+-      // 物理防碰撞/防近身贴死
+-      const minKeep = (ei.effHp <= cfg.damage * 1.5 && hpRatio > 0.45) ? 75 : 135;
++      const minKeep = (!survivalLock && ei.effHp <= cfg.damage * 1.4 && hpRatio > 0.48) ? 80 : 145;
+       if (dEnd < minKeep) {
+-        score -= (minKeep - dEnd) * 3.2;
++        score -= (minKeep - dEnd) * 3.5;
+       }
+-      if (dEnd < cfg.tankRadius * 2 + 10) {
+-        score -= 350;
++      if (dEnd < cfg.tankRadius * 2 + 12) {
++        score -= 380;
+       }
++      if (dEnd < 270) closeEnemiesEnd++;
+ 
+-      // 敌方正在瞄准我 -> 横向离开其炮口射线
+       if (ei.aimingAtMe) {
+         const tx = Math.cos(ei.e.turretAngle || 0);
+         const ty = Math.sin(ei.e.turretAngle || 0);
+@@ -1175,32 +1280,39 @@
+         const proj = vx * tx + vy * ty;
+         if (proj > 0 && proj < 720) {
+           const perp = Math.abs(vx * ty - vy * tx);
+-          if (perp < cfg.tankRadius + 24) {
+-            score -= (cfg.tankRadius + 24 - perp) * 8.5;
++          if (perp < cfg.tankRadius + 26) {
++            score -= (cfg.tankRadius + 26 - perp) * 9.5;
+           }
+         }
+       }
+     }
+ 
+-    // 4. 导航向目标推进
++    // 4. 防进墙角死胡同惩罚（避免躲弹退到无路可走的口袋）
++    if (threatSegs.length > 0 || closeEnemiesEnd > 0 || survivalLock) {
++      const freeDirs = evalEscapeClearance(x, y);
++      if (freeDirs <= 1) score -= 180;
++      else if (freeDirs === 2) score -= 42;
++    }
++
++    // 5. 导航向目标推进（有紧急子弹时主动降权让位给躲弹）
+     const dNavEnd = hypot(navPoint.x - x, navPoint.y - y);
+     const navGain = distToNavNow - dNavEnd;
+-    score += navGain * 2.4;
++    const navWeight = hasUrgentThreat ? 0.95 : (chasingPickup ? 2.85 : 2.35);
++    score += navGain * navWeight;
+ 
+-    // 5. 地形与碰撞代价
+-    score -= blockedCount * 65;
+-    score -= mudSteps * 22;
++    // 6. 碰撞与地形代价
++    score -= blockedCount * 75;
++    score -= mudSteps * 20;
+     score += boostSteps * 10;
+ 
+-    // 6. 惯性平滑，防止两对称方向抖动
++    // 7. 惯性平滑（非紧急躲弹时防止左右抖动）
+     if (!isStop) {
+-      const diffPrev = Math.abs(wrapAngle(dirAngle - memory.lastMoveAngle));
+-      score -= diffPrev * 7;
+-      // 略微惩罚高转向角以便瞬时反应
+-      score -= turnErr * 5;
++      if (!hasUrgentThreat) {
++        const diffPrev = Math.abs(wrapAngle(dirAngle - memory.lastMoveAngle));
++        score -= diffPrev * 6.5;
++      }
+     } else {
+-      // 非必要尽量保持机动（防被静态预瞄打中），除非已经到位且非常安全
+-      score -= distToNavNow > 24 ? 38 : 6;
++      score -= distToNavNow > 24 ? 36 : 5;
+     }
+ 
+     return score;
+@@ -1241,7 +1353,6 @@
+     if (memory.stuckTicks >= 12) {
+       memory.stuckTicks = 0;
+       memory.pathCache = null;
+-      // 找一个最空旷可走的方向脱困
+       let bestFreeAng = wrapAngle(myCurAngle + PI);
+       let bestFreeDist = -1;
+       for (let k = 0; k < 12; k++) {
+@@ -1257,7 +1368,7 @@
+         }
+       }
+       memory.unstuckAngle = bestFreeAng;
+-      memory.unstuckTicks = 16;
++      memory.unstuckTicks = 15;
+       bestMoveAngle = bestFreeAng;
+     }
+   }
+@@ -1275,11 +1386,10 @@
+     const absFwd = Math.abs(fwdErr);
+     const absRev = Math.abs(revErr);
+ 
+-    // 带滞后选择正向或倒车
+     if (memory.reverseMode) {
+-      if (absFwd + 0.28 < absRev) memory.reverseMode = false;
++      if (absFwd + 0.26 < absRev) memory.reverseMode = false;
+     } else {
+-      if (absRev + 0.28 < absFwd) memory.reverseMode = true;
++      if (absRev + 0.26 < absFwd) memory.reverseMode = true;
+     }
+ 
+     const activeErr = memory.reverseMode ? revErr : fwdErr;
+@@ -1289,10 +1399,8 @@
+     let speedMag = 1.0;
+     if (absErr > 1.25) speedMag = 0.0;
+     else if (absErr > 0.55) speedMag = Math.cos(absErr);
+-    else speedMag = 1.0;
+ 
+-    // 接近最终目标且非躲弹时平稳减速
+-    if (threatSegs.length === 0 && distToNavNow < 22) {
++    if (threatSegs.length === 0 && distToNavNow < 22 && !chasingPickup) {
+       speedMag *= clamp(distToNavNow / 22, 0.25, 1);
+     }
+ 
+@@ -1300,52 +1408,49 @@
+   }
+ 
+   // =========================================================================
+-  // 10. 火控系统（解析提前量 + 直射校验 + 钢墙一跳反弹 + 破砖兜底）
++  // 10. 火控系统（沿墙滑动预测 + 实际炮口射线复验 + 精确反弹炮 + 残局压制）
+   // =========================================================================
+   const curTurret = self.turretAngle || 0;
+ 
+-  // 预测目标位置（二次迭代 + 稳定性缩放 + 墙体夹紧）
+-  function predictTargetPos(ei, extraDist) {
++  // 沿墙滑动目标位置预测
++  function predictTargetAtTime(ei, t) {
+     const e = ei.e;
+     const vx = ei.svx;
+     const vy = ei.svy;
+     const vSpd = hypot(vx, vy);
++    if (vSpd < 8 || t <= 0.01) {
++      return { x: e.x, y: e.y, t: Math.max(0, t) };
++    }
++    const leadScale = clamp(ei.stability * (1 - clamp((t - 0.52) * 0.42, 0, 0.42)), 0.36, 1.0);
++    const pvx = vx * leadScale;
++    const pvy = vy * leadScale;
++    const eRad = (e.radius || cfg.tankRadius) * 0.92;
++    const steps = t > 0.35 ? 4 : 2;
++    const stepDt = t / steps;
++    let px = e.x;
++    let py = e.y;
++    for (let s = 0; s < steps; s++) {
++      const res = stepTankSlide(px, py, pvx, pvy, stepDt, eRad);
++      px = res.x;
++      py = res.y;
++    }
++    return { x: px, y: py, t };
++  }
++
++  function predictTargetPos(ei, extraDist) {
++    const e = ei.e;
+     const bSpd = cfg.bulletSpeed;
+     const d0 = hypot(e.x - self.x, e.y - self.y) + (extraDist || 0);
+     let t = Math.max(0, (d0 - cfg.muzzleDist) / bSpd);
+-
++    let pred = { x: e.x, y: e.y, t };
+     for (let it = 0; it < 2; it++) {
+-      // 远距离且不稳定时保守收敛提前量，避免被蛇皮晃飞
+-      const leadScale = clamp(ei.stability * (1 - clamp((t - 0.55) * 0.45, 0, 0.45)), 0.35, 1.0);
+-      const px = e.x + vx * t * leadScale;
+-      const py = e.y + vy * t * leadScale;
+-      const d = hypot(px - self.x, py - self.y) + (extraDist || 0);
++      pred = predictTargetAtTime(ei, t);
++      const d = hypot(pred.x - self.x, pred.y - self.y) + (extraDist || 0);
+       t = Math.max(0, (d - cfg.muzzleDist) / bSpd);
+-    }
+-
+-    const finalScale = vSpd < 8 ? 0 : clamp(ei.stability * (1 - clamp((t - 0.55) * 0.45, 0, 0.45)), 0.35, 1.0);
+-    let px = e.x + vx * t * finalScale;
+-    let py = e.y + vy * t * finalScale;
+-
+-    // 若预测点落入墙体，沿移动方向回退至墙边缘，防止向墙内打空炮
+-    const eRad = e.radius || cfg.tankRadius;
+-    if (circleHitsSolid(px, py, eRad * 0.85)) {
+-      let lo = 0;
+-      let hi = 1;
+-      for (let k = 0; k < 5; k++) {
+-        const mid = (lo + hi) * 0.5;
+-        const tx = e.x + (px - e.x) * mid;
+-        const ty = e.y + (py - e.y) * mid;
+-        if (circleHitsSolid(tx, ty, eRad * 0.85)) hi = mid;
+-        else lo = mid;
+-      }
+-      px = e.x + (px - e.x) * lo;
+-      py = e.y + (py - e.y) * lo;
+     }
+-    return { x: px, y: py, t };
++    return predictTargetAtTime(ei, t);
+   }
+ 
+-  // 检查射击线是否会误伤/被队友挡住
+   function hitsAllyOnSegment(x0, y0, x1, y1) {
+     if (allies.length === 0) return false;
+     const dx = x1 - x0;
+@@ -1364,7 +1469,7 @@
+     return false;
+   }
+ 
+-  // 一跳反弹求解（镜像法 + 真实物理复验）
++  // 一跳反弹求解（镜像法 + 精确折线飞行时间二次校正 + 真实物理复验）
+   function findBankShot(ei) {
+     if (cfg.bounces < 1) return null;
+     const segs = memory.steelSegs;
+@@ -1372,53 +1477,100 @@
+ 
+     const e = ei.e;
+     const eRad = e.radius || cfg.tankRadius;
+-    // 先用估计折线时间预判目标位置
+-    const pred = predictTargetPos(ei, 120);
+-    if (pred.t > 1.45) return null;
+-    const tx = pred.x;
+-    const ty = pred.y;
++    const roughPred = predictTargetPos(ei, 110);
++    if (roughPred.t > 1.48) return null;
+ 
+     let bestBank = null;
+     let bestBankDist = 1e9;
+ 
+     for (let i = 0; i < segs.length; i++) {
+       const s = segs[i];
+-      let mx, my, ix, iy;
+ 
+-      if (s.axis === 'h') {
+-        // 双方必须在反射面法线正侧
+-        if ((self.y - s.coord) * s.ny <= 6 || (ty - s.coord) * s.ny <= 6) continue;
+-        mx = tx;
+-        my = 2 * s.coord - ty;
+-        const denom = my - self.y;
+-        if (Math.abs(denom) < 1e-3) continue;
+-        const f = (s.coord - self.y) / denom;
+-        if (f <= 0.02 || f >= 0.98) continue;
+-        ix = self.x + (mx - self.x) * f;
+-        iy = s.coord;
+-        if (ix < s.min + 4 || ix > s.max - 4) continue;
+-      } else {
+-        if ((self.x - s.coord) * s.nx <= 6 || (tx - s.coord) * s.nx <= 6) continue;
+-        mx = 2 * s.coord - tx;
+-        my = ty;
+-        const denom = mx - self.x;
+-        if (Math.abs(denom) < 1e-3) continue;
+-        const f = (s.coord - self.x) / denom;
+-        if (f <= 0.02 || f >= 0.98) continue;
+-        ix = s.coord;
+-        iy = self.y + (my - self.y) * f;
+-        if (iy < s.min + 4 || iy > s.max - 4) continue;
++      // 最多做 2 次迭代：第 1 次用粗预测算折线距离，第 2 次用真实折线时间校正目标位置
++      let tx = roughPred.x;
++      let ty = roughPred.y;
++      let ix = 0;
++      let iy = 0;
++      let pathDist = 1e9;
++      let validGeom = false;
++
++      for (let iter = 0; iter < 2; iter++) {
++        let mx, my;
++        if (s.axis === 'h') {
++          if ((self.y - s.coord) * s.ny <= 8 || (ty - s.coord) * s.ny <= 8) {
++            validGeom = false;
++            break;
++          }
++          mx = tx;
++          my = 2 * s.coord - ty;
++          const denom = my - self.y;
++          if (Math.abs(denom) < 1e-3) {
++            validGeom = false;
++            break;
++          }
++          const f = (s.coord - self.y) / denom;
++          if (f <= 0.04 || f >= 0.96) {
++            validGeom = false;
++            break;
++          }
++          ix = self.x + (mx - self.x) * f;
++          iy = s.coord;
++          // 离墙角端点留足 8px 余量，避免擦角弹飞
++          if (ix < s.min + 8 || ix > s.max - 8) {
++            validGeom = false;
++            break;
++          }
++        } else {
++          if ((self.x - s.coord) * s.nx <= 8 || (tx - s.coord) * s.nx <= 8) {
++            validGeom = false;
++            break;
++          }
++          mx = 2 * s.coord - tx;
++          my = ty;
++          const denom = mx - self.x;
++          if (Math.abs(denom) < 1e-3) {
++            validGeom = false;
++            break;
++          }
++          const f = (s.coord - self.x) / denom;
++          if (f <= 0.04 || f >= 0.96) {
++            validGeom = false;
++            break;
++          }
++          ix = s.coord;
++          iy = self.y + (my - self.y) * f;
++          if (iy < s.min + 8 || iy > s.max - 8) {
++            validGeom = false;
++            break;
++          }
++        }
++
++        const seg1Dist = hypot(ix - self.x, iy - self.y);
++        if (seg1Dist < 26) {
++          validGeom = false;
++          break;
++        }
++        pathDist = seg1Dist + hypot(tx - ix, ty - iy);
++        if (pathDist > 580 || pathDist >= bestBankDist) {
++          validGeom = false;
++          break;
++        }
++        validGeom = true;
++        if (iter === 0) {
++          const exactT = Math.max(0, (pathDist - cfg.muzzleDist) / cfg.bulletSpeed);
++          const refined = predictTargetAtTime(ei, exactT);
++          tx = refined.x;
++          ty = refined.y;
++        }
+       }
+ 
+-      const pathDist = hypot(ix - self.x, iy - self.y) + hypot(tx - ix, ty - iy);
+-      if (pathDist > 560 || pathDist >= bestBankDist) continue;
++      if (!validGeom) continue;
+ 
+       const aim = Math.atan2(iy - self.y, ix - self.x);
+       const muzX = self.x + Math.cos(aim) * cfg.muzzleDist;
+       const muzY = self.y + Math.sin(aim) * cfg.muzzleDist;
+       if (bulletHitKind(muzX, muzY, cfg.bulletRadius) !== 0) continue;
+ 
+-      // 用真实弹道模拟器检验是否真的能反弹命中目标预测点
+       const simSegs = traceBulletSegments(
+         muzX,
+         muzY,
+@@ -1430,8 +1582,11 @@
+       );
+       if (simSegs.length < 2) continue;
+ 
+-      // 检查第 2 段（反弹后）是否命中预测位置
++      const seg1 = simSegs[0];
+       const seg2 = simSegs[1];
++      if (hitsAllyOnSegment(seg1.x0, seg1.y0, seg1.x1, seg1.y1)) continue;
++      if (hitsAllyOnSegment(seg2.x0, seg2.y0, seg2.x1, seg2.y1)) continue;
++
+       const sdx = seg2.x1 - seg2.x0;
+       const sdy = seg2.y1 - seg2.y0;
+       const slen2 = sdx * sdx + sdy * sdy;
+@@ -1439,7 +1594,7 @@
+       const fHit = clamp(((tx - seg2.x0) * sdx + (ty - seg2.y0) * sdy) / slen2, 0, 1);
+       const hx = seg2.x0 + sdx * fHit;
+       const hy = seg2.y0 + sdy * fHit;
+-      if (hypot(tx - hx, ty - hy) <= eRad - 2) {
++      if (hypot(tx - hx, ty - hy) <= eRad - 2.5) {
+         bestBankDist = pathDist;
+         bestBank = { aimAngle: aim, dist: pathDist, predT: pathDist / cfg.bulletSpeed };
+       }
+@@ -1463,22 +1618,24 @@
+       ? raycastLine(muzX, muzY, pred.x, pred.y, cfg.bulletRadius)
+       : { clear: false, hitBrick: false, hitSteel: true };
+ 
++    const isLeaderRival =
++      lateGame &&
++      ((e.kills || 0) > myKills || ((e.kills || 0) === myKills && (e.hp || 0) >= myHp));
++
+     if (ray.clear && !hitsAllyOnSegment(muzX, muzY, pred.x, pred.y)) {
+       const angDiff = Math.abs(wrapAngle(aim - curTurret));
+-      let sc = 240 - ei.dist * 0.28;
+-      // 残血收割高额加权
+-      if (ei.effHp <= cfg.damage * 1.05) sc += 210;
+-      else if (ei.effHp <= cfg.damage * 2.05) sc += 95;
+-      // 命中率修正
+-      sc += ei.stability * 45;
+-      if (ei.inMud) sc += 40;
+-      if (ei.aimingAtMe && ei.dist < 420) sc += 55;
+-      if (e.shield > 0) sc -= 15;
+-      // 炮塔转动成本与目标粘性
++      const predDist = hypot(pred.x - self.x, pred.y - self.y);
++      let sc = 245 - predDist * 0.29;
++      if (ei.effHp <= cfg.damage * 1.05) sc += 225;
++      else if (ei.effHp <= cfg.damage * 2.05) sc += 100;
++      if (isLeaderRival) sc += 62;
++      sc += ei.stability * 48;
++      if (ei.inMud) sc += 44;
++      if (ei.aimingAtMe && ei.dist < 420) sc += 52;
++      if (e.shield > 0) sc -= 14;
+       sc -= angDiff * 48;
+       if (memory.lastTargetId === ei.id) sc += 18;
+-      // 极远且目标极不稳定时降低射击意愿
+-      if (ei.dist > 580 && ei.stability < 0.55) sc -= 65;
++      if (predDist > 520 && ei.stability < 0.62) sc -= 75;
+ 
+       if (sc > bestShotScore) {
+         bestShotScore = sc;
+@@ -1486,15 +1643,16 @@
+           kind: 'direct',
+           targetId: ei.id,
+           aimAngle: aim,
+-          dist: hypot(pred.x - self.x, pred.y - self.y),
++          dist: predDist,
+           targetRad: e.radius || cfg.tankRadius,
+           stability: ei.stability,
+           effHp: ei.effHp,
++          inMud: ei.inMud,
++          isLeaderRival,
+         };
+       }
+-    } else if (ray.hitBrick && ei.dist < 320 && ray.brickHp <= 2 && ray.brickDist < 240) {
+-      // 隔薄砖墙打穿（低优先级兜底）
+-      const sc = 45 - ei.dist * 0.1 - ray.brickHp * 18;
++    } else if (ray.hitBrick && ei.dist < 300 && ray.brickHp <= 2 && ray.brickDist < 220) {
++      const sc = 42 - ei.dist * 0.1 - ray.brickHp * 18;
+       if (sc > bestShotScore) {
+         bestShotScore = sc;
+         bestShot = {
+@@ -1505,30 +1663,36 @@
+           targetRad: TS * 0.35,
+           stability: 1,
+           effHp: ei.effHp,
++          inMud: false,
++          isLeaderRival,
+         };
+       }
+-    } else if (ei.dist < 480) {
++    } else if (ei.dist < 500) {
+       bankCandidates.push(ei);
+     }
+   }
+ 
+-  // 当没有极优直射目标时，对最多 3 个高优先被遮挡敌人尝试钢墙反弹炮
++  // 当无高优直射，或存在可反弹收割的残血/近距对手时，计算钢墙反弹炮
+   const needBankCheck =
+     cfg.bounces >= 1 &&
+     bankCandidates.length > 0 &&
+-    (!bestShot || bestShot.kind === 'brick' || (bestShotScore < 180 && (self.cooldown || 0) < 0.35));
++    (!bestShot || bestShot.kind === 'brick' || (bestShotScore < 210 && (self.cooldown || 0) < 0.38));
+ 
+   if (needBankCheck) {
+-    bankCandidates.sort((a, b) => (a.effHp - b.effHp) * 2 + (a.dist - b.dist) * 0.4);
++    bankCandidates.sort((a, b) => (a.effHp - b.effHp) * 2.2 + (a.dist - b.dist) * 0.45);
+     const maxCheck = Math.min(3, bankCandidates.length);
+     for (let i = 0; i < maxCheck; i++) {
+       const ei = bankCandidates[i];
+       const bk = findBankShot(ei);
+       if (bk) {
+         const angDiff = Math.abs(wrapAngle(bk.aimAngle - curTurret));
+-        let sc = 175 - bk.dist * 0.25 - angDiff * 35;
+-        if (ei.effHp <= cfg.damage * 1.05) sc += 190;
+-        else if (ei.effHp <= cfg.damage * 2.05) sc += 80;
++        const isLeaderRival =
++          lateGame &&
++          ((ei.e.kills || 0) > myKills || ((ei.e.kills || 0) === myKills && (ei.e.hp || 0) >= myHp));
++        let sc = 182 - bk.dist * 0.24 - angDiff * 34;
++        if (ei.effHp <= cfg.damage * 1.05) sc += 205;
++        else if (ei.effHp <= cfg.damage * 2.05) sc += 88;
++        if (isLeaderRival) sc += 52;
+         if (sc > bestShotScore) {
+           bestShotScore = sc;
+           bestShot = {
+@@ -1536,42 +1700,66 @@
+             targetId: ei.id,
+             aimAngle: bk.aimAngle,
+             dist: bk.dist,
+-            targetRad: (ei.e.radius || cfg.tankRadius) * 0.8,
++            targetRad: (ei.e.radius || cfg.tankRadius) * 0.78,
+             stability: ei.stability,
+             effHp: ei.effHp,
++            inMud: ei.inMud,
++            isLeaderRival,
+           };
+         }
+       }
+     }
+   }
+ 
+-  // 炮塔预瞄与开火门控
++  // 炮塔预瞄与严格开火门控（对实际发射方向做前向防擦墙复验）
+   let aimAngle = curTurret;
+   let fire = false;
+ 
+   if (bestShot) {
+     memory.lastTargetId = bestShot.targetId;
+     aimAngle = bestShot.aimAngle;
+-    const err = Math.abs(wrapAngle(aimAngle - curTurret));
+-    const angularRad = Math.atan2(bestShot.targetRad * 0.72, Math.max(40, bestShot.dist));
++    const rawErr = wrapAngle(aimAngle - curTurret);
++    const maxStepTurret = cfg.turretTurnRate * cfg.dt;
++    // 估计本帧炮塔实际对准角（兼容先转后射与当前角直接射）
++    const nextTurret = wrapAngle(curTurret + clamp(rawErr, -maxStepTurret, maxStepTurret));
++    const err = Math.abs(rawErr);
++    const angularRad = Math.atan2(bestShot.targetRad * 0.65, Math.max(45, bestShot.dist));
+     const maxErr = bestShot.kind === 'bank'
+-      ? clamp(angularRad, 0.025, 0.065)
+-      : clamp(angularRad, 0.035, 0.14);
++      ? clamp(angularRad, 0.022, 0.052)
++      : clamp(angularRad, 0.028, 0.11);
+ 
+-    // 炮口安全校验 + 冷却归零 + 精度达标
+     if ((self.cooldown || 0) <= 0.02 && err <= maxErr) {
+-      const fireMuzX = self.x + Math.cos(curTurret) * cfg.muzzleDist;
+-      const fireMuzY = self.y + Math.sin(curTurret) * cfg.muzzleDist;
++      const fireDir = Math.abs(wrapAngle(aimAngle - nextTurret)) < err ? nextTurret : curTurret;
++      const fireMuzX = self.x + Math.cos(fireDir) * cfg.muzzleDist;
++      const fireMuzY = self.y + Math.sin(fireDir) * cfg.muzzleDist;
+       if (bulletHitKind(fireMuzX, fireMuzY, cfg.bulletRadius) === 0) {
+-        // 远距离打高速不稳目标时略微克制，避免浪费冷却
+-        const skipLowProb = bestShot.kind === 'direct' && bestShot.dist > 640 && bestShot.stability < 0.45 && bestShot.effHp > cfg.damage * 2;
+-        if (!skipLowProb) {
++        let shotSafe = true;
++        if (bestShot.kind === 'direct') {
++          // 校验实际炮口方向的前方直段是否会擦碰墙角（彻底消灭十字要塞擦角空射）
++          const checkLen = Math.max(30, bestShot.dist - bestShot.targetRad * 0.6);
++          const checkEndX = fireMuzX + Math.cos(fireDir) * checkLen;
++          const checkEndY = fireMuzY + Math.sin(fireDir) * checkLen;
++          const actualRay = raycastLine(fireMuzX, fireMuzY, checkEndX, checkEndY, cfg.bulletRadius);
++          if (!actualRay.clear) shotSafe = false;
++          // 远距离打蛇皮高血目标时克制，省冷却抓高命中窗口
++          const lowProb =
++            bestShot.dist > 510 &&
++            bestShot.stability < 0.56 &&
++            !bestShot.inMud &&
++            bestShot.effHp > cfg.damage * 2 &&
++            !bestShot.isLeaderRival;
++          if (lowProb) shotSafe = false;
++        } else if (bestShot.kind === 'bank') {
++          // 反弹炮要求极高对准度，防止差几度打偏墙面
++          if (err > 0.055) shotSafe = false;
++        }
++
++        if (shotSafe) {
+           fire = true;
+         }
+       }
+     }
+   } else if (primaryThreat) {
+-    // 暂无可射路径时，预瞄主威胁方向
+     aimAngle = Math.atan2(primaryThreat.e.y - self.y, primaryThreat.e.x - self.x);
+   } else {
+     aimAngle = Math.atan2(zone.y - self.y, zone.x - self.x);
+@@ -1581,15 +1769,14 @@
+   // 11. 车载无线电（简短、克制、不刷屏）
+   // =========================================================================
+   let say;
+-  const curKills = self.kills || 0;
+   if (nowTick === 12) {
+-    say = '先保血，侧面架炮等你';
++    say = '这把护盾和榜首我都要';
+     memory.lastSayTick = nowTick;
+-  } else if (curKills > memory.lastKills) {
+-    memory.lastKills = curKills;
++  } else if (myKills > memory.lastKills) {
++    memory.lastKills = myKills;
+     if (nowTick - memory.lastSayTick > 180) {
+-      const lines = ['收下这分，谢谢配合', '残血还敢露头？', '走位不错，下把注意'];
+-      say = lines[curKills % lines.length];
++      const lines = ['算账时间到', '走位不错，下把注意', '残血还敢露头？'];
++      say = lines[myKills % lines.length];
+       memory.lastSayTick = nowTick;
+     }
+   } else if (fire && bestShot && bestShot.kind === 'bank' && nowTick - memory.lastSayTick > 300) {

@@ -1,0 +1,626 @@
+--- a/bot.js
++++ b/bot.js
+@@ -39,9 +39,6 @@
+     mem.stuckCheckX = self.x;
+     mem.stuckCheckY = self.y;
+     mem.lastMove = 0;
+-    mem.dodgeUntil = 0;
+-    mem.dodgeX = 0;
+-    mem.dodgeY = 0;
+     mem.lastFire = -999;
+   }
+ 
+@@ -53,12 +50,6 @@
+     while (a > Math.PI) a -= PI2;
+     while (a < -Math.PI) a += PI2;
+     return a;
+-  }
+-
+-  function dist2(ax, ay, bx, by) {
+-    var dx = ax - bx;
+-    var dy = ay - by;
+-    return dx * dx + dy * dy;
+   }
+ 
+   function cellType(c, r) {
+@@ -125,7 +116,7 @@
+     var uy = dy / d;
+     var px = -uy;
+     var py = ux;
+-    var width = 11;
++    var width = 14;
+     var steps = Math.ceil(d / 6);
+ 
+     for (var i = 1; i < steps; i++) {
+@@ -149,7 +140,7 @@
+     var si = Math.sin(angle);
+     var px = -si;
+     var py = co;
+-    var width = 11;
++    var width = 13;
+ 
+     for (var d = 10; d <= maxD; d += 5) {
+       var cx = x + co * d;
+@@ -264,7 +255,7 @@
+     var dy = ty - self.y;
+     var d = Math.hypot(dx, dy);
+ 
+-    if (d < 12) return null;
++    if (d < 14) return null;
+ 
+     var directAngle = Math.atan2(dy, dx);
+ 
+@@ -276,11 +267,7 @@
+       mem.pathGoalX == null ||
+       Math.hypot(tx - mem.pathGoalX, ty - mem.pathGoalY) > 70;
+ 
+-    if (
+-      !mem.path ||
+-      goalChanged ||
+-      tick - mem.pathTick > 18
+-    ) {
++    if (!mem.path || goalChanged || tick - mem.pathTick > 24) {
+       mem.path = findPath(tx, ty);
+       mem.pathTick = tick;
+       mem.pathGoalX = tx;
+@@ -306,7 +293,7 @@
+         }
+       }
+ 
+-      if (!chosen && tick - mem.pathTick > 5) {
++      if (!chosen && tick - mem.pathTick > 6) {
+         mem.path = findPath(tx, ty);
+         mem.pathTick = tick;
+         if (mem.path && mem.path.length) chosen = mem.path[0];
+@@ -320,7 +307,7 @@
+     var offsets = [0.45, -0.45, 0.9, -0.9, 1.45, -1.45, 2.2, -2.2];
+     for (var oi = 0; oi < offsets.length; oi++) {
+       var candidate = directAngle + offsets[oi];
+-      if (probeDistance(self.x, self.y, candidate, 34) >= 32) {
++      if (probeDistance(self.x, self.y, candidate, 36) >= 32) {
+         return candidate;
+       }
+     }
+@@ -363,88 +350,122 @@
+   var zoneD = Math.hypot(self.x - zoneX, self.y - zoneY);
+ 
+   var enemies = Array.isArray(state.enemies) ? state.enemies : [];
+-  var target = null;
+-  var targetD = Infinity;
++  var nearest = null;
++  var nearestD = Infinity;
++  var closeThreats = 0;
++  var repelX = 0;
++  var repelY = 0;
+ 
+   for (var ei = 0; ei < enemies.length; ei++) {
+     var e = enemies[ei];
+     if (!e || typeof e.x !== "number") continue;
+     if (e.hp != null && e.hp <= 0) continue;
+ 
+-    var ed = Math.hypot(e.x - self.x, e.y - self.y);
+-    if (ed < targetD) {
+-      targetD = ed;
+-      target = e;
+-    }
+-  }
++    var edx = self.x - e.x;
++    var edy = self.y - e.y;
++    var ed = Math.hypot(edx, edy);
+ 
+-  var mapRanges = [300, 220, 430, 285];
+-  var idealRange = mapRanges[mapIndex] || 300;
++    if (ed < nearestD) {
++      nearestD = ed;
++      nearest = e;
++    }
+ 
+-  var dodgeAngle = null;
++    if (ed < 270) closeThreats++;
+ 
+-  if (tick < mem.dodgeUntil && (mem.dodgeX !== 0 || mem.dodgeY !== 0)) {
+-    dodgeAngle = Math.atan2(mem.dodgeY, mem.dodgeX);
++    if (ed < 330 && ed > 1) {
++      var weight = (330 - ed) / 330;
++      repelX += (edx / ed) * weight;
++      repelY += (edy / ed) * weight;
++    }
+   }
+ 
++  var mapRanges = [250, 185, 340, 245];
++  var idealRange = mapRanges[mapIndex] || 250;
++
+   var bullets = Array.isArray(state.bullets) ? state.bullets : [];
+-  var incoming = null;
+-  var incomingD = Infinity;
++  var worstThreat = null;
++  var worstUrgency = -Infinity;
+ 
+   for (var bi = 0; bi < bullets.length; bi++) {
+     var b = bullets[bi];
+     if (!b || b.owner === self.id) continue;
+     if (b.team != null && self.team != null && b.team === self.team) continue;
+-
+-    var bdx = self.x - b.x;
+-    var bdy = self.y - b.y;
+-    var bd = Math.hypot(bdx, bdy);
+-
+-    if (bd > 155 || bd >= incomingD) continue;
+ 
+     var bvx = b.vx || 0;
+     var bvy = b.vy || 0;
+-    var bs = Math.hypot(bvx, bvy) || BULLET_SPEED;
+-    var closeT = -(bdx * bvx + bdy * bvy) / (bs * bs);
++    var svx = self.vx || 0;
++    var svy = self.vy || 0;
+ 
+-    if (closeT < 0 || closeT > 0.3) continue;
++    var rvx = bvx - svx;
++    var rvy = bvy - svy;
++    var rs2 = rvx * rvx + rvy * rvy;
++    if (rs2 < 1) continue;
+ 
+-    var cx = b.x + bvx * closeT;
+-    var cy = b.y + bvy * closeT;
+-    var miss = Math.hypot(self.x - cx, self.y - cy);
++    var rx = self.x - b.x;
++    var ry = self.y - b.y;
++    var closeT = -(rx * rvx + ry * rvy) / rs2;
+ 
+-    if (miss < TANK_R + BULLET_R + 18) {
+-      incoming = b;
+-      incomingD = bd;
++    if (closeT < 0.02 || closeT > 0.58) continue;
++
++    var bulletFutureX = b.x + bvx * closeT;
++    var bulletFutureY = b.y + bvy * closeT;
++    var selfFutureX = self.x + svx * closeT;
++    var selfFutureY = self.y + svy * closeT;
++    var miss = Math.hypot(
++      bulletFutureX - selfFutureX,
++      bulletFutureY - selfFutureY
++    );
++
++    var hitMargin = TANK_R + BULLET_R + 16;
++    if (miss > hitMargin) continue;
++
++    var urgency = (hitMargin - miss) + (0.58 - closeT) * 24;
++    if (urgency > worstUrgency) {
++      worstUrgency = urgency;
++      worstThreat = { b: b, t: closeT, miss: miss };
+     }
+   }
+ 
+-  if (incoming) {
+-    var ivx = incoming.vx || 0;
+-    var ivy = incoming.vy || 0;
+-    var ispeed = Math.hypot(ivx, ivy) || BULLET_SPEED;
+-    var nx = -ivy / ispeed;
+-    var ny = ivx / ispeed;
+-    var wx = self.x - incoming.x;
+-    var wy = self.y - incoming.y;
+-    var side = ivx * wy - ivy * wx;
+-    var sign = side >= 0 ? 1 : -1;
++  var dodgeX = 0;
++  var dodgeY = 0;
+ 
+-    var a1 = Math.atan2(ny * sign, nx * sign);
+-    if (probeDistance(self.x, self.y, a1, 34) < 28) sign *= -1;
++  if (worstThreat) {
++    var tb = worstThreat.b;
++    var tvx = tb.vx || 0;
++    var tvy = tb.vy || 0;
++    var tspeed = Math.hypot(tvx, tvy) || BULLET_SPEED;
+ 
+-    mem.dodgeUntil = tick + 10;
+-    mem.dodgeX = nx * sign;
+-    mem.dodgeY = ny * sign;
+-    dodgeAngle = a1;
++    var nx = -tvy / tspeed;
++    var ny = tvx / tspeed;
++    var wx = self.x - tb.x;
++    var wy = self.y - tb.y;
++    var cross = tvx * wy - tvy * wx;
++    var sideSign = cross >= 0 ? 1 : -1;
++
++    var sameAngle = Math.atan2(ny * sideSign, nx * sideSign);
++    var oppositeAngle = Math.atan2(-ny * sideSign, -nx * sideSign);
++    var dodgeAngle = sameAngle;
++
++    if (probeDistance(self.x, self.y, sameAngle, 44) < 32) {
++      if (probeDistance(self.x, self.y, oppositeAngle, 44) >= 28) {
++        dodgeAngle = oppositeAngle;
++      }
++    }
++
++    dodgeX = Math.cos(dodgeAngle);
++    dodgeY = Math.sin(dodgeAngle);
+   }
+ 
+   var pickups = Array.isArray(state.pickups) ? state.pickups : [];
+   var pickupGoal = null;
+   var pickupScore = -Infinity;
+   var hp = typeof self.hp === "number" ? self.hp : 100;
+-  var hasShield = self.shield === true || (typeof self.shield === "number" && self.shield > 0);
+-  var hasRapid = self.rapid === true || (typeof self.rapid === "number" && self.rapid > 0);
++  var hasShield =
++    self.shield === true ||
++    (typeof self.shield === "number" && self.shield > 0);
++  var hasRapid =
++    self.rapid === true ||
++    (typeof self.rapid === "number" && self.rapid > 0);
+ 
+   for (var pi = 0; pi < pickups.length; pi++) {
+     var p = pickups[pi];
+@@ -454,22 +475,22 @@
+     if (pd > 620) continue;
+ 
+     var pZoneD = Math.hypot(p.x - zoneX, p.y - zoneY);
+-    if (pZoneD > zoneR - 18) continue;
++    if (pZoneD > zoneR - 20) continue;
+ 
+     var score = -pd;
+ 
+     if (p.type === "heal") {
+-      if (hp < 42) score += 6000;
+-      else if (hp < 72) score += 1800;
+-      else score -= 500;
++      if (hp < 42) score += 7200;
++      else if (hp < 72) score += 2200;
++      else score -= 1200;
+     } else if (p.type === "shield") {
+-      score += hasShield ? -800 : 1500;
+-      if (target && targetD < 260) score += 350;
++      score += hasShield ? -900 : 1700;
++      if (nearest && nearestD < 280) score += 450;
+     } else if (p.type === "rapid") {
+-      score += hasRapid ? -600 : 900;
+-      if (target && targetD < 360) score += 650;
++      score += hasRapid ? -700 : 1050;
++      if (nearest && nearestD < 380) score += 650;
+     } else {
+-      score += 200;
++      score += 150;
+     }
+ 
+     if (score > pickupScore) {
+@@ -481,80 +502,127 @@
+   var desiredX = null;
+   var desiredY = null;
+ 
+-  var zoneOutsideHard = zoneD > zoneR + 18;
+-  var zoneNear = zoneD > zoneR - 55;
+-  var urgentHeal = hp < 48 && pickupGoal && pickupGoal.type === "heal";
++  var zoneOutsideHard = zoneD > zoneR + 20;
++  var zoneNearSoft = zoneD > zoneR - 65;
++  var urgentHeal =
++    hp < 42 &&
++    pickupGoal &&
++    pickupGoal.type === "heal" &&
++    (!nearest || nearestD > 115);
+ 
++  var vulnerable =
++    hp < 55 ||
++    (hp < 80 && !hasShield && !!worstThreat) ||
++    closeThreats >= 3;
++
+   if (zoneOutsideHard) {
+     desiredX = zoneX;
+     desiredY = zoneY;
+-  } else if (dodgeAngle != null) {
+-    desiredX = self.x + Math.cos(dodgeAngle) * 100;
+-    desiredY = self.y + Math.sin(dodgeAngle) * 100;
++  } else if (worstThreat) {
++    desiredX = self.x + dodgeX * 120;
++    desiredY = self.y + dodgeY * 120;
++  } else if (zoneNearSoft) {
++    desiredX = zoneX;
++    desiredY = zoneY;
+   } else if (urgentHeal) {
+     desiredX = pickupGoal.x;
+     desiredY = pickupGoal.y;
+-  } else if (zoneNear) {
+-    desiredX = zoneX;
+-    desiredY = zoneY;
+-  } else if (pickupGoal && pickupScore > 250) {
++  } else if (
++    vulnerable &&
++    nearest &&
++    nearestD < idealRange + 150
++  ) {
++    var rx = repelX;
++    var ry = repelY;
++    var rl = Math.hypot(rx, ry);
++
++    if (rl < 0.01) {
++      var awayA = Math.atan2(self.y - nearest.y, self.x - nearest.x);
++      rx = Math.cos(awayA);
++      ry = Math.sin(awayA);
++    } else {
++      rx /= rl;
++      ry /= rl;
++    }
++
++    if (tick >= mem.strafeFlipTick) {
++      mem.strafeDir *= -1;
++      mem.strafeFlipTick = tick + 26 + ((Math.random() * 36) | 0);
++    }
++
++    var repelTanX = -ry * mem.strafeDir;
++    var repelTanY = rx * mem.strafeDir;
++    var ex = rx * 1.25 + repelTanX * 0.32;
++    var ey = ry * 1.25 + repelTanY * 0.32;
++    var el = Math.hypot(ex, ey) || 1;
++
++    desiredX = self.x + (ex / el) * 115;
++    desiredY = self.y + (ey / el) * 115;
++  } else if (pickupGoal && pickupScore >= 700) {
+     desiredX = pickupGoal.x;
+     desiredY = pickupGoal.y;
+-  } else if (target) {
+-    var angleToTarget = Math.atan2(target.y - self.y, target.x - self.x);
++  } else if (nearest) {
++    var angleToTarget = Math.atan2(
++      nearest.y - self.y,
++      nearest.x - self.x
++    );
+     var radialX = Math.cos(angleToTarget);
+     var radialY = Math.sin(angleToTarget);
+     var moveX = 0;
+     var moveY = 0;
+-
+-    var lowAndVulnerable = hp < 34 && !hasShield;
+ 
+-    if (lowAndVulnerable && targetD < idealRange + 120) {
+-      moveX -= radialX * 1.15;
+-      moveY -= radialY * 1.15;
+-    } else if (targetD > idealRange + 55) {
++    if (nearestD > idealRange + 55) {
+       moveX += radialX;
+       moveY += radialY;
+-    } else if (targetD < idealRange - 55) {
+-      moveX -= radialX * 0.85;
+-      moveY -= radialY * 0.85;
++    } else if (nearestD < idealRange - 55) {
++      moveX -= radialX * 0.9;
++      moveY -= radialY * 0.9;
+     }
+ 
+-    if (tick > mem.strafeFlipTick) {
+-      var tangentA = angleToTarget + Math.PI / 2 * mem.strafeDir;
+-      if (probeDistance(self.x, self.y, tangentA, 30) < 24) {
+-        mem.strafeDir *= -1;
+-        mem.strafeFlipTick = tick + 20;
+-      } else if (Math.random() < 0.006) {
+-        mem.strafeDir *= -1;
+-        mem.strafeFlipTick = tick + 45;
+-      } else {
+-        mem.strafeFlipTick = tick + 12;
+-      }
++    if (tick >= mem.strafeFlipTick) {
++      mem.strafeDir *= -1;
++      mem.strafeFlipTick = tick + 28 + ((Math.random() * 34) | 0);
+     }
+ 
++    var tangentA = angleToTarget + Math.PI / 2 * mem.strafeDir;
++    if (probeDistance(self.x, self.y, tangentA, 32) < 26) {
++      mem.strafeDir *= -1;
++      mem.strafeFlipTick = tick + 18;
++    }
++
+     var tangentX = -radialY * mem.strafeDir;
+     var tangentY = radialX * mem.strafeDir;
+-    var radialWeight = Math.hypot(moveX, moveY) > 0.05 ? 0.75 : 0.25;
++    var radialWeight = Math.hypot(moveX, moveY) > 0.05 ? 0.72 : 0.22;
+ 
+-    moveX += tangentX * 0.85;
+-    moveY += tangentY * 0.85;
++    moveX = moveX * radialWeight + tangentX * 0.82;
++    moveY = moveY * radialWeight + tangentY * 0.82;
+ 
+     var ml = Math.hypot(moveX, moveY) || 1;
+-    desiredX = self.x + moveX / ml * 110;
+-    desiredY = self.y + moveY / ml * 110;
++    desiredX = self.x + (moveX / ml) * 110;
++    desiredY = self.y + (moveY / ml) * 110;
+   } else {
+-    var holdR = clamp(zoneR * 0.42, 70, 300);
++    var holdR = clamp(zoneR * 0.55, 90, 360);
+ 
+-    if (zoneD > holdR + 28) {
++    if (zoneD > holdR + 30) {
+       var toCenterA = Math.atan2(zoneY - self.y, zoneX - self.x);
+       desiredX = self.x + Math.cos(toCenterA) * 100;
+       desiredY = self.y + Math.sin(toCenterA) * 100;
+     } else {
++      if (tick >= mem.strafeFlipTick) {
++        mem.strafeDir *= -1;
++        mem.strafeFlipTick = tick + 34 + ((Math.random() * 42) | 0);
++      }
++
+       var orbitA = Math.atan2(self.y - zoneY, self.x - zoneX);
+-      var orbitDir = mem.strafeDir;
+-      desiredX = self.x + (-Math.sin(orbitA) * orbitDir) * 90;
+-      desiredY = self.y + (Math.cos(orbitA) * orbitDir) * 90;
++      var orbitTanA = orbitA + Math.PI / 2 * mem.strafeDir;
++
++      if (probeDistance(self.x, self.y, orbitTanA, 32) < 26) {
++        mem.strafeDir *= -1;
++        mem.strafeFlipTick = tick + 18;
++      }
++
++      desiredX = self.x + (-Math.sin(orbitA) * mem.strafeDir) * 95;
++      desiredY = self.y + (Math.cos(orbitA) * mem.strafeDir) * 95;
+     }
+   }
+ 
+@@ -563,21 +631,30 @@
+   var turn = 0;
+   var navAngle = null;
+ 
+-  if (desiredX != null && desiredY != null && Math.hypot(desiredX - self.x, desiredY - self.y) > 10) {
++  if (
++    desiredX != null &&
++    desiredY != null &&
++    Math.hypot(desiredX - self.x, desiredY - self.y) > 12
++  ) {
+     navAngle = navigationAngle(desiredX, desiredY);
+   }
+ 
+-  if (tick - mem.stuckCheckTick >= 30) {
+-    var moved = Math.hypot(self.x - mem.stuckCheckX, self.y - mem.stuckCheckY);
++  if (tick - mem.stuckCheckTick >= 36) {
++    var moved = Math.hypot(
++      self.x - mem.stuckCheckX,
++      self.y - mem.stuckCheckY
++    );
+ 
+     if (
+-      moved < 7 &&
+-      mem.lastMove > 0.45 &&
+-      tick >= mem.reverseUntil &&
+-      navAngle != null
++      moved < 8 &&
++      Math.abs(mem.lastMove) >= 0.55 &&
++      tick >= mem.reverseUntil
+     ) {
+-      mem.reverseUntil = tick + 18;
+-      mem.escapeAngle = chassisAngle + (Math.random() < 0.5 ? -1 : 1) * (1.05 + Math.random() * 0.55);
++      var baseEscape = navAngle != null ? navAngle : chassisAngle;
++      mem.reverseUntil = tick + 16;
++      mem.escapeAngle =
++        baseEscape +
++        (Math.random() < 0.5 ? -1 : 1) * (1.05 + Math.random() * 0.55);
+     }
+ 
+     mem.stuckCheckTick = tick;
+@@ -586,52 +663,101 @@
+   }
+ 
+   if (tick < mem.reverseUntil) {
+-    move = -0.72;
+-    var escape = mem.escapeAngle != null ? mem.escapeAngle : chassisAngle + Math.PI;
+-    turn = clamp(normAngle(escape - chassisAngle) * 2.4, -1, 1);
++    var escapeHeading =
++      mem.escapeAngle != null ? mem.escapeAngle + Math.PI : chassisAngle + Math.PI;
++    move = -0.82;
++    turn = clamp(normAngle(escapeHeading - chassisAngle) * 2.8, -1, 1);
+   } else if (navAngle != null) {
+     var err = normAngle(navAngle - chassisAngle);
+-    turn = clamp(err * 2.5, -1, 1);
+-
+     var absErr = Math.abs(err);
+-    if (absErr < 0.55) move = 0.92;
+-    else if (absErr < 1.15) move = 0.55;
+-    else move = 0.18;
++
++    if (absErr > 2.25) {
++      move = -0.72;
++      turn = clamp(normAngle(err - Math.PI) * 2.8, -1, 1);
++    } else {
++      turn = clamp(err * 2.8, -1, 1);
++
++      if (absErr < 0.5) move = 0.95;
++      else if (absErr < 1.05) move = 0.62;
++      else move = 0.22;
++    }
+   }
+ 
+   mem.lastMove = move;
+ 
+-  var aimAngle = null;
++  var turretAngle =
++    typeof self.turretAngle === "number" ? self.turretAngle : chassisAngle;
++  var aimAngle = turretAngle;
+   var fire = false;
+ 
+-  if (target) {
+-    var predicted = interceptPoint(target);
+-    aimAngle = Math.atan2(predicted.y - self.y, predicted.x - self.x);
++  var weaponReady =
++    typeof self.cooldown !== "number" || self.cooldown <= 0.05;
++  var fireGateTicks = hasRapid ? 20 : 44;
++  var ownGate = tick - mem.lastFire >= fireGateTicks;
++  var fireCandidate = null;
++  var fireScore = -Infinity;
++  var aimCandidate = null;
++  var aimScore = -Infinity;
+ 
+-    var turretAngle = typeof self.turretAngle === "number" ? self.turretAngle : chassisAngle;
+-    var aimErr = Math.abs(normAngle(aimAngle - turretAngle));
+-    var muzzleX = self.x + Math.cos(turretAngle) * (TANK_R + 2);
+-    var muzzleY = self.y + Math.sin(turretAngle) * (TANK_R + 2);
++  for (var fi = 0; fi < enemies.length; fi++) {
++    var target = enemies[fi];
++    if (!target || typeof target.x !== "number") continue;
++    if (target.hp != null && target.hp <= 0) continue;
++
++    var predicted = interceptPoint(target);
+     var shotD = Math.hypot(predicted.x - self.x, predicted.y - self.y);
++    if (shotD > idealRange + 180) continue;
+ 
+-    var aimTolerance = Math.asin(clamp((TANK_R + BULLET_R) / Math.max(shotD, 30), 0, 0.22)) + 0.035;
+-    var weaponReady = (typeof self.cooldown !== "number" || self.cooldown <= 0.04);
+-    var ownGate = tick - mem.lastFire >= 47;
+-    var rangeOK = shotD < idealRange + 190;
+-    var lineOK = bulletClear(muzzleX, muzzleY, predicted.x, predicted.y);
++    var shotAim = Math.atan2(
++      predicted.y - self.y,
++      predicted.x - self.x
++    );
+ 
++    var muzzleX = self.x + Math.cos(shotAim) * (TANK_R + 2);
++    var muzzleY = self.y + Math.sin(shotAim) * (TANK_R + 2);
++
++    if (!bulletClear(muzzleX, muzzleY, predicted.x, predicted.y)) continue;
++
++    var aimErr = Math.abs(normAngle(shotAim - turretAngle));
++    var aimTolerance =
++      Math.asin(
++        clamp((TANK_R + BULLET_R) / Math.max(shotD, 30), 0, 0.24)
++      ) + 0.045;
++
++    var candidateAimScore =
++      1000 -
++      shotD -
++      aimErr * 260 +
++      (target.hp != null && target.hp < 35 ? 500 : 0);
++
++    if (candidateAimScore > aimScore) {
++      aimScore = candidateAimScore;
++      aimCandidate = { aim: shotAim };
++    }
++
+     if (
+       weaponReady &&
+       ownGate &&
+-      rangeOK &&
+-      lineOK &&
+-      aimErr < aimTolerance
++      aimErr < aimTolerance &&
++      candidateAimScore > fireScore
+     ) {
+-      fire = true;
+-      mem.lastFire = tick;
++      fireScore = candidateAimScore;
++      fireCandidate = { aim: shotAim };
+     }
+-  } else {
+-    aimAngle = typeof self.turretAngle === "number" ? self.turretAngle : chassisAngle;
++  }
++
++  if (fireCandidate) {
++    aimAngle = fireCandidate.aim;
++    fire = true;
++    mem.lastFire = tick;
++  } else if (aimCandidate) {
++    aimAngle = aimCandidate.aim;
++  } else if (nearest) {
++    var fallbackPred = interceptPoint(nearest);
++    aimAngle = Math.atan2(
++      fallbackPred.y - self.y,
++      fallbackPred.x - self.x
++    );
+   }
+ 
+   return {

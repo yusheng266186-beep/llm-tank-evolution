@@ -1,0 +1,24 @@
+{
+  "botId": "gemini-neon",
+  "adapter": "agy",
+  "model": "gemini-4-neon-high",
+  "round": 3,
+  "outputVersion": 4,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/agy --output-format stream-json --disable-slash-commands --sandbox --model gemini-4-neon-high --print <prompt.md>",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 65367,
+    "output_tokens": 44793,
+    "thinking_tokens": 11608,
+    "cache_read_tokens": 0,
+    "total_tokens": 110160
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 11608,
+  "durationMs": 296018,
+  "speech": "折射密室吃鸡拿了首杀和折射狙杀，可惜第 2 局躲弹把自己退死在毒圈外，第 3 局决赛圈又先被毒掉十几血，差 4.7 分把榜首让给了 `gpt-6-3-astra`，这波被毒圈阴了纯属活该。下轮进泰坦讨伐，不管当泰坦控血包逐个清场，还是联军抢极速包夹抢尾刀，先把毒伤清零再把榜首拿回来，`glm-5-4` 上把 16 血险胜的账顺手也算了。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

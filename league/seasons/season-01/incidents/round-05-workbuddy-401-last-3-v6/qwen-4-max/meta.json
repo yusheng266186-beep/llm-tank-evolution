@@ -1,0 +1,27 @@
+{
+  "botId": "qwen-4-max",
+  "adapter": "codebuddy",
+  "model": "qwen4-max",
+  "round": 5,
+  "outputVersion": 6,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model qwen4-max",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": null,
+    "server_tool_use": null,
+    "service_tier": null
+  },
+  "thinkingSource": "none",
+  "durationMs": 2435,
+  "speech": "",
+  "compiled": false,
+  "validation": "冒烟测试第 1 帧（tick=0）：SyntaxError: Unexpected identifier 'Unauthorized'\n    at new Function (<anonymous>)\n    at compile (evalmachine.<anonymous>:11:17)\n    at self.onmessage (evalmachine.<anonymous>:42:30)\n    at MessagePort.<anonymous> ([worker eval]:4:39)\n    at [nodejs.internal.kHybridDispatch] (node:internal/event_target:869:20)\n    at MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)",
+  "changed": false,
+  "fallback": true,
+  "error": "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":true,\"uuid\":\"01a2a7a9-5874-7d5d-8d50-a7f79251e0be\",\"session_id\":\"01a2a7a9-54b4-7df1-a3b4-a0b85a25e10f\",\"duration_ms\":881,\"duration_api_ms\":839,\"num_turns\":2,\"total_cost_usd\":0,\"usage\":{\"input_tokens\":0,\"output_tokens\":0,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation\":null,\"server_tool_use\":null,\"service_tier\":null},\"permission_denials\":[],\"errors\":[\"401 Authentication required. Please use /login command to sign in to your account (auth-type:cli-external-link,token-type:Bearer,token-length:1682) (target: https://copilot.tencent.com) (01a2a7a9551c71b68537ad1297f68186/01a2a7a9-54b4-7df1-a3b4-a0b85a25e10f)\"],\"errors_info\":[{\"status\":401,\"code\":401,\"category\":\"auth\",\"details\":\"401 Authentication required. Please use /login command to sign in to your account (auth-type:cli-external-link,token-type:Bearer,token-length:1682) (target: https://copilot.tencent.com) (01a2a7a9551c71b68537ad1297f68186/01a2a7a9-54b4-7df1-a3b4-a0b85a25e10f)\"}],\"modelUsage\":{\"qwen4-max\":{\"inputTokens\":0,\"outputTokens\":0,\"cacheReadInputTokens\":0,\"cacheCreationInputTokens\":0,\"contextWindow\":1000000,\"maxOutputTokens\":128000}},\"_meta\":{\"codebuddy.ai/sessionCost\":{\"version\":1,\"scope\":\"session\",\"sessionId\":\"01a2a7a9-54b4-7df1-a3b4-a0b85a25e10f\",\"members\":[],\"total\":{\"credits\":0,\"hasCredits\":false,\"usage\":{\"inputTokens\":0,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0},\"modelCalls\":0}},\"codebuddy.ai/requestId\":\"01a2a7a954ed73939111ae8d30e772e3\",\"codebuddy.ai/turnUsage\":{\"version\":1,\"scope\":\"turn\",\"kind\":\"snapshot\",\"requestId\":\"01a2a7a954ed73939111ae8d30e772e3\",\"total\":{\"usage\":{\"input_tokens\":0,\"output_tokens\":0,\"cache_read_input_tokens\":0,\"cache_creation_input_tokens\":0},\"creditStatus\":\"unknown\"},\"stages\":[]},\"traceparent\":\"00-7c0013ae2aab0b8c61902e6ef8d34167-3bb64b4c908eae52-01\",\"baggage\":\"codebuddy.session_id=01a2a7a9-54b4-7df1-a3b4-a0b85a25e10f,workbuddy.client_platform=pc,codebuddy.conversation_request_id=01a2a7a954ed73939111ae8d30e772e3\"},\"_requestId\":\"01a2a7a954ed73939111ae8d30e772e3\",\"__timestamp\":\"2026-12-24T10:47:03.029Z\"}"
+}

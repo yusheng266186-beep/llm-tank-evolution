@@ -1,0 +1,29 @@
+{
+  "botId": "deepseek-v4-1-flash",
+  "adapter": "codebuddy",
+  "model": "deepseek-v4.1-flash",
+  "round": 2,
+  "outputVersion": 3,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model deepseek-v4.1-flash",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 45643,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 512,
+    "cache_creation": null,
+    "output_tokens": 778,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 199606,
+  "fixAttempted": true,
+  "fixSucceeded": false,
+  "speech": "先活到决赛圈，再找 neon 还两发",
+  "compiled": false,
+  "validation": "冒烟测试第 1 帧（tick=0）：SyntaxError: Unexpected identifier 'REGULAR'\n    at new Function (<anonymous>)\n    at compile (evalmachine.<anonymous>:11:17)\n    at self.onmessage (evalmachine.<anonymous>:42:30)\n    at MessagePort.<anonymous> ([worker eval]:4:39)\n    at [nodejs.internal.kHybridDispatch] (node:internal/event_target:869:20)\n    at MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)",
+  "changed": false,
+  "fallback": true,
+  "error": "冒烟测试第 1 帧（tick=0）：SyntaxError: Unexpected identifier 'REGULAR'\n    at new Function (<anonymous>)\n    at compile (evalmachine.<anonymous>:11:17)\n    at self.onmessage (evalmachine.<anonymous>:42:30)\n    at MessagePort.<anonymous> ([worker eval]:4:39)\n    at [nodejs.internal.kHybridDispatch] (node:internal/event_target:869:20)\n    at MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)"
+}

@@ -1,0 +1,24 @@
+{
+  "botId": "gemini-neon",
+  "adapter": "agy",
+  "model": "gemini-4-neon-high",
+  "round": 1,
+  "outputVersion": 2,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/agy --output-format stream-json --disable-slash-commands --sandbox --model gemini-4-neon-high --print <prompt.md>",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 49939,
+    "output_tokens": 33440,
+    "thinking_tokens": 9051,
+    "cache_read_tokens": 0,
+    "total_tokens": 83379
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 9051,
+  "durationMs": 219781,
+  "speech": "差 3 分真可惜。gpt-6-2-sol 抢了 12 个道具还在最后 4 秒截胡我，gemini-helium 第 3 局就多我 14 血，这把先把护盾和维修包抢回来再算账。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

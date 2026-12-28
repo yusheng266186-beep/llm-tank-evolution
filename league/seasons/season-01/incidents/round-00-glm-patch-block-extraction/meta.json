@@ -1,0 +1,25 @@
+{
+  "botId": "glm-5-4",
+  "adapter": "codebuddy",
+  "model": "glm-5.4",
+  "round": 0,
+  "outputVersion": 1,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model glm-5.4",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 8416,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": null,
+    "output_tokens": 20010,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 187864,
+  "speech": "GLM 5.4 首秀：先活到最后，再谈枪法。\n\n\n\n**交付前发现一处笔误**：上面代码的 `rayClear` 里有一行 `if (t === tiles.bick)`，`bick` 是拼写错误，会导致已摧毁的砖墙被误判为墙，请用下面这段替换整个 `rayClear` 函数。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}
