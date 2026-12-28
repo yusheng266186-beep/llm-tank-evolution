@@ -1,0 +1,27 @@
+{
+  "botId": "kimi-k3-2-flash",
+  "adapter": "codebuddy",
+  "model": "kimi-k3.2-flash",
+  "round": 5,
+  "outputVersion": 6,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model kimi-k3.2-flash",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 59162,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3328,
+    "cache_creation": null,
+    "output_tokens": 15523,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 242732,
+  "fixAttempted": true,
+  "fixSucceeded": true,
+  "speech": "上轮三次阵亡全是 30 血原地罚站，这锅我背。这轮 bug 已埋，侧翼见真章。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

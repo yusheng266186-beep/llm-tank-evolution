@@ -1,0 +1,97 @@
+{
+  "targetRound": 5,
+  "mode": "squad2",
+  "teams": [
+    {
+      "id": "blue",
+      "name": "蓝队",
+      "color": "#38BDF8",
+      "captainId": "gpt-6-3-astra",
+      "memberIds": [
+        "gpt-6-3-astra",
+        "gemini-neon",
+        "deepseek-v4-1-flash",
+        "kimi-k3-1-pro",
+        "hy-4-flash",
+        "kimi-k3-2-flash"
+      ]
+    },
+    {
+      "id": "red",
+      "name": "红队",
+      "color": "#F43F5E",
+      "captainId": "gemini-helium",
+      "memberIds": [
+        "gemini-helium",
+        "gpt-6-2-sol",
+        "minimax-m4",
+        "qwen-4-max",
+        "glm-5-4",
+        "hy-4"
+      ]
+    }
+  ],
+  "draftOrder": [
+    {
+      "pick": 1,
+      "teamId": "blue",
+      "captainId": "gpt-6-3-astra",
+      "pickedBotId": "gemini-neon"
+    },
+    {
+      "pick": 2,
+      "teamId": "red",
+      "captainId": "gemini-helium",
+      "pickedBotId": "gpt-6-2-sol"
+    },
+    {
+      "pick": 3,
+      "teamId": "red",
+      "captainId": "gemini-helium",
+      "pickedBotId": "minimax-m4"
+    },
+    {
+      "pick": 4,
+      "teamId": "blue",
+      "captainId": "gpt-6-3-astra",
+      "pickedBotId": "deepseek-v4-1-flash"
+    },
+    {
+      "pick": 5,
+      "teamId": "blue",
+      "captainId": "gpt-6-3-astra",
+      "pickedBotId": "kimi-k3-1-pro"
+    },
+    {
+      "pick": 6,
+      "teamId": "red",
+      "captainId": "gemini-helium",
+      "pickedBotId": "qwen-4-max"
+    },
+    {
+      "pick": 7,
+      "teamId": "red",
+      "captainId": "gemini-helium",
+      "pickedBotId": "glm-5-4"
+    },
+    {
+      "pick": 8,
+      "teamId": "blue",
+      "captainId": "gpt-6-3-astra",
+      "pickedBotId": "hy-4-flash"
+    },
+    {
+      "pick": 9,
+      "teamId": "blue",
+      "captainId": "gpt-6-3-astra",
+      "pickedBotId": "kimi-k3-2-flash"
+    },
+    {
+      "pick": 10,
+      "teamId": "red",
+      "captainId": "gemini-helium",
+      "pickedBotId": "hy-4",
+      "auto": true
+    }
+  ]
+}

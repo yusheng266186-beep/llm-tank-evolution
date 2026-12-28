@@ -1,0 +1,413 @@
+--- a/bot.js
++++ b/bot.js
+@@ -53,15 +53,17 @@
+   const hx = (hill.x !== undefined && hill.x !== null) ? hill.x : W / 2;
+   const hy = (hill.y !== undefined && hill.y !== null) ? hill.y : H / 2;
+   const hr = Math.max(20, (hill.radius !== undefined && hill.radius !== null) ? hill.radius : 92);
++  const targetScore = (typeof hill.targetScore === 'number') ? hill.targetScore : 100;
+   const nextShiftTick = (typeof hill.nextShiftTick === 'number') ? hill.nextShiftTick : null;
+   const ticksToShift = nextShiftTick !== null ? (nextShiftTick - tick) : 1e9;
++  let myTeamScore = 0;
+   let enemyHillScore = 0;
+   if (hill.teamScores) {
+     for (const tk in hill.teamScores) {
+-      if (tk !== me.team) {
+-        const sv = hill.teamScores[tk];
+-        if (typeof sv === 'number' && sv > enemyHillScore) enemyHillScore = sv;
+-      }
++      const sv = hill.teamScores[tk];
++      if (typeof sv !== 'number') continue;
++      if (tk === me.team) myTeamScore = sv;
++      else if (sv > enemyHillScore) enemyHillScore = sv;
+     }
+   }
+ 
+@@ -79,6 +81,22 @@
+     return true;
+   }
+ 
++  let enemiesInHill = 0;
++  let enemiesNearHill = 0;
++  let closeEnemies = 0;
++  for (let i = 0; i < enemies.length; i++) {
++    const e = enemies[i];
++    if (!hostile(e)) continue;
++    const dh = Math.hypot(e.x - hx, e.y - hy);
++    if (dh < hr + 4) enemiesInHill++;
++    if (dh < hr + 125) enemiesNearHill++;
++    if (Math.hypot(e.x - me.x, e.y - me.y) < 170) closeEnemies++;
++  }
++  const retreating = hp <= 32 ||
++    (hp <= 62 && closeEnemies >= 2) ||
++    (hp <= 72 && closeEnemies >= 3) ||
++    (hp <= 80 && closeEnemies >= 4);
++
+   const blocked = new Uint8Array(n);
+   const tileType = new Uint8Array(n);
+   const moveCost = new Float32Array(n);
+@@ -133,6 +151,7 @@
+     memory.saidShift = null;
+     memory.hillX = undefined;
+     memory.hillY = undefined;
++    memory.firstShiftTick = undefined;
+   }
+ 
+   if (tick === 0) resetTransient();
+@@ -141,6 +160,11 @@
+   memory.mapIndex = mapIndex;
+   memory.rulesVersion = rulesVersion;
+ 
++  if (memory.firstShiftTick === undefined && nextShiftTick !== null && nextShiftTick > tick) {
++    memory.firstShiftTick = nextShiftTick;
++  }
++  const earlyPhase = memory.firstShiftTick !== undefined && tick < memory.firstShiftTick - 30;
++
+   function terrainSpeedAt(px, py) {
+     if (px < 0 || px >= W || py < 0 || py >= H) return 0;
+     const c = Math.floor(px / tile), r = Math.floor(py / tile);
+@@ -354,6 +378,37 @@
+       threats.push(tr);
+     }
+   }
++  for (let ei = 0; ei < enemies.length; ei++) {
++    const e = enemies[ei];
++    if (!hostile(e)) continue;
++    if (e.cooldown !== undefined && e.cooldown > 0.14) continue;
++    const et = e.turretAngle !== undefined ? e.turretAngle : e.angle;
++    const toMe = Math.atan2(me.y - e.y, me.x - e.x);
++    if (Math.abs(_normAng(et - toMe)) > 0.16) continue;
++    if (Math.hypot(e.x - me.x, e.y - me.y) > threatRange) continue;
++    const pb = {
++      x: e.x + Math.cos(et) * (tankR + 4),
++      y: e.y + Math.sin(et) * (tankR + 4),
++      vx: Math.cos(et) * bulletSpd,
++      vy: Math.sin(et) * bulletSpd,
++      bounces: 0,
++      maxBounces: maxBounces,
++      damage: baseDamage
++    };
++    const tr = traceBullet(pb);
++    let min2 = 1e12;
++    for (let k = 0; k <= SIM_N; k++) {
++      if (!tr.al[k]) continue;
++      const dx = tr.xs[k] - me.x, dy = tr.ys[k] - me.y;
++      const d2 = dx * dx + dy * dy;
++      if (d2 < min2) min2 = d2;
++    }
++    if (min2 < 190 * 190) {
++      tr.dmg = baseDamage;
++      tr.virtual = true;
++      threats.push(tr);
++    }
++  }
+ 
+   const danger = new Float32Array(n);
+   function addDanger(px, py, w) {
+@@ -412,27 +467,43 @@
+     const inside = dH < hr - 5;
+     if (hillActive) {
+       let hb;
+-      if (inside) hb = 34;
+-      else if (dH < hr + 16) hb = 18;
+-      else hb = Math.max(0, 24 - (dH - hr) * 0.14);
+-      if (hp < 34) hb *= 0.35;
+-      else if (hp < 55) hb *= 0.72;
+-      if (alliesInHill >= 2 && hp < 62) hb *= 0.8;
+-      if (enemyHillScore >= 70) hb += inside ? 8 : 2;
++      if (inside) hb = 40;
++      else if (dH < hr + 18) hb = 20;
++      else hb = Math.max(0, 26 - (dH - hr) * 0.14);
++      if (earlyPhase) {
++        if (inside) {
++          if (enemiesInHill === 0 && enemiesNearHill === 0) hb = 30;
++          else if (enemyHillScore >= 45) hb = 34;
++          else if (hill.ownerTeam === me.team && !hill.contested) hb = 32;
++          else hb = 9;
++        } else {
++          if (dH < hr + 155) hb += 8;
++          if (enemiesInHill > 0) hb += 4;
++        }
++      } else {
++        if (inside) hb = 42;
++        if (enemyHillScore >= 60) hb += inside ? 8 : 3;
++        if (myTeamScore >= targetScore - 20 && hill.ownerTeam === me.team && !hill.contested) {
++          hb += inside ? 6 : 0;
++        }
++      }
++      if (hp <= 32) hb *= 0.08;
++      else if (hp < 48) hb *= 0.45;
++      else if (hp < 64) hb *= 0.8;
++      if (retreating) hb *= 0.35;
++      if (alliesInHill >= 2 && hp < 62) hb *= 0.85;
++      if (enemyHillScore >= 75) hb += inside ? 8 : 2;
+       s += hb;
+-      if (ticksToShift <= 180 && ticksToShift > 0) {
+-        s -= Math.max(0, dH - hr * 0.45) * 0.04;
++      if (!retreating && ticksToShift <= 180 && ticksToShift > 0) {
++        s -= Math.max(0, dH - hr * 0.45) * 0.055;
+       }
+     }
+-    const upperX = hx;
+-    const upperY = hy - hr * 0.55;
+-    const dUp = Math.hypot(px - upperX, py - upperY);
+-    s -= Math.min(dUp, 150) * 0.055;
+ 
+     if (tileType[idx] === T_MUD) s -= 1.4;
+     else if (tileType[idx] === T_BOOST) s += 0.7;
+ 
+-    s -= Math.min(danger[idx] || 0, 12) * 0.55;
++    const dFac = retreating ? 0.95 : (hp < 55 ? 0.75 : 0.55);
++    s -= Math.min(danger[idx] || 0, 16) * dFac;
+ 
+     let near = 1e9;
+     let crowdPen = 0;
+@@ -444,21 +515,26 @@
+       const dx = e.x - px, dy = e.y - py;
+       const d = Math.hypot(dx, dy);
+       if (d < near) near = d;
+-      if (d < 240) crowdPen += (240 - d) * 0.02;
++      if (d < 260) crowdPen += (260 - d) * (retreating ? 0.032 : 0.02);
+       if (d < 430) {
+         if (fastLos(px, py, e.x, e.y)) {
+           losCount += 1;
+-          if (d < 240) losPen += (240 - d) * 0.012;
++          if (d < 260) losPen += (260 - d) * (retreating ? 0.016 : 0.012);
+           const et = e.turretAngle !== undefined ? e.turretAngle : e.angle;
+           const toCand = Math.atan2(py - e.y, px - e.x);
+-          if (Math.abs(_normAng(et - toCand)) < 0.3) losPen += 2.2;
++          if (Math.abs(_normAng(et - toCand)) < 0.3) losPen += 2.4;
+         }
+       }
+     }
+     s -= crowdPen;
+     s -= losPen;
+-    if (near < 130) s -= (130 - near) * 0.22;
++    if (near < 130) s -= (130 - near) * (retreating ? 0.38 : 0.22);
+     else if (near > 300) s += Math.min(2, (near - 300) * 0.012);
++    if (retreating) {
++      if (near > 180) s += Math.min(4, (near - 180) * 0.018);
++      if (losCount === 0) s += 4.5;
++      else if (losCount >= 2) s -= 5;
++    }
+     if (losCount === 0) s += 1.5;
+     else if (losCount === 1) s += 0.9;
+     else if (losCount >= 3) s -= (losCount - 2) * 1.2;
+@@ -475,7 +551,7 @@
+       const a = allies[i];
+       if (!a) continue;
+       const da = Math.hypot(px - a.x, py - a.y);
+-      if (da < 46) s -= (46 - da) * 0.12;
++      if (da < 50) s -= (50 - da) * 0.16;
+     }
+ 
+     if (prevTac) {
+@@ -487,8 +563,11 @@
+ 
+   function pickupScore(p, val, dist, idx, dh) {
+     let s = val * 1.15 - dist * 0.03;
+-    if (hillActive) s -= Math.max(0, dh - hr) * 0.09;
+-    s -= Math.min(danger[idx] || 0, 12) * 0.6;
++    if (hillActive) {
++      const hillPull = (retreating && p.type === 'heal') ? 0.03 : 0.09;
++      s -= Math.max(0, dh - hr) * hillPull;
++    }
++    s -= Math.min(danger[idx] || 0, 16) * 0.6;
+     let minE = 1e9;
+     for (let i = 0; i < enemies.length; i++) {
+       const e = enemies[i];
+@@ -498,7 +577,8 @@
+     }
+     if (minE < 80) s -= 18;
+     else if (minE < 150) s -= 7;
+-    if (p.type === 'heal' && hp < 50) s += 10;
++    if (p.type === 'heal' && hp < 50) s += 16;
++    if (retreating && p.type === 'heal') s += 12;
+     return s;
+   }
+ 
+@@ -581,6 +661,7 @@
+     }
+ 
+     const hazard = new Float32Array(n);
++    const avoidR = retreating ? 96 : 60;
+     for (let r = 0; r < rows; r++) {
+       for (let c = 0; c < cols; c++) {
+         const idx = r * cols + c;
+@@ -597,7 +678,9 @@
+           if (!hostile(e)) continue;
+           const dx = e.x - x, dy = e.y - y;
+           const d2 = dx * dx + dy * dy;
+-          if (d2 < 58 * 58) h += (58 - Math.sqrt(d2)) * 0.075;
++          if (d2 < avoidR * avoidR) {
++            h += (avoidR - Math.sqrt(d2)) * (retreating ? 0.14 : 0.075);
++          }
+         }
+         hazard[idx] = h;
+       }
+@@ -909,7 +992,8 @@
+       const cx = (c + 0.5) * tile, cy = (r + 0.5) * tile;
+       if (hillActive) {
+         const dCz = Math.hypot(cx - hx, cy - hy);
+-        if (dCz > hr + 60) return;
++        const maxD = retreating ? hr + 620 : hr + 180;
++        if (dCz > maxD) return;
+       }
+       const sc = tacticalScore(cx, cy, idx, prevTac);
+       if (sc > bestScore) {
+@@ -928,8 +1012,15 @@
+           addCand(hx + Math.cos(a) * rad, hy + Math.sin(a) * rad);
+         }
+       }
++      const flankR = [1.3, 1.62];
++      for (let ri = 0; ri < flankR.length; ri++) {
++        const rad = hr * flankR[ri];
++        for (let k = 0; k < 12; k++) {
++          const a = k * (Math.PI * 2 / 12);
++          addCand(hx + Math.cos(a) * rad, hy + Math.sin(a) * rad);
++        }
++      }
+       addCand(hx, hy);
+-      addCand(hx, hy - hr * 0.55);
+       if (Math.hypot(me.x - hx, me.y - hy) > hr) {
+         const a = Math.atan2(me.y - hy, me.x - hx);
+         addCand(hx + Math.cos(a) * (hr - 10), hy + Math.sin(a) * (hr - 10));
+@@ -937,6 +1028,13 @@
+     } else {
+       addCand(hx, hy);
+     }
++    if (retreating) {
++      for (let k = 0; k < 12; k++) {
++        const a = k * Math.PI / 6;
++        addCand(me.x + Math.cos(a) * 120, me.y + Math.sin(a) * 120);
++        addCand(me.x + Math.cos(a) * 220, me.y + Math.sin(a) * 220);
++      }
++    }
+ 
+     for (let i = 0; i < pickups.length; i++) {
+       const p = pickups[i];
+@@ -944,10 +1042,13 @@
+       const val = pickupValue(p);
+       if (val <= 0.5) continue;
+       const ed = Math.hypot(p.x - me.x, p.y - me.y);
+-      if (ed > 380) continue;
++      const maxEd = (p.type === 'heal' && hp < 50) ? 620 : 400;
++      if (ed > maxEd) continue;
+       const dh = Math.hypot(p.x - hx, p.y - hy);
+       if (hillActive) {
+-        const maxDh = (p.type === 'heal' && hp < 45) ? hr + 260 : hr + 130;
++        let maxDh = hr + 150;
++        if (p.type === 'heal' && hp < 50) maxDh = hr + (retreating ? 480 : 300);
++        else if (earlyPhase) maxDh = hr + 220;
+         if (dh > maxDh) continue;
+       }
+       const pc = Math.floor(p.x / tile), pr = Math.floor(p.y / tile);
+@@ -1206,6 +1307,18 @@
+     sc -= expoPen;
+     if (maxZoneEx > 0) sc -= maxZoneEx * 5 + 14;
+     if (tr.wallAt > 0) sc -= 45 + (SIM_N - tr.wallAt) * 0.8;
++    let minEnemy = 1e9;
++    for (let ei = 0; ei < enemies.length; ei++) {
++      const e = enemies[ei];
++      if (!hostile(e)) continue;
++      for (let i = 0; i <= SIM_N; i += 2) {
++        const dx = tr.xs[i] - e.x, dy = tr.ys[i] - e.y;
++        const d = Math.sqrt(dx * dx + dy * dy);
++        if (d < minEnemy) minEnemy = d;
++      }
++    }
++    if (minEnemy < 90) sc -= (90 - minEnemy) * (retreating ? 0.9 : 0.5);
++    if (minEnemy < 46) sc -= (46 - minEnemy) * 1.6;
+     return { score: sc, clear: minGlobal, zoneEx: maxZoneEx, wallAt: tr.wallAt };
+   }
+ 
+@@ -1306,6 +1419,7 @@
+     let value = 42 - dist * 0.045 + lost * 0.16;
+     if (inHill) value += 28;
+     else if (nearHill) value += 7;
++    if (inHill && hill.ownerTeam && hill.ownerTeam !== me.team) value += 6;
+     if (ehp <= baseDamage) value += 26;
+     else if (ehp <= baseDamage * 2) value += 14;
+     else if (ehp <= baseDamage * 3) value += 6;
+@@ -1320,17 +1434,16 @@
+     enemyInfo.push({ e: e, value: value, dist: dist, inHill: inHill });
+ 
+     const t = interceptTime(e.x, e.y, evx, evy, me.x, me.y);
+-    let kLead = 0.86;
+-    if (t <= 0.25) kLead = 0.96;
+-    else if (t <= 0.45) kLead = 0.92;
+-    else if (t <= 0.70) kLead = 0.85;
+-    else kLead = 0.75;
++    let kLead;
++    if (t <= 0.30) kLead = 0.98;
++    else if (t <= 0.60) kLead = 0.94;
++    else kLead = 0.88;
+     const tx = e.x + evx * t * kLead;
+     const ty = e.y + evy * t * kLead;
+-    const spreadRaw = (1 - kLead) * lat * t + 58 * t * t + 12;
++    const spreadRaw = (1 - kLead) * lat * t + 55 * t * t + 11;
+     const spread = Math.max(0, spreadRaw - targetR * 0.55);
+     const p = _clamp(21 / (21 + spread), 0.02, 0.94);
+-    const clear = (t > 0.02 && t < 1.7 && dist < 640) && bulletClear(me.x, me.y, tx, ty);
++    const clear = (t > 0.02 && t < 1.5 && dist < 580) && bulletClear(me.x, me.y, tx, ty);
+     if (clear) {
+       const kill = eShield <= 0 && ehp <= baseDamage;
+       let score = value * p;
+@@ -1359,11 +1472,11 @@
+     const t = b.t;
+     if (!(t > 0.05) || t > 1.4) continue;
+     const er = bc.e.radius || tankR || 18;
+-    const spreadRaw = bc.lat * t * 0.2 + 65 * t * t + 16;
++    const spreadRaw = bc.lat * t * 0.2 + 60 * t * t + 15;
+     const spread = Math.max(0, spreadRaw - er * 0.45);
+     const p = _clamp(21 / (21 + spread), 0.02, 0.9);
+     const kill = bc.eShield <= 0 && bc.ehp <= bankDmg;
+-    if (!kill && p < 0.40) continue;
++    if (!kill && p < 0.50) continue;
+     let score = bc.value * p * (bankDmg / baseDamage);
+     if (kill) score += 10 * p + 5;
+     bankOpts.push({
+@@ -1387,11 +1500,11 @@
+     memory.aimTargetId = best.e.id;
+     aimAngle = best.angle;
+     let pMin;
+-    if (best.kind === 'bank') pMin = best.kill ? 0.24 : 0.42;
+-    else if (best.kill) pMin = 0.12;
+-    else if (best.threat && best.dist < 170) pMin = 0.18;
+-    else if (best.inHill && best.dist < 230) pMin = 0.20;
+-    else pMin = 0.30;
++    if (best.kind === 'bank') pMin = best.kill ? 0.28 : 0.50;
++    else if (best.kill) pMin = 0.14;
++    else if (best.threat && best.dist < 180) pMin = 0.24;
++    else if (best.inHill && best.dist < 230) pMin = 0.27;
++    else pMin = 0.36;
+     const er = best.e.radius || tankR || 18;
+     const tol = best.kind === 'bank'
+       ? Math.max(0.02, Math.min(0.085, Math.atan2(Math.max(7, er * 0.65), Math.max(60, best.dist))))
+@@ -1443,19 +1556,21 @@
+   const canSay = tick - (memory.lastSayTick === undefined ? -999 : memory.lastSayTick) >= 180;
+   if (tick === 1 && !memory.said) {
+     memory.said = true;
+-    say = '三席封上口，占点优先，集火圈内低血';
++    say = '侧翼就位，观虎控道具，合火低血';
+   } else if (ticksToShift > 0 && ticksToShift <= 180 && nextShiftTick !== null &&
+              memory.saidShift !== nextShiftTick) {
+     memory.saidShift = nextShiftTick;
+-    say = '转 三秒后换点，侧翼先收';
+-  } else if (canSay && hp < 34) {
+-    say = '顶 我低血后撤，高血顶上';
++    say = '锁圈 转点强占，侧翼先清';
++  } else if (canSay && hp < 40 && retreating) {
++    say = '退换 我残血撤，补点靠圈';
+   } else if (canSay && hillActive && hill.ownerTeam && hill.ownerTeam !== me.team &&
+              Math.hypot(me.x - hx, me.y - hy) > hr) {
+-    say = '断 上口压进停分';
++    say = '合火 先停分再清圈';
+   } else if (canSay && best && best.inHill && best.e &&
+              (best.e.hp !== undefined ? best.e.hp : maxHp) <= baseDamage * 3) {
+-    say = '红 集火圈内残血';
++    say = '合火 集火圈内低血';
++  } else if (canSay && earlyPhase && enemiesInHill >= 2 && hp > 65) {
++    say = '观虎 避战收利，等转点';
+   }
+   if (say) {
+     memory.lastSayTick = tick;

@@ -1,0 +1,101 @@
+{
+  "targetRound": 6,
+  "mode": "squad4",
+  "teams": [
+    {
+      "id": "blue",
+      "name": "蓝队",
+      "color": "#38BDF8",
+      "captainId": "gpt-6-3-astra",
+      "memberIds": [
+        "gpt-6-3-astra",
+        "minimax-m4",
+        "hy-4"
+      ]
+    },
+    {
+      "id": "red",
+      "name": "红队",
+      "color": "#F43F5E",
+      "captainId": "gemini-helium",
+      "memberIds": [
+        "gemini-helium",
+        "kimi-k3-2-flash",
+        "qwen-4-max"
+      ]
+    },
+    {
+      "id": "green",
+      "name": "绿队",
+      "color": "#10B981",
+      "captainId": "gemini-neon",
+      "memberIds": [
+        "gemini-neon",
+        "deepseek-v4-1-flash",
+        "kimi-k3-1-pro"
+      ]
+    },
+    {
+      "id": "gold",
+      "name": "金队",
+      "color": "#F59E0B",
+      "captainId": "gpt-6-2-sol",
+      "memberIds": [
+        "gpt-6-2-sol",
+        "hy-4-flash",
+        "glm-5-4"
+      ]
+    }
+  ],
+  "draftOrder": [
+    {
+      "pick": 1,
+      "teamId": "blue",
+      "captainId": "gpt-6-3-astra",
+      "pickedBotId": "minimax-m4"
+    },
+    {
+      "pick": 2,
+      "teamId": "red",
+      "captainId": "gemini-helium",
+      "pickedBotId": "kimi-k3-2-flash"
+    },
+    {
+      "pick": 3,
+      "teamId": "green",
+      "captainId": "gemini-neon",
+      "pickedBotId": "deepseek-v4-1-flash"
+    },
+    {
+      "pick": 4,
+      "teamId": "gold",
+      "captainId": "gpt-6-2-sol",
+      "pickedBotId": "hy-4-flash"
+    },
+    {
+      "pick": 5,
+      "teamId": "gold",
+      "captainId": "gpt-6-2-sol",
+      "pickedBotId": "glm-5-4"
+    },
+    {
+      "pick": 6,
+      "teamId": "green",
+      "captainId": "gemini-neon",
+      "pickedBotId": "kimi-k3-1-pro"
+    },
+    {
+      "pick": 7,
+      "teamId": "red",
+      "captainId": "gemini-helium",
+      "pickedBotId": "qwen-4-max"
+    },
+    {
+      "pick": 8,
+      "teamId": "blue",
+      "captainId": "gpt-6-3-astra",
+      "pickedBotId": "hy-4",
+      "auto": true
+    }
+  ]
+}

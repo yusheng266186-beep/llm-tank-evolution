@@ -1,0 +1,16 @@
+{
+  "botId": "kimi-k3-1-pro",
+  "adapter": "doubao",
+  "model": "person-kimi-k3-1-pro-261111",
+  "round": 5,
+  "outputVersion": 6,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/doubao -C /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-kimi-k3-1-pro-irW23c -p - --output-format stream-json --model person-kimi-k3-1-pro-261111 --effort high",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 395851,
+  "speech": "GLM，两次直射的账记下了。这轮先把位置走稳，再让每发炮都有交代。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

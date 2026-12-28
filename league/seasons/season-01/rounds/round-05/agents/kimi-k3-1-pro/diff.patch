@@ -1,0 +1,800 @@
+--- a/bot.js
++++ b/bot.js
+@@ -16,14 +16,20 @@
+     m.path = null;
+     m.pathTick = -999;
+     m.pathGoal = -1;
++    m.pathIndex = 1;
++    m.hillKey = "";
++    m.shiftCount = 0;
++    m.shiftWarn = -1;
++    m.lastRadioTick = -999;
+     m.lastMotionAngle = undefined;
+     m.lastReverse = false;
++    m.commitUntil = 0;
++    m.commitMotionAngle = undefined;
++    m.commitReverse = false;
++    m.dodgeActive = false;
+     m.unstickUntil = 0;
+     m.unstickCooldownUntil = 0;
+     m.stuckCheckTick = undefined;
+-    m.hillKey = "";
+-    m.shiftWarn = -1;
+-    m.lastRadioTick = -999;
+   }
+ 
+   const arena = state.arena || {};
+@@ -44,9 +50,11 @@
+   const tankSpeed = rules.tankSpeed || 105;
+   const bulletSpeed = rules.bulletSpeed || 360;
+   const turnRate = constants.chassisTurnRate || 3.8;
++  const turretRate = constants.turretTurnRate || 6.5;
+   const maxBounces = rules.bounces !== undefined ? rules.bounces : 1;
+   const mudScale = tiles.mudSpeedScale !== undefined ? tiles.mudSpeedScale : 0.55;
+   const boostScale = tiles.boostSpeedScale !== undefined ? tiles.boostSpeedScale : 1.45;
++  const damage = rules.damage || 14;
+ 
+   const enemies = (state.enemies || []).filter(e => e && e.hp > 0);
+   const allies = (state.allies || []).filter(a => a && a.hp > 0);
+@@ -122,7 +130,7 @@
+ 
+   function clearLine(x1, y1, x2, y2, radius) {
+     const d = distXY(x1, y1, x2, y2);
+-    const steps = Math.max(1, Math.ceil(d / 7));
++    const steps = Math.max(1, Math.ceil(d / 8));
+     for (let i = 1; i <= steps; i++) {
+       const q = i / steps;
+       if (blocked(x1 + (x2 - x1) * q, y1 + (y2 - y1) * q, radius)) {
+@@ -132,6 +140,23 @@
+     return true;
+   }
+ 
++  function nearestOpenPoint(x, y) {
++    x = clamp(x, R + 3, W - R - 3);
++    y = clamp(y, R + 3, H - R - 3);
++    if (!blocked(x, y, R + 1)) return { x, y };
++
++    for (let ring = 1; ring <= 5; ring++) {
++      const rr = ring * 25;
++      for (let i = 0; i < 16; i++) {
++        const a = i * PI2 / 16;
++        const px = clamp(x + Math.cos(a) * rr, R + 3, W - R - 3);
++        const py = clamp(y + Math.sin(a) * rr, R + 3, H - R - 3);
++        if (!blocked(px, py, R + 1)) return { x: px, y: py };
++      }
++    }
++    return { x: self.x, y: self.y };
++  }
++
+   let hash = 0;
+   const idText = String(self.botId !== undefined ? self.botId : self.id);
+   for (let i = 0; i < idText.length; i++) {
+@@ -140,16 +165,19 @@
+   const orbitSign = (hash & 1) ? 1 : -1;
+   const phase = ((hash >>> 0) % 628) / 100;
+ 
++  const hillActive = !!hill.active;
+   const hillRadius = hill.radius || config.hillRadius || 92;
+   const targetScore = hill.targetScore || config.targetScore || 100;
+-  const hillActive = !!hill.active;
++  const shiftTicks = Math.round((config.hillShiftSec || 18) * 60);
+   const teamScores = hill.teamScores || {};
+   const ownTeamScore = teamScores[self.team] || 0;
+-  let enemyTeamScore = 0;
+ 
++  let enemyTeamScore = 0;
++  let leadingEnemyTeam = null;
+   for (const key in teamScores) {
+-    if (key !== self.team) {
+-      enemyTeamScore = Math.max(enemyTeamScore, teamScores[key] || 0);
++    if (key !== self.team && (teamScores[key] || 0) >= enemyTeamScore) {
++      enemyTeamScore = teamScores[key] || 0;
++      leadingEnemyTeam = key;
+     }
+   }
+ 
+@@ -170,56 +198,78 @@
+     ? String(Math.round(hill.x)) + ":" + String(Math.round(hill.y))
+     : "";
+ 
+-  let radio = "";
+   let hillJustShifted = false;
+-
+   if (hillActive && m.hillKey && m.hillKey !== hillKey) {
+     hillJustShifted = true;
++    m.shiftCount = (m.shiftCount || 0) + 1;
+     m.path = null;
+     m.pathTick = -999;
++    m.commitUntil = 0;
+   }
+   m.hillKey = hillKey;
+ 
+-  const teamDistances = [{ tank: self, d: inHill(self) ? 0 : distance(self, hill) }]
+-    .concat(allies.map(a => ({
+-      tank: a,
+-      d: inHill(a) ? 0 : distance(a, hill)
+-    })))
+-    .sort((a, b) => a.d - b.d);
++  const opening = hillActive &&
++    (m.shiftCount || 0) === 0 &&
++    tick < shiftTicks + 30;
+ 
++  let radioFocus = false;
++  let radioLock = false;
++  let radioSwap = false;
++  let radioObserve = false;
++
++  for (const a of allies) {
++    const text = String(a.say || "");
++    if (text.indexOf("合火") >= 0) radioFocus = true;
++    if (text.indexOf("锁圈") >= 0) radioLock = true;
++    if (text.indexOf("退换") >= 0) radioSwap = true;
++    if (text.indexOf("观虎") >= 0) radioObserve = true;
++  }
++
++  const teamDistances = [{
++    tank: self,
++    d: selfInside ? 0 : distance(self, hill)
++  }].concat(allies.map(a => ({
++    tank: a,
++    d: inHill(a) ? 0 : distance(a, hill)
++  }))).sort((a, b) => a.d - b.d);
++
+   const breakRank = teamDistances.findIndex(v => v.tank.id === self.id);
+   const nearestToHill = breakRank === 0;
+ 
+-  const radioTop = allies.some(a => a.say === "顶");
+-  const radioBreak = allies.some(a => a.say === "断");
+-  const radioRed = allies.some(a => a.say === "红");
++  const lowHp = self.hp <= Math.max(42, self.maxHp * 0.42);
++  const criticalHp = self.hp <= Math.max(28, self.maxHp * 0.28);
++  const canHandOff = alliesInside.some(a => a.hp > 45);
+ 
+   let needBreak = false;
+   let needScore = false;
+   let holdHill = false;
+ 
+   if (hillActive) {
+-    needBreak = enemiesInside.length > 0 && (
+-      nearestToHill ||
++    const breakConditions = nearestToHill ||
+       alliesInside.length === 0 ||
+       breakRank <= 1 ||
+-      radioBreak ||
+-      enemyTeamScore >= targetScore - 20
+-    );
++      radioLock;
+ 
+-    if (self.hp < 24 && !nearestToHill && alliesInside.length > 0) {
++    needBreak = enemiesInside.length > 0 &&
++      ((!opening && breakConditions) ||
++       radioLock ||
++       enemyTeamScore >= targetScore - 25);
++
++    if (criticalHp && allies.length > 0 && !radioLock) {
+       needBreak = false;
+     }
+ 
+-    needScore = enemiesInside.length === 0 && (
+-      alliesInside.length < 2 ||
+-      personalHillScore <= 0 ||
+-      hill.ownerTeam === self.team && !selfInside && alliesInside.length < 3 ||
+-      ownTeamScore >= targetScore - 20 ||
+-      radioTop && self.hp >= 55
+-    );
++    needScore = !opening &&
++      enemiesInside.length === 0 &&
++      self.hp > 30 &&
++      (alliesInside.length < 2 ||
++       (personalHillScore < 1 && self.hp > 45) ||
++       ownTeamScore >= targetScore - 20 ||
++       radioLock);
+ 
+-    holdHill = needBreak || needScore || ownTeamScore >= targetScore - 10;
++    holdHill = needBreak || needScore ||
++      (radioLock && self.hp > 30) ||
++      ownTeamScore >= targetScore - 10;
+   }
+ 
+   const hillUrgent = hillActive && (
+@@ -228,145 +278,138 @@
+     ownTeamScore >= targetScore - 10
+   );
+ 
++  const shouldRest = lowHp &&
++    (!needBreak || (criticalHp && allies.length > 0)) &&
++    (!hillActive || canHandOff || criticalHp || !enemiesInside.length);
++
+   const ordered = enemies.slice().sort((a, b) => {
+     function targetCost(e) {
+-      let cost = distance(self, e) + e.hp * 0.18;
+-      if (inHill(e)) cost -= 210;
+-      if (e.hp <= (rules.damage || 14) * 2) cost -= 55;
+-      if (radioRed && inHill(e)) cost -= 40;
++      let cost = distance(self, e) + e.hp * 0.12;
++      if (inHill(e)) cost -= opening ? 190 : 270;
++      if (leadingEnemyTeam && e.team === leadingEnemyTeam) {
++        cost -= opening ? 115 : 65;
++      }
++      if (e.hp <= damage * 2) cost -= shouldRest ? 20 : 65;
++      if (radioFocus && inHill(e)) cost -= 75;
+       return cost;
+     }
+     return targetCost(a) - targetCost(b);
+   });
+ 
+   const target = ordered.length ? ordered[0] : null;
++  let goal = null;
+ 
+-  function nearestOpenPoint(x, y, preferredRadius) {
+-    if (!blocked(x, y, R + 1)) return { x, y };
++  if (hillActive) {
++    let radialAngle = Math.atan2(self.y - hill.y, self.x - hill.x);
++    if (!isFinite(radialAngle)) radialAngle = phase;
+ 
+-    for (let ring = 0; ring < 4; ring++) {
+-      const rr = preferredRadius + ring * 24;
+-      for (let i = 0; i < 16; i++) {
+-        const a = phase + i * PI2 / 16;
+-        const px = clamp(hillActive ? hill.x : W / 2, 0, W) +
+-          Math.cos(a) * rr;
+-        const py = clamp(hillActive ? hill.y : H / 2, 0, H) +
+-          Math.sin(a) * rr;
+-        if (!blocked(px, py, R + 1)) return { x: px, y: py };
+-      }
++    if (holdHill) {
++      const insideRadius = Math.max(18, hillRadius - R - 18);
++      const offsetAngle = radialAngle + orbitSign * 0.18;
++      goal = nearestOpenPoint(
++        hill.x + Math.cos(offsetAngle) * insideRadius * 0.55,
++        hill.y + Math.sin(offsetAngle) * insideRadius * 0.55
++      );
++    } else {
++      const supportRadius = opening || radioObserve
++        ? hillRadius + 125
++        : hillRadius + 48;
++      const supportAngle = radialAngle + orbitSign * 0.22;
++      goal = nearestOpenPoint(
++        hill.x + Math.cos(supportAngle) * supportRadius,
++        hill.y + Math.sin(supportAngle) * supportRadius
++      );
+     }
+-    return { x: W / 2, y: H / 2 };
+   }
+-
+-  let goal = null;
+ 
+-  if (hillActive) {
+-    let enemyX = 0;
+-    for (const e of enemies) enemyX += e.x;
+-    const enemySide = enemies.length
+-      ? (enemyX / enemies.length >= hill.x ? 1 : -1)
+-      : (self.x < W / 2 ? 1 : -1);
++  if (shouldRest) {
++    let ax = 0;
++    let ay = 0;
++    const nearby = ordered.slice(0, 4);
+ 
+-    const insideRadius = Math.max(24, hillRadius - R - 8);
+-    const outsideRadius = hillRadius + 30;
+-    const radial = holdHill ? insideRadius : outsideRadius;
++    for (const e of nearby) {
++      const d = Math.max(1, distance(self, e));
++      if (d > 460) continue;
++      const weight = (460 - d) / 460;
++      ax += (self.x - e.x) / d * weight;
++      ay += (self.y - e.y) / d * weight;
++    }
+ 
+-    let vx = enemySide * 0.38;
+-    let vy = 1;
+-    const vl = Math.hypot(vx, vy);
+-    vx /= vl;
+-    vy /= vl;
++    if (Math.hypot(ax, ay) < 0.05) {
++      ax = Math.cos(phase + tick * 0.002);
++      ay = Math.sin(phase + tick * 0.002);
++    }
+ 
++    const length = Math.max(0.001, Math.hypot(ax, ay));
+     goal = nearestOpenPoint(
+-      hill.x + vx * radial,
+-      hill.y + vy * radial,
+-      radial
++      self.x + ax / length * (criticalHp ? 290 : 220),
++      self.y + ay / length * (criticalHp ? 290 : 220)
+     );
+-
+-    const nextShiftTick = hill.nextShiftTick;
+-    const shiftSoon = nextShiftTick !== undefined &&
+-      nextShiftTick !== null &&
+-      nextShiftTick > tick &&
+-      nextShiftTick - tick <= 180;
+-
+-    if (shiftSoon && m.shiftWarn !== nextShiftTick) {
+-      m.shiftWarn = nextShiftTick;
+-      radio = "转";
+-    }
+-
+-    if (shiftSoon && !holdHill && !hillUrgent) {
+-      goal = nearestOpenPoint(
+-        goal.x * 0.65 + W / 2 * 0.35,
+-        goal.y * 0.65 + H / 2 * 0.35,
+-        radial
+-      );
+-    }
+   }
+-
+-  const lowHp = self.hp <= Math.max(28, self.maxHp * 0.3);
+-  const canHandOff = alliesInside.some(a => a.hp > 45);
+-  const shouldRest = lowHp && !needBreak && (!hillActive || canHandOff);
+ 
+-  if (!hillUrgent || shouldRest) {
+-    let bestPickup = null;
+-    let bestPickupScore = 0;
++  let bestPickup = null;
++  let bestPickupScore = 0;
+ 
+-    for (const p of pickups) {
+-      const d = distance(self, p);
+-      let score = 0;
++  for (const p of pickups) {
++    const d = distance(self, p);
++    let score = 0;
+ 
+-      if (p.type === "heal" && self.hp < self.maxHp * 0.78 && d < 380) {
+-        score = 210 + (self.maxHp - self.hp) * 2.4 - d * 0.65;
+-        if (self.hp < 35) score += 180;
+-      } else if (p.type === "shield" && !self.shield && d < 150) {
+-        score = 125 - d * 0.45;
+-      } else if (p.type === "rapid" && !self.rapid && d < 140) {
+-        score = 115 - d * 0.4;
+-      }
++    if (p.type === "heal" && self.hp < self.maxHp * 0.84 && d < 620) {
++      score = 290 + (self.maxHp - self.hp) * 3.1 - d * 0.48;
++      if (criticalHp) score += 330;
++      else if (lowHp) score += 150;
++    } else if (p.type === "shield" && !self.shield &&
++               d < (opening ? 520 : 310)) {
++      score = (opening ? 245 : 145) - d * 0.38;
++      if (opening && idText === "kimi-k3-1-pro") score += 75;
++    } else if (p.type === "rapid" && !self.rapid && d < 260) {
++      score = 125 - d * 0.4;
++    }
+ 
+-      if (score <= 0) continue;
++    if (score <= 0) continue;
+ 
+-      for (const e of enemies) {
+-        const ed = distXY(e.x, e.y, p.x, p.y);
+-        if (ed < 120) score -= 180;
+-        else if (ed < 200) score -= 55;
+-      }
++    for (const e of enemies) {
++      const ed = distXY(e.x, e.y, p.x, p.y);
++      if (ed < 105) score -= criticalHp ? 330 : 210;
++      else if (ed < 185) score -= criticalHp ? 120 : 60;
++    }
+ 
+-      if (holdHill && selfInside && !shouldRest) score -= 150;
++    if (holdHill && selfInside && !shouldRest) score -= 240;
++    if (hillUrgent && !shouldRest && d > 110) score -= 300;
+ 
+-      if (score > bestPickupScore) {
+-        bestPickupScore = score;
+-        bestPickup = p;
+-      }
++    if (score > bestPickupScore) {
++      bestPickupScore = score;
++      bestPickup = p;
+     }
++  }
+ 
+-    if (bestPickup) {
+-      goal = { x: bestPickup.x, y: bestPickup.y };
+-    }
++  if (bestPickup && (!hillUrgent || shouldRest ||
++      distance(self, bestPickup) < 110)) {
++    goal = { x: bestPickup.x, y: bestPickup.y };
+   }
+ 
+   if (!goal && target) {
+     const d = Math.max(1, distance(self, target));
+     const rx = (self.x - target.x) / d;
+     const ry = (self.y - target.y) / d;
+-    const desired = shouldRest ? 340 : 255;
+-    const radial = clamp(desired - d, -100, 120);
+-    const changingSign = ((Math.floor(tick / 150) + (hash & 3)) & 1)
++    const desiredRange = shouldRest ? 410 : 285;
++    const radial = clamp(desiredRange - d, -110, 150);
++    const changingSign = ((Math.floor(tick / 170) + (hash & 3)) & 1)
+       ? orbitSign
+       : -orbitSign;
+-    const tangent = shouldRest ? 85 : 115;
++    const tangent = shouldRest ? 60 : 105;
+ 
+-    goal = {
+-      x: self.x + rx * radial - ry * changingSign * tangent,
+-      y: self.y + ry * radial + rx * changingSign * tangent
+-    };
++    goal = nearestOpenPoint(
++      self.x + rx * radial - ry * changingSign * tangent,
++      self.y + ry * radial + rx * changingSign * tangent
++    );
+   }
+ 
+   if (!goal) {
+-    goal = {
+-      x: W / 2 + Math.cos(phase) * 65,
+-      y: H / 2 + 85 + Math.sin(phase) * 30
+-    };
++    goal = nearestOpenPoint(
++      W / 2 + Math.cos(phase) * 170,
++      H / 2 + Math.sin(phase) * 125
++    );
+   }
+ 
+   goal.x = clamp(goal.x, R + 3, W - R - 3);
+@@ -549,26 +592,83 @@
+   }).slice(0, 14);
+ 
+   const threats = hostileBullets.map(predictBullet);
++
++  let immediateDanger = false;
++  let dangerBullet = null;
++  let dangerTime = Infinity;
++
++  for (const b of hostileBullets) {
++    const vx = b.vx || 0;
++    const vy = b.vy || 0;
++    const speed2 = vx * vx + vy * vy;
++    if (speed2 < 1) continue;
++
++    const rx = self.x - b.x;
++    const ry = self.y - b.y;
++    const t = clamp(-(rx * vx + ry * vy) / speed2, 0, 0.9);
++    const px = b.x + vx * t;
++    const py = b.y + vy * t;
++    const miss = distXY(self.x, self.y, px, py);
++
++    if (miss < R + 13 && t < dangerTime) {
++      immediateDanger = true;
++      dangerTime = t;
++      dangerBullet = b;
++    }
++  }
++
+   const desiredAngle = Math.atan2(
+     moveTarget.y - self.y,
+     moveTarget.x - self.x
+   );
+   const currentGoalDistance = distance(self, moveTarget);
+-
+   const candidates = [];
++
+   const forwardOffsets = [
+-    0, 0.32, -0.32, 0.68, -0.68,
+-    1.08, -1.08, 1.55, -1.55, Math.PI
++    0, 0.3, -0.3, 0.64, -0.64,
++    1.02, -1.02, 1.48, -1.48, Math.PI
+   ];
+-  const reverseOffsets = [0, 0.62, -0.62];
++  const reverseOffsets = [0, 0.58, -0.58];
+ 
+   for (const offset of forwardOffsets) {
+-    candidates.push({ angle: normAngle(desiredAngle + offset), reverse: false, offset });
++    candidates.push({
++      angle: normAngle(desiredAngle + offset),
++      reverse: false,
++      offset
++    });
+   }
++
+   for (const offset of reverseOffsets) {
+-    candidates.push({ angle: normAngle(desiredAngle + offset), reverse: true, offset });
++    candidates.push({
++      angle: normAngle(desiredAngle + offset),
++      reverse: true,
++      offset
++    });
+   }
+ 
++  if (dangerBullet) {
++    const bulletAngle = Math.atan2(dangerBullet.vy || 0, dangerBullet.vx || 0);
++    candidates.push({
++      angle: normAngle(bulletAngle + Math.PI / 2),
++      reverse: false,
++      offset: 0.45
++    });
++    candidates.push({
++      angle: normAngle(bulletAngle - Math.PI / 2),
++      reverse: false,
++      offset: 0.45
++    });
++  }
++
++  if (shouldRest && ordered.length) {
++    const e = ordered[0];
++    candidates.push({
++      angle: Math.atan2(self.y - e.y, self.x - e.x),
++      reverse: false,
++      offset: 0.3
++    });
++  }
++
+   let bestScore = -Infinity;
+   let bestMotionAngle = desiredAngle;
+   let bestReverse = false;
+@@ -615,28 +715,42 @@
+ 
+     const finalSample = samples[samples.length - 1];
+     const goalDistance = distXY(x, y, moveTarget.x, moveTarget.y);
+-    let score = (currentGoalDistance - goalDistance) * 3.5;
++    const goalWeight = immediateDanger ? 1.8 : (shouldRest ? 4.2 : 3.5);
++    let score = (currentGoalDistance - goalDistance) * goalWeight;
+ 
+-    score -= Math.abs(candidate.offset) * 1.8;
+-    score -= Math.abs(angleDiff(faceAngle, self.angle)) * 1.25;
++    score -= Math.abs(candidate.offset) * 1.5;
++    score -= Math.abs(angleDiff(faceAngle, self.angle)) * 1.15;
+     if (candidate.offset === 0 && !reverse) score += 3;
+ 
+     if (m.lastMotionAngle !== undefined) {
+-      score -= Math.abs(angleDiff(motionAngle, m.lastMotionAngle)) * 3.2;
++      score -= Math.abs(angleDiff(motionAngle, m.lastMotionAngle)) * 1.4;
+     }
+-    if (m.lastReverse !== undefined && m.lastReverse !== reverse) score -= 2.5;
+ 
++    if (tick < (m.commitUntil || 0) &&
++        m.commitMotionAngle !== undefined) {
++      const commitDiff = angleDiff(motionAngle, m.commitMotionAngle);
++      score -= Math.abs(commitDiff) * 5.8;
++      score += Math.cos(commitDiff) * 9;
++      if (reverse !== m.commitReverse) score -= 9;
++    } else if (m.lastReverse !== reverse) {
++      score -= 5;
++    }
++
+     const endTerrain = terrainAt(x, y);
+-    if (endTerrain === 3) score -= 14;
++    if (endTerrain === 3) score -= 15;
+     else if (endTerrain === 4) score += 5;
+ 
+     if (hillActive) {
+       for (const s of samples) {
+         const dh = distXY(s.x, s.y, hill.x, hill.y);
+-        if (hillUrgent && dh > hillRadius - 3) {
+-          score -= 2300 + (dh - hillRadius + 3) * 22;
+-        } else if (holdHill && dh > hillRadius + 4) {
+-          score -= 260 + (dh - hillRadius - 4) * 4;
++
++        if (hillUrgent && !shouldRest && dh > hillRadius - 3) {
++          score -= 2500 + (dh - hillRadius + 3) * 24;
++        } else if (holdHill && !shouldRest && dh > hillRadius + 4) {
++          score -= 310 + (dh - hillRadius - 4) * 5;
++        } else if (opening && !bestPickup && !needBreak &&
++                   dh < hillRadius + 12) {
++          score -= 180;
+         }
+       }
+     }
+@@ -657,37 +771,48 @@
+         const dx = point.x - px;
+         const dy = point.y - py;
+         const d2 = dx * dx + dy * dy;
+-        const hitRadius = R + 7;
++        const hitRadius = R + 8;
++        const dangerScale = lowHp ? 1.35 : 1;
+ 
+         if (d2 < hitRadius * hitRadius) {
+-          score -= 17000 / (0.12 + point.t);
+-        } else if (d2 < 68 * 68) {
++          score -= dangerScale * 24000 / (0.1 + point.t);
++        } else if (d2 < 72 * 72) {
+           const d = Math.sqrt(d2);
+-          score -= (68 - d) * 31 / (0.18 + point.t);
++          score -= dangerScale * (72 - d) * 36 / (0.16 + point.t);
+         }
+       }
+     }
+ 
++    if (dangerBullet) {
++      const bulletAngle = Math.atan2(
++        dangerBullet.vy || 0,
++        dangerBullet.vx || 0
++      );
++      const lateral = Math.abs(Math.sin(angleDiff(motionAngle, bulletAngle)));
++      score += lateral * 55;
++    }
++
+     for (const a of allies) {
+       const ad = distXY(x, y, a.x, a.y);
+-      if (ad < 56) score -= (56 - ad) * 5;
++      if (ad < 54) score -= (54 - ad) * 5;
+     }
+ 
+     for (const e of enemies) {
+       const ed = distXY(x, y, e.x, e.y);
+-      if (ed < 82) score -= (82 - ed) * 8;
++      if (ed < 90) score -= (90 - ed) * 8;
++      if (lowHp && ed < 250) score -= (250 - ed) * 2.8;
+     }
+ 
+     const gunCount = Math.min(4, ordered.length);
+     for (let i = 0; i < gunCount; i++) {
+       const e = ordered[i];
+       const d = distXY(x, y, e.x, e.y);
+-      if (d > 600 || (e.cooldown || 0) > 0.25) continue;
++      if (d > 620 || (e.cooldown || 0) > 0.3) continue;
+ 
+       const enemyAim = Math.atan2(y - e.y, x - e.x);
+       const error = Math.abs(angleDiff(enemyAim, e.turretAngle || 0));
+-      if (error < 0.2 && clearLine(e.x, e.y, x, y, 2)) {
+-        score -= (0.2 - error) * 390;
++      if (error < 0.28 && clearLine(e.x, e.y, x, y, 2)) {
++        score -= (0.28 - error) * (lowHp ? 1050 : 650);
+       }
+     }
+ 
+@@ -701,8 +826,20 @@
+   if (bestScore === -Infinity) {
+     bestMotionAngle = desiredAngle;
+     bestReverse = true;
++    m.commitUntil = 0;
+   }
+ 
++  if (tick >= (m.commitUntil || 0)) {
++    m.commitMotionAngle = bestMotionAngle;
++    m.commitReverse = bestReverse;
++    m.commitUntil = tick + (immediateDanger ? 32 : 18);
++  } else if (immediateDanger && !m.dodgeActive) {
++    m.commitMotionAngle = bestMotionAngle;
++    m.commitReverse = bestReverse;
++    m.commitUntil = tick + 30;
++  }
++
++  m.dodgeActive = immediateDanger;
+   m.lastMotionAngle = bestMotionAngle;
+   m.lastReverse = bestReverse;
+ 
+@@ -710,7 +847,7 @@
+   const desiredHeading = bestReverse
+     ? normAngle(bestMotionAngle + Math.PI)
+     : bestMotionAngle;
+-  let turn = clamp(angleDiff(desiredHeading, self.angle) * 3.5, -1, 1);
++  let turn = clamp(angleDiff(desiredHeading, self.angle) * 3.6, -1, 1);
+ 
+   if (tick % 45 === 0) {
+     if (m.stuckCheckTick !== undefined &&
+@@ -720,10 +857,11 @@
+         tick >= (m.unstickCooldownUntil || 0)) {
+       const travel = distXY(self.x, self.y, m.stuckCheckX, m.stuckCheckY);
+       if (travel < 5 && currentGoalDistance > 48) {
+-        m.unstickUntil = tick + 18;
++        m.unstickUntil = tick + 20;
+         m.unstickCooldownUntil = tick + 120;
+         m.unstickTurn = orbitSign;
+         m.path = null;
++        m.commitUntil = 0;
+       }
+     }
+     m.stuckCheckTick = tick;
+@@ -733,10 +871,10 @@
+ 
+   if (tick < (m.unstickUntil || 0)) {
+     move = -1;
+-    turn = 0.7 * (m.unstickTurn || orbitSign);
++    turn = 0.72 * (m.unstickTurn || orbitSign);
+   }
+ 
+-  function intercept(enemy) {
++  function intercept(enemy, minimumTime) {
+     const rx = enemy.x - self.x;
+     const ry = enemy.y - self.y;
+     const tvx = enemy.vx || 0;
+@@ -762,6 +900,7 @@
+     }
+ 
+     if (!(time > 0)) time = Math.sqrt(c) / bulletSpeed;
++    time = Math.max(time, minimumTime || 0);
+     time = Math.min(time, 2.8);
+ 
+     const tx = enemy.x + tvx * time;
+@@ -792,18 +931,24 @@
+   let bestShotScore = Infinity;
+ 
+   for (const e of ordered) {
+-    const shot = intercept(e);
+-    if (shot.time > 2.1 || shot.distance > 680) continue;
++    let shot = intercept(e, 0);
++    const turnTime = Math.abs(
++      angleDiff(shot.angle, self.turretAngle || 0)
++    ) / turretRate * 0.7;
++    shot = intercept(e, turnTime);
++
++    if (shot.time > 2.15 || shot.distance > 700) continue;
+     if (!traceShot(shot.angle, shot.distance)) continue;
+ 
+-    let score = shot.time + shot.distance * 0.00025;
+-    if (inHill(e)) score -= 0.32;
+-    if (e.hp <= (rules.damage || 14) * 2) score -= 0.28;
+-    if (radioRed && inHill(e)) score -= 0.12;
++    let score = shot.time + shot.distance * 0.00023;
++    if (inHill(e)) score -= 0.36;
++    if (e.hp <= damage * 2) score -= 0.24;
++    if (leadingEnemyTeam && e.team === leadingEnemyTeam) score -= 0.12;
++    if (radioFocus && inHill(e)) score -= 0.14;
+ 
+     const speed = Math.hypot(e.vx || 0, e.vy || 0);
+     if (speed < 25) score -= 0.08;
+-    else if (speed > tankSpeed * 0.9 && shot.distance > 430) score += 0.12;
++    else if (speed > tankSpeed * 0.9 && shot.distance > 450) score += 0.12;
+ 
+     if (score < bestShotScore) {
+       bestShotScore = score;
+@@ -816,7 +961,7 @@
+   }
+ 
+   let aimAngle = self.turretAngle || self.angle;
+-  if (target) aimAngle = intercept(target).angle;
++  if (target) aimAngle = intercept(target, 0).angle;
+   if (solution) aimAngle = solution.angle;
+ 
+   let fire = false;
+@@ -824,31 +969,42 @@
+     const targetRadius = solution.target.radius || 18;
+     const d = Math.max(50, solution.distance);
+     const tolerance = clamp(
+-      Math.atan2(targetRadius + 7, d) * 0.85,
+-      0.025,
+-      0.12
++      Math.atan2(targetRadius + 8, d) * 0.88,
++      0.027,
++      0.13
+     );
+ 
+     const aligned = Math.abs(
+       angleDiff(self.turretAngle || 0, aimAngle)
+     ) < tolerance;
+ 
+-    fire = aligned && (self.cooldown || 0) <= 0.03;
++    fire = aligned && (self.cooldown || 0) <= 0.035;
+   }
+ 
++  let radio = "";
++  const nextShiftTick = hill.nextShiftTick;
++  const shiftSoon = hillActive &&
++    nextShiftTick !== undefined &&
++    nextShiftTick !== null &&
++    nextShiftTick > tick &&
++    nextShiftTick - tick <= 180;
++
+   if (tick === 0) {
+-    radio = "四席到位，先停分再集火。";
++    radio = "观虎";
+   } else if (hillJustShifted) {
+-    radio = "转";
+-  } else if (needBreak && nearestToHill &&
+-             tick - (m.lastRadioTick || -999) > 100) {
+-    radio = "断";
+-  } else if (lowHp && selfInside && canHandOff &&
+-             tick - (m.lastRadioTick || -999) > 100) {
+-    radio = "顶";
++    radio = "锁圈";
++  } else if (shiftSoon && m.shiftWarn !== nextShiftTick) {
++    m.shiftWarn = nextShiftTick;
++    radio = "锁圈";
++  } else if (lowHp && canHandOff &&
++             tick - (m.lastRadioTick || -999) > 110) {
++    radio = "退换";
+   } else if (enemiesInside.length &&
+-             tick - (m.lastRadioTick || -999) > 120) {
+-    radio = "红";
++             tick - (m.lastRadioTick || -999) > 140) {
++    radio = "合火";
++  } else if (radioSwap && lowHp &&
++             tick - (m.lastRadioTick || -999) > 110) {
++    radio = "退换";
+   }
+ 
+   const result = { move, turn, aimAngle, fire };

@@ -1,0 +1,25 @@
+{
+  "botId": "qwen-4-max",
+  "adapter": "codebuddy",
+  "model": "qwen4-max",
+  "round": 5,
+  "outputVersion": 6,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model qwen4-max",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 49378,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 512,
+    "cache_creation": null,
+    "output_tokens": 28876,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 301393,
+  "speech": "上轮活满 907 帧却占点 0，纯属在圈外看戏。这轮我搬进圈里住，hy-4-flash 那两炮先记着。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

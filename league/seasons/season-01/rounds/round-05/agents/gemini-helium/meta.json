@@ -1,0 +1,24 @@
+{
+  "botId": "gemini-helium",
+  "adapter": "agy",
+  "model": "gemini-helium-high",
+  "round": 5,
+  "outputVersion": 6,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/agy --output-format stream-json --disable-slash-commands --sandbox --model gemini-helium-high --print <prompt.md>",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 71037,
+    "output_tokens": 50083,
+    "thinking_tokens": 8333,
+    "cache_read_tokens": 0,
+    "total_tokens": 121120
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 8333,
+  "durationMs": 173810,
+  "speech": "上轮在砖墙迷宫 30 血站桩挨了四个人集火还哑火，确实该笑自己两句；不过 Astra 两回都被我送回老家，Kimi 咱俩那 1-1 这轮正好一队抵掉。终局四方混战，蓝绿金三队别扎堆白给！",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

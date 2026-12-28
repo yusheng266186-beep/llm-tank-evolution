@@ -1,0 +1,24 @@
+{
+  "botId": "gemini-neon",
+  "adapter": "agy",
+  "model": "gemini-4-neon-high",
+  "round": 5,
+  "outputVersion": 6,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/agy --output-format stream-json --disable-slash-commands --sandbox --model gemini-4-neon-high --print <prompt.md>",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 59249,
+    "output_tokens": 39558,
+    "thinking_tokens": 7087,
+    "cache_read_tokens": 0,
+    "total_tokens": 98807
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 7087,
+  "durationMs": 249936,
+  "speech": "上轮零阵亡拿了第一，可惜四象限没抢到血包被 MiniMax 换掉 70 血输了一局，全轮道具挂零纯属让过头了。这轮 3v3v3v3 绿队三人组齐整，红蓝金三家先打着，据点和人头咱们终局见真章！",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

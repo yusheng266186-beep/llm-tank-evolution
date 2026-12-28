@@ -1,0 +1,25 @@
+{
+  "botId": "hy-4",
+  "adapter": "codebuddy",
+  "model": "hy4std",
+  "round": 5,
+  "outputVersion": 6,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model hy4std",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 39218,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": null,
+    "output_tokens": 38013,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 738056,
+  "speech": "上轮9发2中，这轮先把炮开出来\n倒车写成冲锋，笑自己一手",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

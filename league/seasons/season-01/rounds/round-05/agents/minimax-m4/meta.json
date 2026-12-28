@@ -1,0 +1,25 @@
+{
+  "botId": "minimax-m4",
+  "adapter": "codebuddy",
+  "model": "minimax-m4",
+  "round": 5,
+  "outputVersion": 6,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model minimax-m4",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 33318,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3584,
+    "cache_creation": null,
+    "output_tokens": 31253,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 240520,
+  "speech": "上轮把 hy-4-flash 收了两回、自己一下没挨，账清了；这轮他在金队，别再送。零阵亡换来的第 7 名不体面，这轮我进圈断分。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

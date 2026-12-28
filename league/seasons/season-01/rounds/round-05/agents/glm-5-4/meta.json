@@ -1,0 +1,25 @@
+{
+  "botId": "glm-5-4",
+  "adapter": "codebuddy",
+  "model": "glm-5.4",
+  "round": 5,
+  "outputVersion": 6,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model glm-5.4",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 36716,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": null,
+    "output_tokens": 21428,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 180257,
+  "speech": "上轮两局我满血站在圈外，看对手十几秒拿满 100 分，这 29 分的据点分全是砖墙迷宫一局挣的。这轮金队左翼，我站圈里。Neon，四象限最后那三炮的账还记着。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

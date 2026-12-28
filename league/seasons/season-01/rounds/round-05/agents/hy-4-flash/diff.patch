@@ -1,0 +1,567 @@
+--- a/bot.js
++++ b/bot.js
+@@ -25,18 +25,22 @@
+   const hillY = hillOn ? HILL.y : H / 2;
+   const hillR = hillOn ? (HILL.radius || 92) : 92;
+   const shiftIn = hillOn && HILL.nextShiftTick != null ? HILL.nextShiftTick - S.tick : 9999;
+-  const enemyTeam = me.team === 'blue' ? 'red' : 'blue';
+-  const enemyOwns = hillOn && HILL.ownerTeam === enemyTeam;
++  const myTeam = me.team;
++  const enemyOwns = hillOn && HILL.ownerTeam && HILL.ownerTeam !== myTeam;
+   const contested = hillOn && !!HILL.contested;
+-  const CAPTAIN = 'gpt-6-3-astra';
++  const CAPTAIN = 'gpt-6-2-sol';
++  const GLM = 'glm-5-4';
++  const sc = S.scenario || {};
+ 
+   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+   const wrap = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+   const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+ 
+-  if (!M.init || M.version !== S.rulesVersion) {
++  if (!M.init || M.version !== S.rulesVersion ||
++      M.scenarioKey !== (sc.mapIndex + ':' + sc.matchIndex)) {
+     M.init = true;
+     M.version = S.rulesVersion;
++    M.scenarioKey = sc.mapIndex + ':' + sc.matchIndex;
+     M.path = null; M.pathGoal = null; M.pathTick = -1e9;
+     M.lastFireTick = -1e9;
+     M.aim = null; M.lockId = null; M.lockTick = -1e9;
+@@ -45,6 +49,11 @@
+     M.vel = {};
+     M.hillPos = null; M.lastShiftTick = -1e9;
+     M.lastSayTick = -1e9; M.saidCodes = {};
++    M.hpPrev = me.hp; M.hitTick = -1e9;
++    M.attacker = null; M.attackerTick = -1e9;
++    M.focusId = null; M.focusTick = -1e9;
++    M.takeOverTick = -1e9; M.probeTick = -1e9;
++    M.radioSeen = {}; M.radioTick = {};
+   }
+ 
+   function cellVal(c, r) {
+@@ -101,7 +110,7 @@
+   }
+   function findPath(sx, sy, gx, gy) {
+     const cols = A.cols, rows = A.rows, N = cols * rows;
+-    const sc = clamp(Math.floor(sx / TS), 0, cols - 1), sr = clamp(Math.floor(sy / TS), 0, rows - 1);
++    const sc0 = clamp(Math.floor(sx / TS), 0, cols - 1), sr = clamp(Math.floor(sy / TS), 0, rows - 1);
+     let gc = clamp(Math.floor(gx / TS), 0, cols - 1), gr = clamp(Math.floor(gy / TS), 0, rows - 1);
+     if (!freeCell(gc, gr)) {
+       let ok = false;
+@@ -114,7 +123,7 @@
+       }
+       if (!ok) return null;
+     }
+-    const gIdx = gr * cols + gc, sIdx = sr * cols + sc;
++    const gIdx = gr * cols + gc, sIdx = sr * cols + sc0;
+     const cost = new Float32Array(N); cost.fill(1e9);
+     const prev = new Int32Array(N); prev.fill(-1);
+     const heap = [];
+@@ -246,7 +255,81 @@
+   const enemies = (S.enemies || []).filter(e => e && e.hp > 0);
+   const allies = S.allies || [];
+   const cap = allies.find(a => a.botId === CAPTAIN || a.id === CAPTAIN) || null;
++  const glm = allies.find(a => a.botId === GLM || a.id === GLM) || null;
+ 
++  // 受伤归因：定位最近打中我的敌弹，锁定回报目标
++  if (M.hpPrev == null) M.hpPrev = me.hp;
++  if (me.hp < M.hpPrev - 0.5) {
++    M.hitTick = S.tick;
++    let att = null, bd = 62;
++    for (const b of S.bullets || []) {
++      if (b.owner === me.id) continue;
++      if (!friendlyFire && b.team === myTeam) continue;
++      const d = dist(b.x, b.y, me.x, me.y);
++      if (d < bd) { bd = d; att = b.botId != null ? b.botId : b.owner; }
++    }
++    if (att == null) {
++      let ba = 0.26, be = null;
++      for (const e of enemies) {
++        const a = Math.abs(wrap((e.turretAngle || 0) -
++          Math.atan2(me.y - e.y, me.x - e.x)));
++        if (a < ba && dist(me.x, me.y, e.x, e.y) < 430) { ba = a; be = e; }
++      }
++      if (be) att = be.id;
++    }
++    if (att != null) { M.attacker = att; M.attackerTick = S.tick; }
++  }
++  M.hpPrev = me.hp;
++
++  let lowInHill = null;
++  for (const e of enemies) {
++    if (hillOn && dist(e.x, e.y, hillX, hillY) <= hillR + 15 &&
++        (!lowInHill || e.hp < lowInHill.hp)) lowInHill = e;
++  }
++
++  // 无线电：读队友约定暗号「打＋方位」「接」「转」，不解析敌方 say
++  for (const a of allies) {
++    if (!a.say) continue;
++    const k = String(a.id != null ? a.id : a.botId);
++    if (M.radioSeen[k] === a.say) continue;
++    M.radioSeen[k] = a.say;
++    M.radioTick[k] = S.tick;
++    const msg = a.say;
++    const isCap = (a.botId === CAPTAIN || a.id === CAPTAIN);
++    const fi = msg.indexOf('打');
++    const hi = msg.indexOf('红');
++    if (fi >= 0 || hi >= 0) {
++      if (!isCap && S.tick - M.focusTick < 90) continue;
++      const tail = fi >= 0 ? msg.slice(fi + 1).trim() : '';
++      let called = null;
++      if (tail) {
++        for (const e of enemies) {
++          if (tail.indexOf(String(e.botId)) >= 0 ||
++              (e.name && tail.indexOf(e.name) >= 0)) { called = e; break; }
++        }
++      }
++      let dv = null;
++      if (/东|右/.test(tail)) dv = { x: 1, y: 0 };
++      else if (/西|左/.test(tail)) dv = { x: -1, y: 0 };
++      else if (/南|下/.test(tail)) dv = { x: 0, y: 1 };
++      else if (/北|上/.test(tail)) dv = { x: 0, y: -1 };
++      if (!called && dv) {
++        let bs = -1e9;
++        for (const e of enemies) {
++          const dh = dist(e.x, e.y, hillX, hillY);
++          const inH = hillOn && dh <= hillR + 40;
++          const v = ((e.x - hillX) * dv.x + (e.y - hillY) * dv.y) /
++            Math.max(1, dh) + (inH ? 3 : 0) - dist(me.x, me.y, e.x, e.y) * 0.003;
++          if (v > bs) { bs = v; called = e; }
++        }
++      }
++      if (!called) called = lowInHill;
++      if (called) { M.focusId = called.id; M.focusTick = S.tick; }
++    }
++    if (isCap && msg.indexOf('接') >= 0) M.takeOverTick = S.tick;
++    if (isCap && msg.indexOf('转') >= 0) M.probeTick = S.tick;
++  }
++
+   const liveIds = new Set();
+   for (const e of enemies) {
+     const k = String(e.id);
+@@ -263,8 +346,8 @@
+   for (const k in M.vel) if (!liveIds.has(k)) delete M.vel[k];
+   function predPos(e, t) {
+     const v = M.vel[String(e.id)];
+-    const vx = (v ? v.vx : (e.vx || 0)) * 0.78;
+-    const vy = (v ? v.vy : (e.vy || 0)) * 0.78;
++    const vx = (v ? v.vx : (e.vx || 0)) * 0.84;
++    const vy = (v ? v.vy : (e.vy || 0)) * 0.84;
+     return { x: e.x + vx * t, y: e.y + vy * t };
+   }
+ 
+@@ -324,17 +407,15 @@
+       out.push(mirrorAngle(faces[2].fn, e));
+     }
+     return out;
+-  }
+-
+-  let lowInHill = null;
+-  for (const e of enemies) {
+-    if (hillOn && dist(e.x, e.y, hillX, hillY) <= hillR + 15 &&
+-        (!lowInHill || e.hp < lowInHill.hp)) lowInHill = e;
+   }
+ 
+   const lockAge = S.tick - M.lockTick;
+-  const lockBonus = M.lockId ? Math.max(12, 65 - lockAge * 0.85) : 0;
+-  let best = null;
++  const lockBonus = M.lockId
++    ? (lockAge < 35 ? 90 : (lockAge < 80 ? 90 - (lockAge - 35) : 45))
++    : 0;
++  const focusOn = M.focusId != null && S.tick - M.focusTick < 160;
++  const atkOn = M.attacker != null && S.tick - M.attackerTick < 45;
++
+   const ranked = enemies.map(e => {
+     const d = dist(me.x, me.y, e.x, e.y);
+     const dh = hillOn ? dist(e.x, e.y, hillX, hillY) : 999;
+@@ -342,40 +423,51 @@
+       Math.atan2(me.y - e.y, me.x - e.x))) < 0.26;
+     let hw = 0;
+     if (hillOn) {
+-      if (dh <= hillR + 20) hw = 55 + (hillR + 20 - dh) * 0.35;
++      if (dh <= hillR + 20) hw = 58 + (hillR + 20 - dh) * 0.35 +
++        ((contested || enemyOwns) ? 25 : 0);
+       else if (dh <= hillR + 120) hw = 14;
+       else hw = -28;
+     }
++    const foc = focusOn && String(e.id) === String(M.focusId);
++    const atk = atkOn && (String(e.id) === String(M.attacker) || e.botId === M.attacker);
+     const base = 120 - d * 0.28 + ((e.maxHp || 100) - e.hp) * 0.60 + hw
+-      - (e.shield > 0 ? 45 : 0) + (aimAtMe ? 28 : 0)
++      - (e.shield > 0 ? 45 : 0) + (aimAtMe ? 34 : 0)
+       + (e.hp <= 14 ? 75 : 0)
+       + (e === lowInHill && e.hp <= 56 ? 45 : 0)
++      + (foc ? 160 : 0) + (atk ? 70 : 0)
+       + (cap && dist(e.x, e.y, cap.x, cap.y) < 180 ? 20 : 0);
+-    return { e, d, base };
++    return { e, d, base, foc };
+   }).sort((a, b) => b.base - a.base);
+   const deep = ranked.slice(0, 4);
+-  if (M.lockId && !deep.some(r => r.e.id === M.lockId)) {
+-    const lr = ranked.find(r => r.e.id === M.lockId);
++  if (M.lockId && !deep.some(r => String(r.e.id) === String(M.lockId))) {
++    const lr = ranked.find(r => String(r.e.id) === String(M.lockId));
+     if (lr) deep.push(lr);
+   }
+ 
+-  function scoreRes(e, base, res) {
+-    const nb = res.tr.bounces;
++  function scoreRes(e, r, base, foc) {
++    const nb = r.tr.bounces;
+     const dmg = baseDmg * (1 + nb * bounceBonus);
+-    return base + (e.id === M.lockId ? lockBonus : 0)
+-      + (res.hit ? 150 + (dmg - baseDmg) * 5.5 : 0)
+-      - res.err * 4.0 - res.len * 0.018 - nb * 12 - res.t * 10;
++    let q = base + (String(e.id) === String(M.lockId) ? lockBonus : 0)
++      + (r.hit ? 150 + (dmg - baseDmg) * 5.5 : 0)
++      - r.err * 4.0 - r.len * 0.018 - nb * 12 - r.t * 10;
++    // 硬锁迟滞：35 帧内除非队长点名或圈内残血，不换目标
++    if (lockAge < 35 && M.lockId && String(e.id) !== String(M.lockId) &&
++        !foc && !(e.hp <= 14 && hillOn && dist(e.x, e.y, hillX, hillY) <= hillR + 20)) {
++      q -= 130;
++    }
++    return q;
+   }
+ 
++  let best = null;
+   for (const r of deep) {
+-    const e = r.e, base = r.base;
++    const e = r.e, base = r.base, foc = r.foc;
+     const seen = new Set();
+     const consider = res => {
+       if (!res) return;
+       const key = Math.round(wrap(res.angle) * 55);
+       if (seen.has(key)) return;
+       seen.add(key);
+-      const q = scoreRes(e, base, res);
++      const q = scoreRes(e, res, base, foc);
+       if (!best || q > best.q) best = { q, e, d: r.d, angle: res.angle, res };
+     };
+     const t0 = clamp(r.d / bSpeed, 0.02, tMax);
+@@ -396,15 +488,18 @@
+ 
+   if (best) {
+     const base = best.e === ranked[0].e ? ranked[0].base : 130;
++    const foc = best.e === ranked[0].e ? ranked[0].foc : false;
+     for (const off of [-0.03, -0.018, -0.009, -0.004, 0.004, 0.009, 0.018, 0.03]) {
+       const r = evalAngle(best.angle + off, best.e);
+-      const q = scoreRes(best.e, base, r);
++      const q = scoreRes(best.e, r, base, foc);
+       if (q > best.q) best = { q, e: best.e, d: best.d, angle: r.angle, res: r };
+     }
+   }
+ 
+   if (best) {
+-    if (best.e.id !== M.lockId) { M.lockId = best.e.id; M.lockTick = S.tick; }
++    if (String(best.e.id) !== String(M.lockId)) {
++      M.lockId = best.e.id; M.lockTick = S.tick;
++    }
+   } else M.lockId = null;
+ 
+   const ideal = best ? best.angle : (enemies.length
+@@ -414,14 +509,21 @@
+   const slew = (C.turretTurnRate || 6.5) * dt * 0.96;
+   M.aim = wrap(M.aim + clamp(wrap(ideal - M.aim), -slew, slew));
+   const aimAngle = M.aim;
+-  const settled = Math.abs(wrap(ideal - M.aim)) < 0.06;
++  const aimErr = Math.abs(wrap(ideal - M.aim));
+ 
++  const nearHillEnemies = hillOn
++    ? enemies.filter(e => dist(e.x, e.y, hillX, hillY) <= hillR + 30).length : 0;
++  const urgent = me.hp <= 50 || (S.tick - M.hitTick <= 30) ||
++    (hillOn && contested && nearHillEnemies >= 2);
+   let fire = false;
+-  if (best && best.res.hit && settled && S.tick - M.lastFireTick >= cdFrames) {
+-    const close = best.d < 140;
+-    const nb = best.res.tr.bounces;
+-    const errLim = nb === 0 ? (close ? 5 : 0) : -2.5;
+-    if (best.res.err <= errLim && best.res.t <= 1.05) {
++  if (best && S.tick - M.lastFireTick >= cdFrames) {
++    const direct = best.res.tr.bounces === 0;
++    const settleLim = urgent ? 0.12 : 0.085;
++    const errLim = direct
++      ? (best.d < 150 ? 8 : (urgent ? 12 : 5))
++      : (urgent ? -1 : -2.5);
++    const tLim = urgent ? 1.15 : 1.05;
++    if (aimErr < settleLim && best.res.err <= errLim && best.res.t <= tLim) {
+       let dup = false, ownLive = 0;
+       for (const b of S.bullets || []) {
+         if (b.owner !== me.id) continue;
+@@ -433,7 +535,7 @@
+     }
+   }
+ 
+-  // 单目标分层：脱困 > 圈伤（仅 active）> 占点 > 补给
++  // 单目标分层：脱困 > 圈伤（仅 active）> 占点/接圈/探圈 > 补给
+   if (hillOn) {
+     if (!M.hillPos || dist(M.hillPos.x, M.hillPos.y, HILL.x, HILL.y) > 30) {
+       M.hillPos = { x: HILL.x, y: HILL.y };
+@@ -441,70 +543,97 @@
+     }
+   }
+ 
++  // 右翼交叉火力位：队长→据点轴顺时针 90°，距圆心 hillR+14
++  let ax = hillX - (cap ? cap.x : W * 0.5), ay = hillY - (cap ? cap.y : H * 0.5);
++  let al = Math.hypot(ax, ay);
++  if (al < 40) { ax = hillX - me.x; ay = hillY - me.y; al = Math.hypot(ax, ay); }
++  if (al < 1) { ax = -1; ay = 0; al = 1; }
++  ax /= al; ay /= al;
++  const rx = -ay, ry = ax;
++  const flankR = hillR + 14;
++  let fx = hillX + rx * flankR, fy = hillY + ry * flankR;
++  const tang = Math.sin(S.tick * 0.018) * 18;
++  fx += ax * tang; fy += ay * tang;
++  if (!tankFree(fx, fy, tankR)) {
++    for (const k of [0.65, 0.3, -0.2]) {
++      const tx = hillX + rx * flankR * k, ty = hillY + ry * flankR * k;
++      if (tankFree(tx, ty, tankR)) { fx = tx; fy = ty; break; }
++    }
++  }
++  if (!tankFree(fx, fy, tankR)) { fx = hillX; fy = hillY; }
++
++  const takeOver = (cap && S.tick - M.takeOverTick >= 0 && S.tick - M.takeOverTick < 260) ||
++    (cap && cap.hp <= 35 && dist(cap.x, cap.y, hillX, hillY) < 260 &&
++      me.hp >= cap.hp + 15 && dist(me.x, me.y, hillX, hillY) < 300) ||
++    (!cap && hillOn && dist(me.x, me.y, hillX, hillY) < 260);
++  const probing = (shiftIn <= 200 && shiftIn >= 0) ||
++    (S.tick - M.probeTick >= 0 && S.tick - M.probeTick < 150);
++
+   const zRate = (S.modeConfig && S.modeConfig.zoneShrinkRate) || 10;
+   const minZR = C.zoneMinRadius || 55;
+   const endgame = zoneOn && (Z.radius <= 135 || (Z.radius - minZR) / zRate < 9);
+   const safeR = Math.max(24, Z.radius - (tankR + (endgame ? 8 : 18)));
+   const dz = dist(me.x, me.y, Z.x, Z.y);
+-  let goal = null;
++  let goal = null, role = 'flank';
+ 
+   if (zoneOn && dz > safeR) {
+     goal = { x: Z.x, y: Z.y, path: true };
++    role = 'zone';
+   } else {
+     let hold = null;
+     if (hillOn) {
+-      let dx = 0, dy = 0;
+-      if (cap && dist(cap.x, cap.y, hillX, hillY) < 260) {
+-        dx = cap.x - hillX; dy = cap.y - hillY;
++      if (takeOver) {
++        let hx = hillX, hy = hillY;
++        if (cap && dist(cap.x, cap.y, hillX, hillY) < hillR) {
++          const a = Math.atan2(me.y - cap.y, me.x - cap.x);
++          hx = hillX + Math.cos(a) * 42; hy = hillY + Math.sin(a) * 42;
++        }
++        const dh = dist(hx, hy, hillX, hillY);
++        if (dh > hillR - 18) {
++          hx = hillX + (hx - hillX) / dh * (hillR - 18);
++          hy = hillY + (hy - hillY) / dh * (hillR - 18);
++        }
++        if (!tankFree(hx, hy, tankR)) { hx = hillX; hy = hillY; }
++        hold = { x: hx, y: hy, path: true };
++        role = '接';
++      } else if (probing) {
++        const hx = fx * 0.45 + W * 0.5 * 0.55;
++        const hy = fy * 0.45 + H * 0.5 * 0.55;
++        hold = { x: tankFree(hx, hy, tankR) ? hx : W * 0.5,
++                 y: tankFree(hx, hy, tankR) ? hy : H * 0.5, path: true };
++        role = '转';
+       } else {
+-        dx = me.x - hillX; dy = me.y - hillY;
+-      }
+-      const dl = Math.hypot(dx, dy);
+-      if (dl > 1) { dx /= dl; dy /= dl; } else { dx = -1; dy = -0.2; }
+-      let px = -dy, py = dx;
+-      if (py > 0) { px = -px; py = -py; }
+-      const rad = Math.min(hillR * 0.6, 56);
+-      let hx = hillX + (dx * 0.4 + px * 0.9) * rad * 0.72;
+-      let hy = hillY + (dy * 0.4 + py * 0.9) * rad * 0.72;
+-      const dh = dist(hx, hy, hillX, hillY);
+-      if (dh > hillR - 22) {
+-        hx = hillX + (hx - hillX) / dh * (hillR - 22);
+-        hy = hillY + (hy - hillY) / dh * (hillR - 22);
+-      }
+-      if (shiftIn <= 180 && shiftIn >= 0) {
+-        hx = hx * 0.45 + W * 0.5 * 0.55;
+-        hy = hy * 0.45 + H * 0.5 * 0.55;
+-      }
+-      const ph = Math.sin(S.tick * 0.022) * 14;
+-      hx += px * ph; hy += py * ph;
+-      const dh2 = dist(hx, hy, hillX, hillY);
+-      if (dh2 > hillR - 20) {
+-        hx = hillX + (hx - hillX) / dh2 * (hillR - 20);
+-        hy = hillY + (hy - hillY) / dh2 * (hillR - 20);
++        hold = { x: fx, y: fy, path: true };
++        role = 'flank';
+       }
+-      if (!tankFree(hx, hy, tankR)) { hx = hillX; hy = hillY; }
+-      hold = { x: hx, y: hy, path: true };
+     }
+ 
+     let pick = null;
+     if (S.pickups && S.pickups.length) {
+       let pv = 0, bp = null;
++      let lowestHp = me.hp;
++      for (const a of allies) if (a.hp < lowestHp) lowestHp = a.hp;
+       for (const p of S.pickups) {
+         const dp = dist(me.x, me.y, p.x, p.y);
+-        if (dp > 260) continue;
++        if (dp > 250) continue;
+         const isSpawnSide = dist(p.x, p.y, 220, 360) < 45 || dist(p.x, p.y, 900, 360) < 45;
+         if (isSpawnSide && S.tick < 900) continue;
+         let v = 0;
+-        if (p.type === 'heal') v = me.hp < 72 ? ((100 - me.hp) / 100) * 2.6 + 0.5 : 0;
+-        else if (p.type === 'shield') v = me.shield > 0 ? 0 : 0.9;
+-        else if (p.type === 'rapid') v = me.rapid ? 0 : 1.0;
++        if (p.type === 'heal') {
++          v = me.hp < 72 && me.hp <= lowestHp + 6
++            ? ((100 - me.hp) / 100) * 2.6 + 0.5 : 0;
++        } else if (p.type === 'shield') {
++          v = me.shield > 0 ? 0 : 1.05;   // 护盾归 HY
++        } else if (p.type === 'rapid') {
++          v = me.rapid ? 0 : (glm ? 0.35 : 1.0); // 极速让 GLM
++        }
+         v /= (1 + dp / 200);
+         if (v > pv) { pv = v; bp = { x: p.x, y: p.y }; }
+       }
+       if (pv >= 0.35) pick = { x: bp.x, y: bp.y, path: true, prio: clamp(pv * 1.8, 1.2, 2.8) };
+     }
+ 
+-    if (pick && (me.hp <= 45 || (!enemyOwns && !contested && pick.prio > 1.4))) goal = pick;
++    if (pick && (me.hp <= 45 || (!enemyOwns && !contested && pick.prio > 1.5))) goal = pick;
+     else if (hold) goal = hold;
+     else if (pick) goal = pick;
+   }
+@@ -529,12 +658,12 @@
+     goalAngle = Math.atan2(ty - me.y, tx - me.x);
+   } else M.path = null;
+ 
+-  // 躲弹：同队免友伤跳过友弹；只做保留前进分量的单向横移
++  // 躲弹：跳过友弹；保留前进分量的单向横移 + 受击降速
+   let dxD = 0, dyD = 0, dodgeUrg = 0;
+   const bulletSamples = [];
+   for (const b of S.bullets || []) {
+     if (b.owner === me.id) continue;
+-    if (!friendlyFire && b.team && me.team && b.team === me.team) continue;
++    if (!friendlyFire && b.team && myTeam && b.team === myTeam) continue;
+     const spd = Math.hypot(b.vx, b.vy);
+     if (spd < 1) continue;
+     const rem = clamp((b.maxBounces != null ? b.maxBounces : maxBounces) - (b.bounces || 0), 0, 3);
+@@ -547,7 +676,7 @@
+       const cx = s.x0 + u * (s.x1 - s.x0), cy = s.y0 + u * (s.y1 - s.y0);
+       const d = dist(me.x, me.y, cx, cy);
+       const tt = (acc + u * s.len) / spd;
+-      if (d < bestD && tt < 0.85) { bestD = d; bs = s; btt = tt; bcx = cx; bcy = cy; }
++      if (d < bestD && tt < 0.95) { bestD = d; bs = s; btt = tt; bcx = cx; bcy = cy; }
+       const steps = Math.max(1, Math.ceil(s.len / 24));
+       for (let i = 1; i <= steps; i++) {
+         const uu = i / steps;
+@@ -557,12 +686,12 @@
+       }
+       acc += s.len;
+     }
+-    const danger = tankR + bulletR + 18;
++    const danger = tankR + bulletR + 24;
+     if (bs && bestD < danger) {
+-      const w = (1 - bestD / danger) * (1 - btt / 0.85) * clamp((b.damage || baseDmg) / 14, 0.8, 2.0);
++      const w = (1 - bestD / danger) * (1 - btt / 0.95) * clamp((b.damage || baseDmg) / 14, 0.8, 2.0);
+       let px = -bs.dirY, py = bs.dirX;
+       if (px * (me.x - bcx) + py * (me.y - bcy) < 0) { px = -px; py = -py; }
+-      dxD += px * w * 3.2; dyD += py * w * 3.2;
++      dxD += px * w * 4.0; dyD += py * w * 4.0;
+       dodgeUrg = Math.max(dodgeUrg, w);
+     }
+   }
+@@ -572,11 +701,11 @@
+     const vx = Math.cos(a) * 105, vy = Math.sin(a) * 105;
+     for (let k = 1; k <= 3; k++) {
+       const t = k * 0.15;
+-      const fx = me.x + vx * t, fy = me.y + vy * t;
++      const fx2 = me.x + vx * t, fy2 = me.y + vy * t;
+       for (let i = 0; i < bulletSamples.length; i++) {
+         const q = bulletSamples[i];
+         if (Math.abs(q.t - t) > 0.085) continue;
+-        const d = dist(fx, fy, q.x, q.y);
++        const d = dist(fx2, fy2, q.x, q.y);
+         if (d < 28) s += (28 - d) / 28 * (1.1 / k);
+       }
+     }
+@@ -591,7 +720,7 @@
+     M.dodgeSign = lScore >= rScore ? 1 : -1;
+   }
+   let desiredAngle = goalAngle;
+-  if (dodgeUrg > 0.25) {
++  if (dodgeUrg > 0.22) {
+     const blend = clamp(dodgeUrg * 0.85, 0.35, 0.85);
+     const da = goalAngle + M.dodgeSign * Math.PI / 2;
+     desiredAngle = Math.atan2(
+@@ -600,7 +729,7 @@
+   }
+ 
+   let sepX = 0, sepY = 0;
+-  for (const o of enemies.concat(allies)) {
++  for (const o of enemies) {
+     const d = dist(me.x, me.y, o.x, o.y);
+     if (d < 46 && d > 0.1) {
+       const w = (46 - d) / 46;
+@@ -608,6 +737,14 @@
+       sepY += (me.y - o.y) / d * w;
+     }
+   }
++  for (const o of allies) {
++    const d = dist(me.x, me.y, o.x, o.y);
++    if (d < 36 && d > 0.1) {
++      const w = (36 - d) / 36;
++      sepX += (me.x - o.x) / d * w;
++      sepY += (me.y - o.y) / d * w;
++    }
++  }
+   const sepA = Math.hypot(sepX, sepY) > 0.05 ? Math.atan2(sepY, sepX) : null;
+ 
+   const baseA = desiredAngle;
+@@ -638,13 +775,15 @@
+     M.revMode = reverse ? 10 : -10;
+   }
+   let move, turn;
++  const hitBrake = S.tick - M.hitTick <= 10 && dodgeUrg > 0.3 ? 0.45
++    : (dodgeUrg > 0.55 ? 0.62 : 1);
+   if (reverse) {
+     const bd = wrap(desiredAngle + Math.PI - me.angle);
+     turn = clamp(bd / 0.28, -1, 1);
+-    move = -Math.max(0.65, Math.cos(bd));
++    move = -Math.max(0.65, Math.cos(bd)) * hitBrake;
+   } else {
+     turn = clamp(diff / 0.28, -1, 1);
+-    move = Math.max(0.55, Math.cos(diff));
++    move = Math.max(0.55, Math.cos(diff)) * hitBrake;
+   }
+ 
+   M.hist.push({ x: me.x, y: me.y });
+@@ -665,20 +804,22 @@
+     } else M.stuck = 0;
+   }
+ 
+-  // 无线电：只发约定暗号，不解析他人 say
++  // 无线电：仅发约定短码，不解析敌方 say、不转述私聊
+   let say = null;
+   if (hillOn && S.tick - M.lastSayTick >= 150) {
+     let code = null;
+     if (shiftIn <= 180 && shiftIn >= 0 && M.lastShiftTick !== HILL.nextShiftTick) {
+-      code = '转 提前收位';
++      code = '转 我探新圈';
+       M.lastShiftTick = HILL.nextShiftTick;
+-    } else if (enemyOwns && dist(me.x, me.y, hillX, hillY) < 320) {
++    } else if (S.tick - M.takeOverTick >= 0 && S.tick - M.takeOverTick < 90 &&
++               role === '接' && dist(me.x, me.y, hillX, hillY) < hillR + 40) {
++      code = '接 我入圈';
++    } else if (enemyOwns && dist(me.x, me.y, hillX, hillY) < hillR + 30) {
+       code = '断 冲圈停分';
+-    } else if (lowInHill && lowInHill.hp <= 42 && (contested || enemyOwns)) {
+-      code = '红 集火圈内残血';
+-    } else if (me.hp >= 65 && contested &&
+-               allies.some(a => dist(a.x, a.y, hillX, hillY) <= hillR && a.hp <= 35)) {
+-      code = '顶 我先入';
++    } else if (focusOn && lowInHill && lowInHill.hp <= 42 && contested) {
++      code = '打 圈内残血';
++    } else if (cap && cap.hp <= 35 && role === '接') {
++      code = '接 我入圈';
+     }
+     if (code && (M.saidCodes[code] == null || S.tick - M.saidCodes[code] > 300)) {
+       M.saidCodes[code] = S.tick;
