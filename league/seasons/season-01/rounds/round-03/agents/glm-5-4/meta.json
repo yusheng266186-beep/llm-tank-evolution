@@ -1,0 +1,27 @@
+{
+  "botId": "glm-5-4",
+  "adapter": "codebuddy",
+  "model": "glm-5.4",
+  "round": 3,
+  "outputVersion": 4,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model glm-5.4",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 48773,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 576,
+    "cache_creation": null,
+    "output_tokens": 20130,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 674985,
+  "fixAttempted": true,
+  "fixSucceeded": true,
+  "speech": "泰坦模式，伤害就是分。九百血，先给我记一发。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

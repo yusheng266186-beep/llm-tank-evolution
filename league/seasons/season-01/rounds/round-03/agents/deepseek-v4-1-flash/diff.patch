@@ -1,0 +1,297 @@
+--- a/bot.js
++++ b/bot.js
+@@ -41,6 +41,7 @@
+     ? rules.ricochetDamageBonus
+     : ((state.modeConfig && state.modeConfig.ricochetDamageBonus) || 0);
+   const baseDamage = rules.damage || 14;
++  const friendlyFire = !!rules.friendlyFire;
+ 
+   const zone = state.zone || {};
+   const zx = (zone.x !== undefined && zone.x !== null) ? zone.x : W / 2;
+@@ -54,6 +55,18 @@
+   const pickups = state.pickups || [];
+   const n = rows * cols;
+ 
++  function hostile(e) {
++    if (!e) return false;
++    if (e.hp !== undefined && e.hp <= 0) return false;
++    if (me.id !== undefined && e.id === me.id) return false;
++    if (!friendlyFire && me.team !== undefined && e.team !== undefined && e.team === me.team) return false;
++    return true;
++  }
++
++  function bossUnit(e) {
++    return !!e && (e.role === 'boss' || e.team === 'boss');
++  }
++
+   const blocked = new Uint8Array(n);
+   const tileType = new Uint8Array(n);
+   const moveCost = new Float32Array(n);
+@@ -103,6 +116,7 @@
+     memory.lastTurn = 0;
+     memory.prevX = undefined;
+     memory.prevY = undefined;
++    memory.said = false;
+   }
+ 
+   if (tick === 0) resetTransient();
+@@ -299,7 +313,7 @@
+     if (!b) continue;
+     if (b.owner === me.id) continue;
+     if (me.botId !== undefined && b.botId !== undefined && b.botId === me.botId) continue;
+-    if (me.team !== undefined && b.team !== undefined && b.team === me.team && !rules.friendlyFire) continue;
++    if (!friendlyFire && me.team !== undefined && b.team !== undefined && b.team === me.team) continue;
+     const vx = b.vx || 0, vy = b.vy || 0;
+     if (vx * vx + vy * vy < 400) continue;
+     if (Math.hypot(b.x - me.x, b.y - me.y) > threatRange) continue;
+@@ -334,7 +348,7 @@
+   }
+   for (let ei = 0; ei < enemies.length; ei++) {
+     const e = enemies[ei];
+-    if (!e || (e.hp !== undefined && e.hp <= 0)) continue;
++    if (!hostile(e)) continue;
+     const et = e.turretAngle !== undefined ? e.turretAngle : e.angle;
+     const ca = Math.cos(et), sa = Math.sin(et);
+     for (let d = 24; d <= 360; d += 24) {
+@@ -381,7 +395,7 @@
+     let losPen = 0;
+     for (let i = 0; i < enemies.length; i++) {
+       const e = enemies[i];
+-      if (!e || (e.hp !== undefined && e.hp <= 0)) continue;
++      if (!hostile(e)) continue;
+       const dx = e.x - px, dy = e.y - py;
+       const d = Math.hypot(dx, dy);
+       if (d < near) near = d;
+@@ -399,7 +413,10 @@
+     s -= crowdPen;
+     s -= losPen;
+     if (near < 150) s -= (150 - near) * 0.25;
+-    else if (near > 260) s += Math.min(6, (near - 260) * 0.02);
++    else if (near > 260) {
++      s += Math.min(3, (near - 260) * 0.015);
++      if (near > 380) s -= (near - 380) * 0.012;
++    }
+     if (losCount === 0) s += 1.0;
+     else if (losCount === 1) s += 2.0;
+     else if (losCount === 2) s += 0.2;
+@@ -510,7 +527,7 @@
+         h += Math.min(danger[idx] || 0, 8) * 0.85;
+         for (let ei = 0; ei < enemies.length; ei++) {
+           const e = enemies[ei];
+-          if (!e || (e.hp !== undefined && e.hp <= 0)) continue;
++          if (!hostile(e)) continue;
+           const dx = e.x - x, dy = e.y - y;
+           const d2 = dx * dx + dy * dy;
+           if (d2 < 58 * 58) h += (58 - Math.sqrt(d2)) * 0.075;
+@@ -807,7 +824,7 @@
+         let minE = 1e9;
+         for (let ei = 0; ei < enemies.length; ei++) {
+           const e = enemies[ei];
+-          if (!e || (e.hp !== undefined && e.hp <= 0)) continue;
++          if (!hostile(e)) continue;
+           const de = Math.hypot(e.x - p.x, e.y - p.y);
+           if (de < minE) minE = de;
+         }
+@@ -1072,7 +1089,7 @@
+     let expoPen = 0;
+     for (let ti = 0; ti < threats.length; ti++) {
+       const bt = threats[ti];
+-      const margin = (bt.dmg || baseDamage) > 19 ? 54 : 46;
++      const margin = (bt.dmg || baseDamage) > 15 ? 54 : 46;
+       let minD = 76;
+       for (let i = 0; i <= SIM_N; i++) {
+         if (!bt.al[i]) continue;
+@@ -1108,7 +1125,11 @@
+       baseTr = simTank(navDesired, 1, 'nav');
+     }
+     const baseEv = evalTrajectory(baseTr);
+-    if (baseEv.clear < 46) {
++    let dangerMargin = 46;
++    for (let ti = 0; ti < threats.length; ti++) {
++      if ((threats[ti].dmg || baseDamage) > 15) { dangerMargin = 54; break; }
++    }
++    if (baseEv.clear < dangerMargin) {
+       let best = null;
+       const candAngles = [];
+       for (let k = 0; k < 16; k++) candAngles.push(k * Math.PI / 8);
+@@ -1134,7 +1155,7 @@
+       if (best) {
+         const navClear = baseEv.clear;
+         let take = false;
+-        if (navClear < 30 && best.eval.clear > navClear + 1.0) take = true;
++        if (navClear < dangerMargin - 8 && best.eval.clear > navClear + 1.0) take = true;
+         if (best.eval.score > baseEv.score + 3.5) take = true;
+         if (best.eval.clear > navClear + 8) take = true;
+         if (take) evadeInfo = best;
+@@ -1171,7 +1192,7 @@
+ 
+   for (let i = 0; i < enemies.length; i++) {
+     const e = enemies[i];
+-    if (!e || (e.hp !== undefined && e.hp <= 0)) continue;
++    if (!hostile(e)) continue;
+     const dx = e.x - me.x, dy = e.y - me.y;
+     const dist = Math.hypot(dx, dy);
+     if (dist < 1) continue;
+@@ -1182,42 +1203,61 @@
+     const ehp = e.hp !== undefined ? e.hp : maxHp;
+     const emax = e.maxHp || maxHp;
+     const eShield = e.shield || 0;
++    const targetR = e.radius || tankR || 18;
++    const bossT = bossUnit(e);
+     const toMe = Math.atan2(me.y - e.y, me.x - e.x);
+     const etA = e.turretAngle !== undefined ? e.turretAngle : e.angle;
+-    const threat = Math.abs(_normAng(etA - toMe)) < 0.26;
++    const threat = Math.abs(_normAng(etA - toMe)) < (bossT ? 0.20 : 0.26);
+ 
+-    let value = 38 - dist * 0.06 + Math.max(0, emax - ehp) * 0.24;
+-    if (ehp <= 14) value += 24;
+-    else if (ehp <= 28) value += 12;
+-    else if (ehp <= 42) value += 5;
++    const lost = Math.max(0, emax - ehp);
++    let value = 38 - dist * 0.06 + (bossT ? Math.min(24, lost * 0.08) : lost * 0.24);
++    if (bossT) {
++      value += 55;
++      if (dist < 140) value -= (140 - dist) * 0.22;
++      if (dist > 380) value -= (dist - 380) * 0.03;
++      if (eShield <= 0 && ehp <= baseDamage) value += 40;
++      else if (ehp <= 60) value += 18;
++    } else {
++      if (ehp <= 14) value += 24;
++      else if (ehp <= 28) value += 12;
++      else if (ehp <= 42) value += 5;
++    }
+     if (eShield > 0) value -= 5;
+     if (e.rapid) value += 3;
+-    if (threat) value += 11;
+-    if (threat && (e.cooldown === undefined || e.cooldown <= 0.12)) value += 5;
++    if (threat) value += bossT ? 6 : 11;
++    if (threat && (e.cooldown === undefined || e.cooldown <= 0.12)) value += bossT ? 3 : 5;
+     if (dist < 140) value += 7;
+     if (memory.aimTargetId !== undefined && memory.aimTargetId === e.id) value += 14;
+ 
+     const t = interceptTime(e.x, e.y, evx, evy, me.x, me.y);
+     let kLead = 1.0;
+-    if (t > 0.75) kLead = 0.70;
+-    else if (t > 0.35) kLead = 0.86;
++    if (bossT) {
++      if (t > 0.75) kLead = 0.88;
++      else if (t > 0.42) kLead = 0.95;
++    } else {
++      if (t > 0.75) kLead = 0.70;
++      else if (t > 0.35) kLead = 0.86;
++    }
+     const tx = e.x + evx * t * kLead;
+     const ty = e.y + evy * t * kLead;
+-    const spread = (1 - kLead) * lat * t + 60 * t * t + 6;
++    const spreadRaw = (1 - kLead) * lat * t + 60 * t * t + 6;
++    const spread = Math.max(0, spreadRaw - targetR * 0.55);
+     const p = _clamp(21 / (21 + spread), 0.03, 0.93);
+ 
+-    const clear = (t > 0.02 && t < 1.45 && dist < 468) && bulletClear(me.x, me.y, tx, ty);
++    const maxRange = bossT ? 580 : 468;
++    const clear = (t > 0.02 && t < 1.45 && dist < maxRange) && bulletClear(me.x, me.y, tx, ty);
+     if (clear) {
+       const kill = eShield <= 0 && ehp <= baseDamage;
+       let score = value * p;
+       if (kill) score += 8 * p + 4;
+       directOpts.push({
+         kind: 'direct', e: e, angle: Math.atan2(ty - me.y, tx - me.x),
+-        p: p, t: t, dist: dist, score: score, kill: kill, value: value, threat: threat
++        p: p, t: t, dist: dist, score: score, kill: kill, value: value,
++        threat: threat, bossT: bossT
+       });
+     }
+-    if (!clear || (p < 0.16 && dist > 150)) {
+-      bankCands.push({ e: e, value: value, ehp: ehp, eShield: eShield, dist: dist, lat: lat });
++    if (!clear || (p < 0.20 && dist > 140)) {
++      bankCands.push({ e: e, value: value, ehp: ehp, eShield: eShield, dist: dist, lat: lat, bossT: bossT });
+     }
+   }
+ 
+@@ -1230,14 +1270,17 @@
+     if (!b) continue;
+     const t = b.t;
+     if (!(t > 0.05) || t > 1.3) continue;
+-    const spread = bc.lat * t * 0.15 + 80 * t * t + 12;
++    const er = bc.e.radius || tankR || 18;
++    const spreadRaw = bc.lat * t * 0.15 + 80 * t * t + 12;
++    const spread = Math.max(0, spreadRaw - er * 0.45);
+     const p = _clamp(21 / (21 + spread), 0.03, 0.9);
+     const kill = bc.eShield <= 0 && bc.ehp <= bankDmg;
+     let score = bc.value * p * (bankDmg / baseDamage);
+     if (kill) score += 8 * p + 4;
+     bankOpts.push({
+       kind: 'bank', e: bc.e, angle: b.angle, p: p, t: t, dist: bc.dist,
+-      score: score, kill: kill, value: bc.value, threat: false, d1: b.d1
++      score: score, kill: kill, value: bc.value, threat: false,
++      bossT: bc.bossT, d1: b.d1
+     });
+   }
+ 
+@@ -1250,19 +1293,24 @@
+     const o = bankOpts[i];
+     if (!best || o.score > best.score) best = o;
+   }
++  if (best && best.kind === 'bank' && best.p < 0.22 && !best.kill) best = null;
+ 
+   if (best) {
+     aimAngle = best.angle;
+     memory.aimTargetId = best.e.id;
+     let pMin = 0.29;
+-    if (best.kind === 'bank') pMin = best.kill ? 0.16 : 0.25;
+-    else if (best.kill) pMin = 0.15;
++    if (best.kind === 'bank') {
++      pMin = best.kill ? 0.14 : (best.bossT ? 0.16 : 0.25);
++    } else if (best.bossT) {
++      pMin = best.kill ? 0.10 : (best.dist < 160 ? 0.11 : 0.16);
++    } else if (best.kill) pMin = 0.15;
+     else if (best.threat && best.dist < 190) pMin = 0.20;
+     let tol;
++    const er = best.e.radius || tankR || 18;
+     if (best.kind === 'bank') {
+-      tol = Math.max(0.02, Math.min(0.055, Math.atan2(7, Math.max(60, best.d1))));
++      tol = Math.max(0.022, Math.min(0.10, Math.atan2(Math.max(7, er * 0.7), Math.max(60, best.d1))));
+     } else {
+-      tol = Math.max(0.022, Math.min(0.08, Math.atan2(15, Math.max(70, best.dist))));
++      tol = Math.max(0.03, Math.min(0.14, Math.atan2(er * 0.85, Math.max(70, best.dist))));
+     }
+     if (ready && best.p >= pMin && Math.abs(_normAng(aimAngle - turretA)) <= tol) {
+       fire = true;
+@@ -1272,12 +1320,16 @@
+     const cands = [];
+     for (let i = 0; i < enemies.length; i++) {
+       const e = enemies[i];
+-      if (!e || (e.hp !== undefined && e.hp <= 0)) continue;
++      if (!hostile(e)) continue;
+       const d = Math.hypot(e.x - me.x, e.y - me.y);
+       if (d > 420) continue;
+       cands.push({ e: e, d: d, hp: e.hp !== undefined ? e.hp : maxHp });
+     }
+-    cands.sort(function (a, b) { return (a.hp - b.hp) || (a.d - b.d); });
++    cands.sort(function (a, b) {
++      const ab = bossUnit(a.e) ? 1 : 0, bb = bossUnit(b.e) ? 1 : 0;
++      if (ab !== bb) return bb - ab;
++      return (a.hp - b.hp) || (a.d - b.d);
++    });
+     let brickOpt = null;
+     const cn = Math.min(2, cands.length);
+     for (let i = 0; i < cn; i++) {
+@@ -1293,10 +1345,17 @@
+     }
+   }
+ 
++  let say;
++  if (tick === 1 && !memory.said) {
++    memory.said = true;
++    say = '上轮四回决赛圈被收，这轮先拆泰坦盾，活到最后。';
++  }
++
+   return {
+     move: _clamp(move, -1, 1),
+     turn: _clamp(turn, -1, 1),
+     aimAngle: aimAngle,
+-    fire: !!fire
++    fire: !!fire,
++    say: say
+   };
+ }

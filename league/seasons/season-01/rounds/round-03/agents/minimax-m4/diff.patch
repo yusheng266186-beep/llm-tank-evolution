@@ -1,0 +1,368 @@
+--- a/bot.js
++++ b/bot.js
+@@ -9,29 +9,37 @@
+   const me = state.self, rules = state.rules, K = state.constants || {};
+   const sc = state.scenario || {};
+   const tick = state.tick || 0;
++  const W = A.width, H = A.height;
+   const BS = rules.bulletSpeed || 360;
+   const TS = rules.tankSpeed || 105;
+   const R = me.radius || K.tankRadius || 18;
+-  const MB = rules.bounces === undefined ? 3 : rules.bounces;
+-  const BONUS = (state.modeConfig && state.modeConfig.ricochetDamageBonus) || 0;
++  const MB = rules.bounces === undefined ? 1 : rules.bounces;
+   const STEP = K.bulletStep || 4;
+   const DTS = STEP / BS;
+-  const W = A.width, H = A.height;
+   const enemies = state.enemies || [];
++  const allies = state.allies || [];
+   const bullets = state.bullets || [];
+   const pickups = state.pickups || [];
++  const isBoss = me.role === 'boss' || me.team === 'boss';
++  const maxHp = me.maxHp || rules.maxHp || 100;
++  const cd = me.cooldown || 0;
+ 
+   const zone = state.zone && state.zone.active
+     ? state.zone
+     : { x: W / 2, y: H / 2, radius: 4000 };
+   const dZ = Math.hypot(me.x - zone.x, me.y - zone.y);
+-  const safeR = Math.max(12, zone.radius - 45);
+-  const cd = me.cooldown || 0;
++  const safeR = Math.max(zone.radius - 40, zone.radius * 0.68);
+ 
+-  if (!memory.init || memory.mid !== sc.matchIndex || memory.rv !== state.rulesVersion) {
++  if (
++    !memory.init ||
++    memory.mid !== sc.matchIndex ||
++    memory.rv !== state.rulesVersion ||
++    memory.role !== me.role
++  ) {
+     memory.init = true;
+     memory.mid = sc.matchIndex;
+     memory.rv = state.rulesVersion;
++    memory.role = me.role;
+     memory.path = null;
+     memory.pgr = -1;
+     memory.pgc = -1;
+@@ -56,11 +64,11 @@
+     memory.came = new Int16Array(rows * cols);
+     memory.st = new Uint8Array(rows * cols);
+     memory.T = [];
+-    for (let i = 0; i < 32; i++) {
++    for (let i = 0; i < 34; i++) {
+       memory.T.push({
+-        x: new Float32Array(200),
+-        y: new Float32Array(200),
+-        b: new Uint8Array(200),
++        x: new Float32Array(220),
++        y: new Float32Array(220),
++        b: new Uint8Array(220),
+         n: 0
+       });
+     }
+@@ -179,11 +187,17 @@
+ 
+   function tgtValue(e) {
+     const d = Math.hypot(e.x - me.x, e.y - me.y);
+-    let v = 100 - d * 0.08;
+-    if (e.hp <= 28) v += 60;
+-    else if (e.hp <= 50) v += 25;
+-    if ((e.shield || 0) > 0) v -= 40;
+-    if (Math.hypot(e.x - zone.x, e.y - zone.y) > zone.radius) v -= 15;
++    const out = Math.hypot(e.x - zone.x, e.y - zone.y) > zone.radius;
++    if (isBoss) {
++      let v = 100 - d * 0.18;
++      if (e.hp <= 40) v += 60;
++      else if (e.hp <= 70) v += 25;
++      if ((e.shield || 0) > 0) v -= 20;
++      if (out) v -= 20;
++      return v;
++    }
++    let v = 120 - d * 0.06;
++    if (out) v -= 10;
+     return v;
+   }
+ 
+@@ -296,36 +310,36 @@
+     return { x: dx / d, y: dy / d, d };
+   }
+ 
+-  // ---------- 射击方案：直击 + 反弹 ----------
++  // ---------- 射击方案：直射优先，一跳兜底 ----------
+   function searchPlan() {
+     const buf = memory.T[0];
+     let best = null;
+-    const cands = enemies.slice().sort((p, q) => tgtValue(q) - tgtValue(p)).slice(0, 4);
++    const cands = enemies.slice().sort((p, q) => tgtValue(q) - tgtValue(p)).slice(0, isBoss ? 6 : 3);
+     const evalAngle = (ang, slack, maxT) => {
+       trace(me.x, me.y, ang, maxT, buf);
+       for (const e of cands) {
+         const h = hitScan(buf, e, slack, maxT);
+         if (!h) continue;
+-        const s2 = tgtValue(e) + 60 * (1 + BONUS * h.b) - h.t * 45 + (h.hr - h.m) * 1.2;
++        const s2 = tgtValue(e) - h.t * 40 + (h.hr - h.m) * 1.0 - (h.b > 0 ? 6 : 0);
+         if (!best || s2 > best.s) best = { a: wrap(ang), e, t: h.t, b: h.b, m: h.m, s: s2 };
+       }
+     };
+     for (const e of cands) {
+       const tvx = e.vx || 0, tvy = e.vy || 0;
+-      const d0 = Math.hypot(e.x - me.x, e.y - me.y);
+-      let tt = d0 / BS, sx = e.x, sy = e.y;
++      let tt = Math.hypot(e.x - me.x, e.y - me.y) / BS, sx = e.x, sy = e.y;
+       for (let i = 0; i < 5; i++) {
+         sx = e.x + tvx * tt;
+         sy = e.y + tvy * tt;
+         tt = Math.hypot(sx - me.x, sy - me.y) / BS;
+       }
+       const base = Math.atan2(sy - me.y, sx - me.x);
+-      for (let k = -3; k <= 3; k++) evalAngle(base + k * 0.008, 3, 1.2);
++      for (let k = -4; k <= 4; k++) evalAngle(base + k * 0.006, 3, 1.3);
+     }
+-    for (let i = 0; i < 96; i++) evalAngle((i / 96) * Math.PI * 2 - Math.PI, 7, 1.8);
++    const N = isBoss ? 120 : 180;
++    for (let i = 0; i < N; i++) evalAngle((i / N) * Math.PI * 2 - Math.PI, 6, 1.6);
+     if (best) {
+       const c = best.a;
+-      for (let k = -8; k <= 8; k++) evalAngle(c + k * 0.012, 4, 1.8);
++      for (let k = -8; k <= 8; k++) evalAngle(c + k * 0.008, 4, 1.6);
+     }
+     memory.plan = best;
+   }
+@@ -337,10 +351,12 @@
+   const plan = memory.plan && tick - memory.planT <= 12 ? memory.plan : null;
+ 
+   function prefRange() {
+-    let p = 200;
+-    if (me.hp < 45) p = 240;
+-    if ((me.shield || 0) > 0) p -= 15;
+-    return p;
++    if (isBoss) {
++      return me.hp < maxHp * 0.3 ? 220 : 150;
++    }
++    let p = me.hp < 40 ? 280 : 230;
++    p = Math.min(p, safeR * 1.7 + 20);
++    return Math.max(60, p);
+   }
+ 
+   function wallAdj(x, y) {
+@@ -379,16 +395,29 @@
+         const dz = Math.hypot(x - zone.x, y - zone.y);
+         if (dz > safeR) continue;
+         if (!circleFree(x, y, R)) continue;
+-        let de = 1e9, crowd = 0;
++        let de = 1e9;
+         for (const e of enemies) {
+           const d = Math.hypot(e.x - x, e.y - y);
+           if (d < de) de = d;
+-          if (d < 200) crowd += (200 - d) * 0.3;
+         }
+-        let s = -Math.abs(de - pref) * 0.8 - crowd - Math.hypot(x - me.x, y - me.y) * 0.3;
+-        if (de < 120) s -= (120 - de) * 2.0;
++        let s = 0;
++        if (enemies.length) s -= Math.abs(de - pref) * 0.8;
++        else s -= dz * 0.2;
++        if (de < 130) s -= (130 - de) * 2.0;
++        if (isBoss) {
++          let near = 0;
++          for (const e of enemies) if (Math.hypot(e.x - x, e.y - y) < 150) near++;
++          s -= near * 14;
++        } else {
++          let crowd = 0;
++          for (const a of allies) {
++            const d = Math.hypot(a.x - x, a.y - y);
++            if (d < 90) crowd += (90 - d) * 0.25;
++          }
++          s -= crowd;
++        }
+         if (grid[r][c] === 3) s -= 40;
+-        if (dz < safeR * 0.4) s += 10;
++        if (dz < safeR * 0.4) s += 8;
+         s -= wallAdj(x, y) * 14;
+         s += openness(x, y) * 14;
+         if (x < 50 || x > W - 50 || y < 50 || y > H - 50) s -= 30;
+@@ -399,14 +428,10 @@
+     if (!cands.length) return null;
+     cands.sort((a, b) => b.s - a.s);
+     let best = null, bs = -1e9;
+-    const ready = plan && cd <= 0.4;
+     for (let i = 0; i < Math.min(6, cands.length); i++) {
+       const c = cands[i];
+       let bonus = 0;
+-      if (lead) {
+-        const los = losClear(c.x, c.y, lead.x, lead.y);
+-        bonus += ready ? (los ? 35 : -10) : (los ? -8 : 22);
+-      }
++      if (lead) bonus += losClear(c.x, c.y, lead.x, lead.y) ? 30 : -15;
+       if (c.s + bonus > bs) { bs = c.s + bonus; best = c; }
+     }
+     return best;
+@@ -415,29 +440,34 @@
+   // ---------- 目标点 ----------
+   let goal = null;
+   if (dZ > safeR + 10) {
+-    const k = dZ > 1 ? Math.min(0.6, (safeR * 0.55) / dZ) : 0;
++    const k = dZ > 1 ? Math.min(0.8, (safeR * 0.8) / dZ) : 0;
+     goal = { x: zone.x + (me.x - zone.x) * k, y: zone.y + (me.y - zone.y) * k };
+   } else {
+     let bp = null, bps = 0;
+     for (const p of pickups) {
+       const dp = Math.hypot(p.x - me.x, p.y - me.y);
+       if (Math.hypot(p.x - zone.x, p.y - zone.y) > zone.radius - 20) continue;
+-      if (dp > 720) continue;
++      if (dp > 700) continue;
+       let val;
+-      if (p.type === 'shield') val = (me.shield || 0) > 0 ? 30 : 190;
+-      else if (p.type === 'heal') val = me.hp < 45 ? 200 : me.hp < 70 ? 150 : me.hp < 90 ? 70 : 25;
+-      else val = (me.rapid || 0) > 0 ? 25 : 110;
+-      val -= dp * 0.32;
+-      let closer = false;
+-      for (const e of enemies) {
+-        if (Math.hypot(e.x - p.x, e.y - p.y) < dp - 50) { closer = true; break; }
++      if (p.type === 'heal') {
++        const miss = maxHp - me.hp;
++        val = miss > maxHp * 0.2 ? miss * 1.2 + 60 : 15;
++      } else if (p.type === 'shield') {
++        val = (me.shield || 0) > 0 ? 15 : 200;
++      } else {
++        val = (me.rapid || 0) > 0 ? 15 : 160;
+       }
+-      if (closer) val -= me.hp < 50 ? 60 : 110;
++      val -= dp * 0.3;
++      for (const a of allies) {
++        if (Math.hypot(a.x - p.x, a.y - p.y) < dp - 60) { val -= 40; break; }
++      }
+       if (val > bps) { bps = val; bp = p; }
+     }
+-    if (bp) goal = { x: bp.x, y: bp.y };
+-    else if (!enemies.length) goal = { x: zone.x, y: zone.y };
+-    else {
++    if (bp) {
++      goal = { x: bp.x, y: bp.y };
++    } else if (!enemies.length) {
++      goal = { x: zone.x, y: zone.y };
++    } else {
+       if (tick - memory.evalT >= 8) {
+         const c = evalPos();
+         memory.evalT = tick;
+@@ -449,44 +479,43 @@
+ 
+   const dir = goal ? dirTo(goal) : { x: 0, y: 0, d: 0 };
+ 
+-  // ---------- 躲弹：来袭弹按反射规则追踪 ----------
++  // ---------- 躲弹：只算敌方队伍的炮弹，按反射规则追踪 ----------
+   const threats = [];
+   let ti = 2;
+   for (const b of bullets) {
+     if (b.owner === me.id) continue;
++    if (b.team && me.team && b.team === me.team) continue;
+     if (ti >= memory.T.length) break;
+     const sp = Math.hypot(b.vx, b.vy);
+     if (sp < 20) continue;
+     if (Math.hypot(b.x - me.x, b.y - me.y) > 520) continue;
+     const buf = memory.T[ti++];
+-    trace(b.x, b.y, Math.atan2(b.vy, b.vx), 1.0, buf);
++    trace(b.x, b.y, Math.atan2(b.vy, b.vx), 1.1, buf);
+     if (buf.n) threats.push(buf);
+   }
+ 
+   let wantX = dir.x, wantY = dir.y;
+   if (threats.length) {
+     let bestS = -1e9, bx = dir.x, by = dir.y;
+-    for (let i = 0; i <= 16; i++) {
+-      const stay = i === 16;
+-      const a = (i / 16) * Math.PI * 2;
++    for (let i = 0; i <= 24; i++) {
++      const stay = i === 24;
++      const a = (i / 24) * Math.PI * 2;
+       const ux = stay ? 0 : Math.cos(a), uy = stay ? 0 : Math.sin(a);
+-      let pen = 0, blocked = false, ex = me.x, ey = me.y;
+-      for (let k = 1; k <= 6; k++) {
++      let pen = stay ? 6 : 0, blocked = false;
++      for (let k = 1; k <= 9; k++) {
+         const t = k * 0.1;
+         const nx = me.x + ux * TS * t, ny = me.y + uy * TS * t;
+-        if (!stay && !circleFree(nx, ny, R)) { blocked = true; break; }
+-        ex = nx; ey = ny;
++        if (!stay && !circleFree(nx, ny, R)) { blocked = true; pen += 20; break; }
++        if (Math.hypot(nx - zone.x, ny - zone.y) > zone.radius - 12) pen += 40;
+         const idx = Math.round(t / DTS) - 1;
+         for (const tb of threats) {
+           if (idx >= tb.n) continue;
+           const d = Math.hypot(tb.x[idx] - nx, tb.y[idx] - ny);
+-          const lim = R + 3 + 8;
+-          if (d < lim) pen += ((lim - d) * 30) / (0.5 + t);
++          const lim = R + 3 + 9;
++          if (d < lim) pen += ((lim - d) * 32) / (0.4 + t);
+         }
+       }
+-      if (blocked) pen += 25;
+-      if (Math.hypot(ex - zone.x, ey - zone.y) > zone.radius - 15) pen += 60;
+-      let s = -pen + (ux * dir.x + uy * dir.y) * 22;
++      let s = -pen + (ux * dir.x + uy * dir.y) * 24;
+       if (!stay && !circleFree(me.x + ux * 60, me.y + uy * 60, R)) s -= 18;
+       if (s > bestS) { bestS = s; bx = ux; by = uy; }
+     }
+@@ -507,22 +536,26 @@
+     if (!circleFree(me.x + wantX * 30, me.y + wantY * 30, R)) memory.strafe = -memory.strafe;
+   }
+ 
+-  // ---------- 底盘（前进/倒车滞回） ----------
++  // ---------- 底盘：满油门，转向不减速；身后目标挂倒挡 ----------
+   const want = Math.atan2(wantY, wantX);
+   const diff = wrap(want - me.angle);
+   let rev = memory.rev;
+-  if (Math.abs(diff) > 1.95) rev = true;
+-  else if (Math.abs(diff) < 1.55) rev = false;
++  if (Math.abs(diff) > 1.9) rev = true;
++  else if (Math.abs(diff) < 1.4) rev = false;
+   memory.rev = rev;
++  const spd = dir.d < 40 && !threats.length ? 0.6 : 1;
+   let move, turn;
+   if (!rev) {
+-    move = Math.max(0.4, Math.cos(diff));
+-    turn = clamp(diff * 3.2, -1, 1);
++    move = spd;
++    turn = clamp(diff * 3.4, -1, 1);
+   } else {
+     const d2 = wrap(want + Math.PI - me.angle);
+-    move = -1;
+-    turn = clamp(d2 * 3.2, -1, 1);
++    move = -spd;
++    turn = clamp(d2 * 3.4, -1, 1);
+   }
++  const fdir = rev ? -1 : 1;
++  const fx = Math.cos(me.angle) * fdir, fy = Math.sin(me.angle) * fdir;
++  if (!circleFree(me.x + fx * 22, me.y + fy * 22, R - 2)) move *= 0.55;
+ 
+   // ---------- 脱困 ----------
+   memory.wantHist.push(want);
+@@ -555,13 +588,13 @@
+   else if (lead) aimAngle = Math.atan2(lead.y - me.y, lead.x - me.x);
+   if (cd <= 0.02 && enemies.length) {
+     const fb = memory.T[1];
+-    trace(me.x, me.y, me.turretAngle, 1.8, fb);
++    trace(me.x, me.y, me.turretAngle, 1.6, fb);
+     let bv = -1e9;
+     for (const e of enemies) {
+       const sp = Math.hypot(e.vx || 0, e.vy || 0);
+-      const h = hitScan(fb, e, sp < 30 ? 5 : 2, sp < 30 ? 1.7 : 1.0);
++      const h = hitScan(fb, e, sp < 30 ? 5 : 2, sp < 30 ? 1.6 : 1.1);
+       if (!h) continue;
+-      const v = tgtValue(e) + 60 * (1 + BONUS * h.b) - h.t * 45;
++      const v = tgtValue(e) - h.t * 40 - (h.b > 0 ? 6 : 0);
+       if (v > bv) { bv = v; fire = true; }
+     }
+   }
+@@ -569,10 +602,10 @@
+   let say;
+   if (!memory.said && tick < 5) {
+     memory.said = true;
+-    say = '隔墙反弹，输出不停';
++    say = isBoss ? '泰坦下场，一个都别想跑' : '先抢血包，再贴圈打输出';
+   } else if ((me.kills || 0) > memory.kills) {
+     memory.kills = me.kills;
+-    say = '反弹收人头，下一个';
++    say = '收一个，下一位';
+   }
+ 
+   const out = { move, turn, aimAngle, fire };

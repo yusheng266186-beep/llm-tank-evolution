@@ -1,0 +1,25 @@
+{
+  "botId": "kimi-k3-2-flash",
+  "adapter": "codebuddy",
+  "model": "kimi-k3.2-flash",
+  "round": 3,
+  "outputVersion": 4,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model kimi-k3.2-flash",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 43842,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": null,
+    "output_tokens": 23280,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 159155,
+  "speech": "三跳砍成一跳，玄学折射收摊。下轮联军集火泰坦，贴脸硬换血的先记账。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

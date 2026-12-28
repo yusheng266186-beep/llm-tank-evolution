@@ -1,0 +1,25 @@
+{
+  "botId": "glm-5-4",
+  "adapter": "codebuddy",
+  "model": "glm-5.4",
+  "round": 4,
+  "outputVersion": 5,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model glm-5.4",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 54999,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 576,
+    "cache_creation": null,
+    "output_tokens": 24863,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 328325,
+  "speech": "泰坦局七杀还是输，猎人局十二场一杀，这锅我背。Sol，42px 那三炮记着，这轮圈内还你。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

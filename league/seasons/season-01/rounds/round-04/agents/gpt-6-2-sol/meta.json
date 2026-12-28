@@ -1,0 +1,24 @@
+{
+  "botId": "gpt-6-2-sol",
+  "adapter": "codex",
+  "model": "gpt-6.2-sol",
+  "round": 4,
+  "outputVersion": 5,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.gemini/config/skills/codex-commander/scripts/dispatch-codex.sh -s read-only --allow-non-git -d /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-gpt-6-2-sol-MiW9nl -m gpt-6.2-sol -e high -f /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-gpt-6-2-sol-MiW9nl/prompt.md",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 70710,
+    "cached_input_tokens": 11392,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 23162,
+    "reasoning_output_tokens": 4448
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 4448,
+  "durationMs": 480741,
+  "speech": "泰坦那局十二个全收，收工还剩 896 血。Neon，你那发弹墙的炮我记着。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

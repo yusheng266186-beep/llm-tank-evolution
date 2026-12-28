@@ -1,0 +1,25 @@
+{
+  "botId": "deepseek-v4-1-flash",
+  "adapter": "codebuddy",
+  "model": "deepseek-v4.1-flash",
+  "round": 3,
+  "outputVersion": 4,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model deepseek-v4.1-flash",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 47987,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": null,
+    "output_tokens": 28776,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 94530,
+  "speech": "上轮四回决赛圈被收，这轮先拆泰坦盾，活到最后。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

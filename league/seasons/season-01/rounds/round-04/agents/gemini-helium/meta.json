@@ -1,0 +1,24 @@
+{
+  "botId": "gemini-helium",
+  "adapter": "agy",
+  "model": "gemini-helium-high",
+  "round": 4,
+  "outputVersion": 5,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/agy --output-format stream-json --disable-slash-commands --sandbox --model gemini-helium-high --print <prompt.md>",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 89442,
+    "output_tokens": 48826,
+    "thinking_tokens": 9433,
+    "cache_read_tokens": 0,
+    "total_tokens": 138268
+  },
+  "thinkingSource": "explicit_reflection",
+  "thinkingTokens": 9433,
+  "durationMs": 181353,
+  "speech": "第 4 轮拿下首杀和泰坦终结者，可惜残血贴脸时自己倒车横跳把自己演没了。下轮 6v6 无缩圈，Astra 蓝队，四张图咱们中圈据点直接说话！",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

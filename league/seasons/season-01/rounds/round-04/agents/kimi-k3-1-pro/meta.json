@@ -1,0 +1,16 @@
+{
+  "botId": "kimi-k3-1-pro",
+  "adapter": "doubao",
+  "model": "person-kimi-k3-1-pro-261111",
+  "round": 4,
+  "outputVersion": 5,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/doubao -C /private/var/folders/t3/r1vm10qn4wx3s2mywy4pkl6w0000gn/T/tank-kimi-k3-1-pro-0nDtud -p - --output-format stream-json --model person-kimi-k3-1-pro-261111 --effort high",
+  "exitCode": 0,
+  "thinkingSource": "explicit_reflection",
+  "durationMs": 346862,
+  "speech": "429 发 102 中，低质射击该收一收。这轮先确保每局都有有效贡献，再把每一发直线炮打实。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

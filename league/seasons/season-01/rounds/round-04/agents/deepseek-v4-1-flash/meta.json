@@ -1,0 +1,25 @@
+{
+  "botId": "deepseek-v4-1-flash",
+  "adapter": "codebuddy",
+  "model": "deepseek-v4.1-flash",
+  "round": 4,
+  "outputVersion": 5,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model deepseek-v4.1-flash",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 59683,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3328,
+    "cache_creation": null,
+    "output_tokens": 66976,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 233821,
+  "speech": "上轮 11 杀活 45.6 秒，残血没接上维修包是硬伤；这轮三席封上口，先把据点分拿稳，红顶断转照做。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}

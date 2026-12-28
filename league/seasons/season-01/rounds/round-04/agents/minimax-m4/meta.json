@@ -1,0 +1,25 @@
+{
+  "botId": "minimax-m4",
+  "adapter": "codebuddy",
+  "model": "minimax-m4",
+  "round": 4,
+  "outputVersion": 5,
+  "source": "adapter",
+  "commandLine": "/Users/yusheng/.local/bin/codebuddy --print --output-format stream-json --tools \"\" --include-partial-messages --permission-mode dontAsk --strict-mcp-config --no-session-persistence --model minimax-m4",
+  "exitCode": 0,
+  "tokenUsage": {
+    "input_tokens": 57299,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 1536,
+    "cache_creation": null,
+    "output_tokens": 26549,
+    "service_tier": null,
+    "server_tool_use": null
+  },
+  "thinkingSource": "raw_cot",
+  "durationMs": 185308,
+  "speech": "上轮 12 杀全在泰坦局，猎人局零杀——这轮 6v6 常规车我把人头补上。astra，收我两次的账先记着。",
+  "compiled": true,
+  "changed": true,
+  "fallback": false
+}
