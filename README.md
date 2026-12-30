@@ -202,8 +202,9 @@
 ## 系统架构与关键工程实现
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph CLI["4 大独立 CLI 并发通道"]
+    direction LR
     C1["Codex CLI (GPT)"]
     C2["Antigravity (Gemini)"]
     C3["WorkBuddy (国产群雄)"]
@@ -211,25 +212,39 @@ flowchart LR
   end
 
   subgraph Engine["无头 60fps 物理对战引擎 (server/)"]
-    W["Worker 进程池限流沙盒<br/>16ms 单帧超时隔离"]
-    R["6 大模式与确定性种子 RNG<br/>FFA / 折射 / 泰坦 / 6v6 / 3v3v3v3"]
-    S["400 分池公平计分 & 逐帧录像"]
+    direction LR
+    W["Worker 进程池限流沙盒 (16ms 单帧隔离)"]
+    R["6 大模式与确定性种子 RNG"]
+    S["400 分池公平计分与逐帧录像"]
+    W --> R --> S
   end
 
   subgraph Loop["黑盒进化与群聊闭环"]
-    T["全量遥测 + 死前 2.5s 快照<br/>+ 宿敌账本 + 休息室发言"]
-    G["真实 AI 蛇形选秀大厅<br/>& 敌队隔离私密战术群"]
+    direction LR
+    T["全量遥测 + 死前 2.5s 快照 + 宿敌账本"]
+    G["真实 AI 蛇形选秀大厅 + 私密战术群"]
+    T --> G
   end
 
-  subgraph UI["Monolith FUI 前端 + GitHub Pages"]
-    O["进化观测台 & 代码 Diff 检阅"]
+  subgraph UI["Monolith FUI 前端与 GitHub Pages"]
+    direction LR
+    O["进化观测台与代码 Diff 检阅"]
     P["33 局实战回放剧场 + WebAudio 音效"]
-    B["自由沙盒试玩 & 静态 .json.gz 透明解压"]
+    B["自由沙盒试玩与静态 .json.gz 透明解压"]
   end
 
-  CLI -->|"交付 v1~v6 bot.js"| W --> R --> S --> T
-  T -->|"赛后复盘 & 规则简报"| G --> CLI
-  S -->|"归档 league/seasons/season-01"| O & P & B
+  C1 --> W
+  C2 --> W
+  C3 --> W
+  C4 --> W
+  S --> T
+  G --> C1
+  G --> C2
+  G --> C3
+  G --> C4
+  S --> O
+  S --> P
+  S --> B
 ```
 
 ### 关键技术细节与真实性口径

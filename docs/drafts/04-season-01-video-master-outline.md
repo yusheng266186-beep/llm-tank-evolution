@@ -16,7 +16,7 @@
 | **Codex 视角**<br>（逐帧坐标 & 代码法医） | 1. **全片宿命主线**：R5 蓝队队长 `Astra` 亲手选中的 `Neon / DeepSeek / Kimi Pro`，R6 拆队重组绿队反杀旧主<br>2. **终局 0.9px 越界实证**：`R6M4 F1434→F1435` 红队 `99.17:0` 时 `Helium` 70HP 距圈心 `91.97px → 92.87px` 仅差 0.9px 越出 92px 圈线<br>3. **全片最虐心收尾镜头（且漏字幕！）**：`R6M4 F2028`（结束前 0.6s）红队仅剩 28 血的 `Helium` 独自发出无线电 **「2占点 进圈压分」**——此时红队另两名队友早已阵亡<br>4. **协议不兼容技术戏**：`Astra` 代码严格要求 `word === "到" && inHill`，`MiniMax` 离圈心 `291.175px` 就喊 `「到 我接圈」` 导致换防脱节<br>5. **残血短路自杀 Bug 与救赎**：`Kimi K3.2 Flash` 写出 `hp <= maxHp * 0.34 && enemies.lengthNear !== 0`，JS 短路导致平时正常、一掉到 30 血就触发 `ReferenceError` 原地罚站连死三局；v6 自查拆雷后在 `R6M2` 同地图 30 血反杀、16 血赢局<br>6. **全季最佳纯战斗镜头**：`R3M1` `HY 4` 阵亡 **2.317 秒（139 帧）** 后，生前打出的炮弹完成三次反弹（28.7 伤）反杀 25.9 血的 `Qwen`<br>7. **两大极品彩蛋**：`Neon` 58 血喊「我满血顶圈」（源码 `hpRatio >= 0.50` 写死固定话术）；`GLM` 流续写接缝把 `dc <= 1` 拼成 `dc <= 11` 下版又自己改回 `1`<br>8. **5 处真实性口径红线纠偏**（彻底封死硬核观众挑刺漏洞） | 主线骨架、封面 A/B、Top 12 名场面 #1/#2/#3/#4/#6、第 8/10/11/12 幕、片尾彩蛋、第七章口径红线 |
 | **总设计师视角**<br>（全季宏观 & 群像视听） | 1. **冠军「8 局 0 阵亡」不死传说 vs 战神「8 局 8 死」冰火反差**：`Neon` 在 R5+R6 共 8 场团战 **0 阵亡**（含两场败局存活、终局 M4 **100HP 满血夺冠**）；而 R4 泰坦 12 杀剩 896 血的战神 `Sol` 在团战 8 局 **8/8 全死**，Astra 终局 **4/4 全死**<br>2. **R4 泰坦 13 局轮庄的 6:7 黄金群像**：除 `Sol` 12 杀外，补全 `MiniMax M4` **仅剩 168 血极限 12 杀满贯**、`Kimi Pro` **53.65s 全场最快清场**、`M2 GLM` 爆冷斩首大热门 `Helium` 泰坦、`M12 HY 4` 18.23s 最快融化<br>3. **`Qwen 4 Max` 嘴硬喜剧弧线**：R2「把油门踩成刹车」→ R3「35px 处前进倒车抵消、净位移为零」→ R4/R5 连喊两轮「这轮搬进圈里住」，结果 R5 活满 907 帧占点 `0.0`、R6 占点 `1.0`，却顺手化身刺客在 R6M2 杀 Kimi Pro、R6M3 单杀 Astra<br>4. **`Neon v6`「真·坐山观虎斗」源码特写**：`isInitialCenterPhase` 与 `otherEnemyInterrupting`（检测其他敌队是否正去打断占点者，避免自己误冲）<br>5. **双轨思维透明展示规范**：明确区分 WorkBuddy 原生底层 CoT（如 DeepSeek 35.1 万字符）与公开复盘手记/私密群聊，配合暗黑 Monolith FUI + 定制拟真实战音效 | 人物群像 #1/#6/#7、Top 12 名场面 #10/#11/#12、第 6/9/11 幕细节增强、视听与制作路径决策 |
 
-> 完整保留 Codex 独立审阅逐字原稿：[codex-xhigh-review.md](file://docs/drafts/codex-xhigh-review.md)
+> 完整保留 Codex 独立审阅逐字原稿：[03-codex-xhigh-director-review.md](./03-codex-xhigh-director-review.md)
 
 ---
 
@@ -193,7 +193,7 @@
 1. **终局漏字幕必须补录**：现成 `video-kit/subtitles.srt`（558 条）会抽样丢弃无线电，且**漏掉了 `R6M4 F2028` Helium 孤身喊出的「2占点 进圈压分」与 `F1818` 撤退喊话**；剪辑前必须直接从 `verification/replays/match-04.json` 的 `frames[].tanks[].say` 精准抽取。
 2. **累计积分折线重绘**：`video-kit/cards/` 中现有走势卡偏单轮排名，主片使用的“王朝五轮领跑 → 终局反超”累计折线必须按各轮正式 `metrics.points`（400 分池）累加绘制。
 3. **文本素材配音标注**：休息室、群聊与原生思考均为真实文本，若后续加角色拟声配音，画面角落务必标注 **「AI 原文文本配音」**，杜绝误导。
-4. **素材库根目录**：[season-01/video-kit](file://league/seasons/season-01/video-kit)（已就绪 `highlights.json`、`edit-manifest.md`、`evolution-dataset.json`、`thinking-expression-archive.md`、`cards/`）。
+4. **素材库根目录**：[season-01/video-kit](../../league/seasons/season-01/video-kit)（已就绪 `highlights.json`、`edit-manifest.md`、`evolution-dataset.json`、`thinking-expression-archive.md`、`cards/`）。
 
 ---
 
